@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ChevronRight, Clock, DollarSign } from "lucide-react";
-import { Instance, InstanceState } from "../../types";
+import { CapacityMode, Instance, InstanceState } from "../../types";
 import { useInstanceUptime } from "../../hooks/useInstanceUptime";
 import { useInstanceCost } from "../../hooks/useInstanceCost";
 import { formatDuration } from "../../lib/time";
@@ -28,10 +28,12 @@ export function ServerCard({
 }: ServerCardProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const uptimeSeconds = useInstanceUptime(instance.launchedAt);
+  const capacityMode = instance.capacityMode ?? CapacityMode.OnDemand;
   const estimatedCost = useInstanceCost(
     instance.provider,
     instance.region,
     instance.instanceType,
+    capacityMode,
     uptimeSeconds,
   );
 
@@ -43,7 +45,11 @@ export function ServerCard({
     <div className="flex flex-col gap-3 rounded-xl border border-bd-moderate bg-bg-medium">
       <div className="flex flex-col gap-4 px-4 pt-4">
         <div className="flex h-5 items-center justify-between gap-3">
-          <ServerLocation provider={instance.provider} region={instance.region} />
+          <ServerLocation
+            provider={instance.provider}
+            region={instance.region}
+            capacityMode={capacityMode}
+          />
           {isConnected && (
             <Tag tone="success" dot>
               Connected
@@ -79,7 +85,10 @@ export function ServerCard({
         {isExpanded && (
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-caption">
             <Detail label="Instance ID" value={instance.id} />
-            <Detail label="Type" value={instance.instanceType} />
+            <Detail
+              label="Type"
+              value={describeInstanceType(instance.instanceType, capacityMode)}
+            />
             <Detail label="IPv4" value={instance.publicIpV4} />
             <Detail label="IPv6" value={instance.publicIpV6} />
           </dl>
@@ -118,6 +127,10 @@ export function ServerCard({
       </div>
     </div>
   );
+}
+
+function describeInstanceType(instanceType: string, capacityMode: CapacityMode): string {
+  return capacityMode === CapacityMode.Spot ? `${instanceType} · spot` : instanceType;
 }
 
 interface MetricProps {

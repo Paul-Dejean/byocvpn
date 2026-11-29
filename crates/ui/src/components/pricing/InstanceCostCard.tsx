@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { CapacityMode } from "../../types";
 import { LedgerEntryWithCost } from "../../types/ledger";
 import { ProviderIcon } from "../providers/ProviderIcon";
 import { formatCompactDate, formatUptime } from "../../lib/time";
@@ -35,8 +36,9 @@ export function InstanceCostCard({ entry }: InstanceCostCardProps) {
             )}
           </span>
           <span className="truncate text-caption text-fg-medium">
-            {entry.instanceType} · {formatCompactDate(entry.launchedAt)} ·{" "}
-            {formatUptime(entry.uptimeHours)}
+            {entry.instanceType}
+            {entry.capacityMode === CapacityMode.Spot && " · spot"} ·{" "}
+            {formatCompactDate(entry.launchedAt)} · {formatUptime(entry.uptimeHours)}
           </span>
         </div>
         {entry.isPricingUnknown ? (

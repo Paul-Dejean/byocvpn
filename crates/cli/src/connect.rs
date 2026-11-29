@@ -2,7 +2,7 @@ use std::io::{IsTerminal, stdin};
 
 use byocvpn_core::{
     app_context::AppContext,
-    cloud_provider::{InstanceInfo, InstanceState},
+    cloud_provider::{CapacityMode, InstanceInfo, InstanceState},
     daemon_client::fetch_vpn_status,
     session::{self, ConnectTarget},
     tunnel::ConnectedInstance,
@@ -108,7 +108,7 @@ async fn choose_instance_or_spawn(context: &AppContext) -> CliResult<InstanceInf
 
     if running_instances.is_empty() {
         info!("no running servers found, spawning a new one");
-        return spawn_new_server(context, None, None).await;
+        return spawn_new_server(context, None, None, CapacityMode::OnDemand).await;
     }
 
     let mut labels: Vec<String> = running_instances.iter().map(describe_instance).collect();
@@ -122,6 +122,6 @@ async fn choose_instance_or_spawn(context: &AppContext) -> CliResult<InstanceInf
 
     match running_instances.into_iter().nth(selected_index) {
         Some(instance) => Ok(instance),
-        None => spawn_new_server(context, None, None).await,
+        None => spawn_new_server(context, None, None, CapacityMode::OnDemand).await,
     }
 }

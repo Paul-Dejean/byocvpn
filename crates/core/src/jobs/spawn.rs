@@ -8,8 +8,8 @@ use tracing::{Instrument, debug, info, info_span, warn};
 use crate::{
     app_context::AppContext,
     cloud_provider::{
-        CloudProvider, CloudProviderName, InstanceInfo, InstanceState, JobStep, JobStepStatus,
-        SpawnInstanceParams, SpawnJob,
+        CapacityMode, CloudProvider, CloudProviderName, InstanceInfo, InstanceState, JobStep,
+        JobStepStatus, SpawnInstanceParams, SpawnJob,
     },
     config::{generate_client_config, get_wireguard_config_file_path},
     connectivity,
@@ -35,6 +35,7 @@ pub async fn run_spawn_job(
     provider: &dyn CloudProvider,
     context: &AppContext,
     region: &str,
+    capacity_mode: CapacityMode,
     observer: &dyn SpawnJobObserver,
 ) -> Result<InstanceInfo> {
     let provider_name = provider.get_provider_name();
@@ -43,8 +44,9 @@ pub async fn run_spawn_job(
         steps: provider.get_spawn_steps(region),
         region: region.to_string(),
         provider: provider_name,
+        capacity_mode,
     };
-    let span = info_span!("spawn_job", job_id = %job.job_id, provider = %provider_name, %region);
+    let span = info_span!("spawn_job", job_id = %job.job_id, provider = %provider_name, %region, %capacity_mode);
     async move {
         let job_state = context.spawn_jobs.register(job.clone());
         observer.on_job_started(&job_state);
@@ -120,6 +122,7 @@ impl JobSteps for SpawnSteps<'_> {
                     instance.provider,
                     &instance.region,
                     &instance.instance_type,
+                    instance.capacity_mode,
                 )
                 .await
                 {
@@ -174,15 +177,8 @@ async fn launch_instance(
     job: &SpawnJob,
     keys: &SpawnKeys,
 ) -> Result<InstanceInfo> {
-    let params = SpawnInstanceParams {
-        region: &job.region,
-        server_private_key: &keys.server.private_key,
-        client_public_key: &keys.client.public_key,
-        spawn_id: &job.job_id,
-    };
-
-    let mut instance = provider.spawn_instance(&params).await?;
-    debug!(instance_id = %instance.id, "instance launched");
+    let mut instance = spawn_preferring_requested_capacity(provider, job, keys).await?;
+    debug!(instance_id = %instance.id, capacity_mode = %instance.capacity_mode, "instance launched");
 
     write_wireguard_config(
         &job.provider,
@@ -195,6 +191,47 @@ async fn launch_instance(
 
     instance.state = InstanceState::Installing;
     Ok(instance)
+}
+
+async fn spawn_preferring_requested_capacity(
+    provider: &dyn CloudProvider,
+    job: &SpawnJob,
+    keys: &SpawnKeys,
+) -> Result<InstanceInfo> {
+    let capacity_mode = resolve_capacity_mode(job.capacity_mode, provider.supports_spot());
+    let first_attempt = provider
+        .spawn_instance(&build_spawn_params(job, keys, capacity_mode))
+        .await;
+    match first_attempt {
+        Err(error) if capacity_mode == CapacityMode::Spot => {
+            warn!(error = %error.describe(), "spot server not launched, launching a regular server");
+            provider
+                .spawn_instance(&build_spawn_params(job, keys, CapacityMode::OnDemand))
+                .await
+        }
+        launched_or_failed => launched_or_failed,
+    }
+}
+
+const fn resolve_capacity_mode(requested: CapacityMode, supports_spot: bool) -> CapacityMode {
+    match requested {
+        CapacityMode::Spot if supports_spot => CapacityMode::Spot,
+        CapacityMode::Spot | CapacityMode::OnDemand => CapacityMode::OnDemand,
+    }
+}
+
+fn build_spawn_params<'a>(
+    job: &'a SpawnJob,
+    keys: &'a SpawnKeys,
+    capacity_mode: CapacityMode,
+) -> SpawnInstanceParams<'a> {
+    SpawnInstanceParams {
+        region: &job.region,
+        server_private_key: &keys.server.private_key,
+        client_public_key: &keys.client.public_key,
+        spawn_id: &job.job_id,
+        capacity_mode,
+    }
 }
 
 async fn wait_until_wireguard_ready(launched_instance: Option<&InstanceInfo>) -> Result<()> {
@@ -288,5 +325,30 @@ impl KeyPair {
             private_key,
             public_key,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn spot_is_attempted_only_where_the_provider_offers_it() {
+        assert_eq!(
+            resolve_capacity_mode(CapacityMode::Spot, true),
+            CapacityMode::Spot
+        );
+        assert_eq!(
+            resolve_capacity_mode(CapacityMode::Spot, false),
+            CapacityMode::OnDemand
+        );
+    }
+
+    #[test]
+    fn a_regular_request_never_becomes_spot() {
+        assert_eq!(
+            resolve_capacity_mode(CapacityMode::OnDemand, true),
+            CapacityMode::OnDemand
+        );
     }
 }

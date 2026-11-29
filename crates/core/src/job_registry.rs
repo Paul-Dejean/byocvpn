@@ -6,7 +6,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    cloud_provider::{CloudProviderName, JobStep, JobStepStatus, SpawnJob},
+    cloud_provider::{CapacityMode, CloudProviderName, JobStep, JobStepStatus, SpawnJob},
     error::ErrorPayload,
 };
 
@@ -35,6 +35,7 @@ pub struct SpawnJobState {
     pub job_id: String,
     pub region: String,
     pub provider: CloudProviderName,
+    pub capacity_mode: CapacityMode,
     pub instance_id: Option<String>,
     pub status: SpawnJobStatus,
     pub error: Option<ErrorPayload>,
@@ -57,11 +58,13 @@ impl SpawnJobRegistry {
             steps,
             region,
             provider,
+            capacity_mode,
         } = job;
         let state = SpawnJobState {
             job_id: job_id.clone(),
             region,
             provider,
+            capacity_mode,
             instance_id: None,
             status: SpawnJobStatus::Running,
             error: None,

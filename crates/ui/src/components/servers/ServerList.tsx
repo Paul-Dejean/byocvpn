@@ -30,6 +30,7 @@ export function ServerList({ serversPage }: ServerListProps) {
           key={deployment.id}
           provider={deployment.provider}
           region={deployment.region.name}
+          capacityMode={deployment.capacityMode}
           steps={deployment.steps}
           hasFailed={deployment.status === DeploymentStatus.FAILED}
           error={deployment.error}
@@ -41,6 +42,7 @@ export function ServerList({ serversPage }: ServerListProps) {
           key={spawnJob.jobId}
           provider={spawnJob.provider}
           region={spawnJob.region}
+          capacityMode={spawnJob.capacityMode}
           steps={summarizeSpawnJobSteps(spawnJob)}
           hasFailed={spawnJob.status === SpawnJobStatus.Failed}
           error={spawnJob.error}

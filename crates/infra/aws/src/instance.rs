@@ -1,13 +1,16 @@
 use aws_sdk_ec2::{
     client::Waiters,
     types::{
-        Filter, Instance, InstanceStateName, InstanceType, Reservation, ResourceType, Tag,
-        TagSpecification,
+        Filter, Instance, InstanceInterruptionBehavior, InstanceLifecycleType,
+        InstanceMarketOptionsRequest, InstanceStateName, InstanceType, MarketType, Reservation,
+        ResourceType, SpotInstanceType, SpotMarketOptions, Tag, TagSpecification,
     },
 };
 use base64::{Engine, engine::general_purpose::STANDARD as BASE64};
 use byocvpn_core::{
-    cloud_provider::{CloudProviderName, InstanceInfo, InstanceState, SpawnInstanceParams},
+    cloud_provider::{
+        CapacityMode, CloudProviderName, InstanceInfo, InstanceState, SpawnInstanceParams,
+    },
     managed_resources::{MANAGED_BY_TAG_KEY, MANAGED_BY_TAG_VALUE, SPAWN_ID_TAG_KEY},
     server_startup::{PackageManager, generate_server_startup_script},
 };
@@ -53,6 +56,7 @@ pub async fn spawn_instance(
         .min_count(1)
         .max_count(1)
         .tag_specifications(build_instance_tags(params.spawn_id))
+        .set_instance_market_options(build_market_options(params.capacity_mode))
         .send()
         .await?;
     let instance_id = response
@@ -87,6 +91,7 @@ pub async fn spawn_instance(
         instance_type: SERVER_INSTANCE_TYPE.to_string(),
         launched_at: Some(Timestamp::now()),
         spawn_id: Some(params.spawn_id.to_string()),
+        capacity_mode: params.capacity_mode,
     })
 }
 
@@ -135,6 +140,23 @@ pub async fn list_instances(client: &AwsClient, region: &str) -> Result<Vec<Inst
         .collect();
     debug!(%region, count = instances.len(), "instances listed");
     Ok(instances)
+}
+
+fn build_market_options(capacity_mode: CapacityMode) -> Option<InstanceMarketOptionsRequest> {
+    match capacity_mode {
+        CapacityMode::OnDemand => None,
+        CapacityMode::Spot => Some(
+            InstanceMarketOptionsRequest::builder()
+                .market_type(MarketType::Spot)
+                .spot_options(
+                    SpotMarketOptions::builder()
+                        .spot_instance_type(SpotInstanceType::OneTime)
+                        .instance_interruption_behavior(InstanceInterruptionBehavior::Terminate)
+                        .build(),
+                )
+                .build(),
+        ),
+    }
 }
 
 fn build_instance_tags(spawn_id: &str) -> TagSpecification {
@@ -211,7 +233,15 @@ fn build_instance_info(instance: &Instance, region: &str) -> Option<InstanceInfo
             }),
         launched_at,
         spawn_id: find_tag_value(instance, SPAWN_ID_TAG_KEY),
+        capacity_mode: read_capacity_mode(instance),
     })
+}
+
+fn read_capacity_mode(instance: &Instance) -> CapacityMode {
+    match instance.instance_lifecycle() {
+        Some(InstanceLifecycleType::Spot) => CapacityMode::Spot,
+        _ => CapacityMode::OnDemand,
+    }
 }
 
 fn find_tag_value(instance: &Instance, key: &str) -> Option<String> {
@@ -221,4 +251,51 @@ fn find_tag_value(instance: &Instance, key: &str) -> Option<String> {
         .find(|tag| tag.key() == Some(key))
         .and_then(|tag| tag.value())
         .map(ToString::to_string)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn on_demand_servers_carry_no_market_options() {
+        assert_eq!(build_market_options(CapacityMode::OnDemand), None);
+    }
+
+    #[test]
+    fn spot_servers_are_one_time_requests_terminated_on_interruption() {
+        let spot_options = build_market_options(CapacityMode::Spot)
+            .and_then(|market_options| {
+                (market_options.market_type() == Some(&MarketType::Spot))
+                    .then(|| market_options.spot_options().cloned())
+            })
+            .flatten();
+
+        assert_eq!(
+            spot_options
+                .as_ref()
+                .and_then(SpotMarketOptions::spot_instance_type),
+            Some(&SpotInstanceType::OneTime)
+        );
+        assert_eq!(
+            spot_options
+                .as_ref()
+                .and_then(SpotMarketOptions::instance_interruption_behavior),
+            Some(&InstanceInterruptionBehavior::Terminate)
+        );
+    }
+
+    #[test]
+    fn a_listed_instance_is_spot_only_when_its_lifecycle_says_so() {
+        let spot_instance = Instance::builder()
+            .instance_lifecycle(InstanceLifecycleType::Spot)
+            .build();
+        let on_demand_instance = Instance::builder().build();
+
+        assert_eq!(read_capacity_mode(&spot_instance), CapacityMode::Spot);
+        assert_eq!(
+            read_capacity_mode(&on_demand_instance),
+            CapacityMode::OnDemand
+        );
+    }
 }

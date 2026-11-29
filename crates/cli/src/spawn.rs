@@ -1,6 +1,6 @@
 use byocvpn_core::{
     app_context::AppContext,
-    cloud_provider::{CloudProvider, CloudProviderName, InstanceInfo},
+    cloud_provider::{CapacityMode, CloudProvider, CloudProviderName, InstanceInfo},
     jobs::{region_preparation::ensure_region_ready, spawn::run_spawn_job},
 };
 use dialoguer::{Select, theme::ColorfulTheme};
@@ -15,6 +15,7 @@ pub async fn spawn_new_server(
     context: &AppContext,
     requested_provider: Option<CloudProviderName>,
     requested_region: Option<String>,
+    capacity_mode: CapacityMode,
 ) -> CliResult<InstanceInfo> {
     let provider_name = resolve_provider_name(context, requested_provider).await?;
     let provider = context.providers.create(provider_name).await?;
@@ -25,7 +26,7 @@ pub async fn spawn_new_server(
 
     let observer = TerminalJobObserver::default();
     ensure_region_ready(&*provider, context, &region, &observer).await?;
-    let instance = run_spawn_job(&*provider, context, &region, &observer).await?;
+    let instance = run_spawn_job(&*provider, context, &region, capacity_mode, &observer).await?;
     Ok(instance)
 }
 

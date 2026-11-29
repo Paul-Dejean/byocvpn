@@ -1,4 +1,15 @@
-import type { InstanceInfo, InstanceState as InstanceStateBinding } from "../bindings";
+import type {
+  CapacityMode as CapacityModeBinding,
+  InstanceInfo,
+  InstanceState as InstanceStateBinding,
+} from "../bindings";
+
+export const CapacityMode = {
+  OnDemand: "ON_DEMAND",
+  Spot: "SPOT",
+} as const satisfies Record<string, CapacityModeBinding>;
+
+export type CapacityMode = CapacityModeBinding;
 
 export const InstanceState = {
   Spawning: "SPAWNING",

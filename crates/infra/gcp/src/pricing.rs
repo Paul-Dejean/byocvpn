@@ -1,4 +1,4 @@
-use byocvpn_core::cloud_provider::PricingInfo;
+use byocvpn_core::cloud_provider::{CapacityMode, PricingInfo};
 use serde::Deserialize;
 
 use crate::{
@@ -15,9 +15,18 @@ const CURRENCY_CODE: &str = "USD";
 const NANOS_PER_UNIT: f64 = 1_000_000_000.0;
 
 const BOOT_DISK_GB: f64 = 10.0;
-const CORE_DESCRIPTION_PREFIX: &str = "E2 Instance Core running in";
-const RAM_DESCRIPTION_PREFIX: &str = "E2 Instance Ram running in";
-const EXTERNAL_IP_DESCRIPTION_PREFIX: &str = "External IP Charge on a Standard VM";
+const ON_DEMAND_INSTANCE_SKUS: InstanceSkus = InstanceSkus {
+    usage_type: ON_DEMAND_USAGE_TYPE,
+    core_description_prefix: "E2 Instance Core running in",
+    ram_description_prefix: "E2 Instance Ram running in",
+    external_ip_description_prefix: "External IP Charge on a Standard VM",
+};
+const SPOT_INSTANCE_SKUS: InstanceSkus = InstanceSkus {
+    usage_type: "Preemptible",
+    core_description_prefix: "Spot Preemptible E2 Instance Core running in",
+    ram_description_prefix: "Spot Preemptible E2 Instance Ram running in",
+    external_ip_description_prefix: "External IP Charge on a Spot Preemptible VM",
+};
 const BOOT_DISK_DESCRIPTION_PREFIX: &str = "Storage PD Capacity";
 const EGRESS_DESCRIPTION_PREFIX: &str = "Network Internet Egress from";
 
@@ -50,10 +59,18 @@ struct MachineShape {
     memory_gb: f64,
 }
 
+struct InstanceSkus {
+    usage_type: &'static str,
+    core_description_prefix: &'static str,
+    ram_description_prefix: &'static str,
+    external_ip_description_prefix: &'static str,
+}
+
 pub async fn fetch_pricing(
     client: &GcpClient,
     region: &str,
     machine_type: &str,
+    capacity_mode: CapacityMode,
 ) -> Result<PricingInfo> {
     let shape = SHARED_CORE_MACHINE_SHAPES
         .iter()
@@ -64,9 +81,9 @@ pub async fn fetch_pricing(
         })?;
 
     let skus = list_compute_engine_skus(client).await?;
+    let instance_skus = select_instance_skus(capacity_mode);
     let regional_skus: Vec<&Sku> = skus
         .iter()
-        .filter(|sku| sku.category.usage_type == ON_DEMAND_USAGE_TYPE)
         .filter(|sku| {
             sku.service_regions
                 .iter()
@@ -76,24 +93,29 @@ pub async fn fetch_pricing(
     let egress_destination = select_egress_destination(region);
 
     let core_rate = find_first_paid_rate(&regional_skus, |sku| {
-        sku.category.resource_group == "CPU" && sku.description.starts_with(CORE_DESCRIPTION_PREFIX)
+        sku.category.resource_group == "CPU"
+            && is_instance_sku(sku, instance_skus.core_description_prefix, instance_skus)
     })
     .ok_or_else(|| build_unavailable_error(region, machine_type, "no E2 core price"))?;
     let ram_rate = find_first_paid_rate(&regional_skus, |sku| {
-        sku.category.resource_group == "RAM" && sku.description.starts_with(RAM_DESCRIPTION_PREFIX)
+        sku.category.resource_group == "RAM"
+            && is_instance_sku(sku, instance_skus.ram_description_prefix, instance_skus)
     })
     .ok_or_else(|| build_unavailable_error(region, machine_type, "no E2 memory price"))?;
     let ip_hourly_rate = find_first_paid_rate(&regional_skus, |sku| {
-        sku.description.starts_with(EXTERNAL_IP_DESCRIPTION_PREFIX)
+        sku.description
+            .starts_with(instance_skus.external_ip_description_prefix)
     })
     .ok_or_else(|| build_unavailable_error(region, machine_type, "no external IP price"))?;
     let storage_rate_per_gb_month = find_first_paid_rate(&regional_skus, |sku| {
-        sku.category.resource_group == "PDStandard"
+        sku.category.usage_type == ON_DEMAND_USAGE_TYPE
+            && sku.category.resource_group == "PDStandard"
             && sku.description.starts_with(BOOT_DISK_DESCRIPTION_PREFIX)
     })
     .ok_or_else(|| build_unavailable_error(region, machine_type, "no boot disk price"))?;
     let egress_rate_per_gb = find_first_paid_rate(&regional_skus, |sku| {
-        sku.category.resource_group == "PremiumInternetEgress"
+        sku.category.usage_type == ON_DEMAND_USAGE_TYPE
+            && sku.category.resource_group == "PremiumInternetEgress"
             && sku.description.starts_with(EGRESS_DESCRIPTION_PREFIX)
             && sku.description.ends_with(egress_destination)
     })
@@ -106,6 +128,18 @@ pub async fn fetch_pricing(
         storage_gb: BOOT_DISK_GB,
         storage_rate_per_gb_month,
     })
+}
+
+const fn select_instance_skus(capacity_mode: CapacityMode) -> &'static InstanceSkus {
+    match capacity_mode {
+        CapacityMode::OnDemand => &ON_DEMAND_INSTANCE_SKUS,
+        CapacityMode::Spot => &SPOT_INSTANCE_SKUS,
+    }
+}
+
+fn is_instance_sku(sku: &Sku, description_prefix: &str, instance_skus: &InstanceSkus) -> bool {
+    sku.category.usage_type == instance_skus.usage_type
+        && sku.description.starts_with(description_prefix)
 }
 
 fn select_egress_destination(region: &str) -> &'static str {

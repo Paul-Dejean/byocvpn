@@ -15,7 +15,7 @@ mod terminate;
 use byocvpn_app::open_app_context;
 use byocvpn_core::{
     app_context::AppContext,
-    cloud_provider::CloudProviderName,
+    cloud_provider::{CapacityMode, CloudProviderName},
     cloud_relay::{PROXY_ENVIRONMENT_VARIABLE, build_relay_proxy_url},
     logging::{LoggingFormat, initialize_logging},
     session::{fetch_lockdown, set_lockdown},
@@ -48,6 +48,12 @@ enum Commands {
 
         #[arg(short, long, help = "Region to spawn in (asked if omitted)")]
         region: Option<String>,
+
+        #[arg(
+            long,
+            help = "Launch a spot server: cheaper, but the provider can reclaim it at any time"
+        )]
+        spot: bool,
     },
     Terminate {
         #[arg(help = "The instance ID to terminate (chosen from a list if omitted)")]
@@ -139,8 +145,17 @@ fn describe_cli_error(error: &CliError) -> String {
 async fn run(cli: Cli) -> CliResult<()> {
     let context = open_app_context()?;
     match cli.command {
-        Commands::Spawn { provider, region } => {
-            let instance = spawn_new_server(&context, provider, region).await?;
+        Commands::Spawn {
+            provider,
+            region,
+            spot,
+        } => {
+            let capacity_mode = if spot {
+                CapacityMode::Spot
+            } else {
+                CapacityMode::OnDemand
+            };
+            let instance = spawn_new_server(&context, provider, region, capacity_mode).await?;
             info!(
                 "instance ID: {}\nPublic IPv4: {}\nPublic IPv6: {}",
                 instance.id, instance.public_ip_v4, instance.public_ip_v6

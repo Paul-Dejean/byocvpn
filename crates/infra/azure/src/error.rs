@@ -22,6 +22,11 @@ const NOT_FOUND_STATUS: u16 = 404;
 pub enum ArmErrorCode {
     MissingSubscriptionRegistration,
     SkuNotAvailable,
+    OperationNotAllowed,
+    QuotaExceeded,
+    AllocationFailed,
+    ZonalAllocationFailed,
+    OverconstrainedAllocationRequest,
     ResourceNotFound,
     ResourceGroupNotFound,
     #[strum(default)]
@@ -71,7 +76,7 @@ pub enum AzureError {
     #[error("resource provider {namespace} registration did not complete in time")]
     ProviderRegistrationTimedOut { namespace: String },
 
-    #[error("no configured VM size is available in {location}")]
+    #[error("no VM size could be created in {location}")]
     NoVmSizeAvailable { location: String },
 
     #[error("instance identifier must be <resource group>/<vm name>")]
@@ -123,6 +128,20 @@ impl AzureError {
             } => code.parse().ok(),
             _ => None,
         }
+    }
+
+    pub fn is_vm_size_refusal(&self) -> bool {
+        matches!(
+            self.get_arm_error_code(),
+            Some(
+                ArmErrorCode::SkuNotAvailable
+                    | ArmErrorCode::OperationNotAllowed
+                    | ArmErrorCode::QuotaExceeded
+                    | ArmErrorCode::AllocationFailed
+                    | ArmErrorCode::ZonalAllocationFailed
+                    | ArmErrorCode::OverconstrainedAllocationRequest
+            )
+        )
     }
 
     pub fn is_not_found(&self) -> bool {

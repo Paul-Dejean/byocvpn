@@ -8,7 +8,9 @@ use std::path::PathBuf;
 use byocvpn_app::ProviderCredentials;
 use byocvpn_core::{
     app_context::AppContext,
-    cloud_provider::{CloudProviderName, InstanceInfo, PermissionStatus, PricingInfo, Region},
+    cloud_provider::{
+        CapacityMode, CloudProviderName, InstanceInfo, PermissionStatus, PricingInfo, Region,
+    },
     daemon_client,
     error::{ConfigurationError, CredentialsError, Error, Result},
     instances,
@@ -110,6 +112,7 @@ pub async fn verify_permissions(
 pub async fn spawn_instance(
     region: String,
     provider: CloudProviderName,
+    capacity_mode: CapacityMode,
     on_event: Channel<SpawnInstanceEvent>,
     app_handle: AppHandle,
 ) -> Result<()> {
@@ -122,7 +125,15 @@ pub async fn spawn_instance(
 
     spawn(async move {
         let context = app_handle.state::<AppContext>();
-        if let Err(error) = run_spawn_job(&*cloud_provider, &context, &region, &observer).await {
+        if let Err(error) = run_spawn_job(
+            &*cloud_provider,
+            &context,
+            &region,
+            capacity_mode,
+            &observer,
+        )
+        .await
+        {
             debug!(%region, error = %error.describe(), "spawn job ended with error");
         }
     });
@@ -337,10 +348,12 @@ pub async fn get_instance_pricing(
     provider: CloudProviderName,
     region: String,
     instance_type: String,
+    capacity_mode: CapacityMode,
     app_handle: AppHandle,
 ) -> Result<PricingInfo> {
     let context = app_handle.state::<AppContext>();
-    pricing::resolve_instance_pricing(&context, provider, &region, &instance_type).await
+    pricing::resolve_instance_pricing(&context, provider, &region, &instance_type, capacity_mode)
+        .await
 }
 
 #[tauri::command]

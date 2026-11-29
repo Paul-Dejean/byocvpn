@@ -9,6 +9,7 @@ const API_VERSION_AUTHORIZATION: &str = "2018-07-01";
 const REQUIRED_ACTIONS: &[&str] = &[
     "Microsoft.Compute/register/action",
     "Microsoft.Compute/locations/operations/read",
+    "Microsoft.Compute/skus/read",
     "Microsoft.Compute/virtualMachines/read",
     "Microsoft.Compute/virtualMachines/write",
     "Microsoft.Compute/virtualMachines/delete",

@@ -1,8 +1,8 @@
 use async_trait::async_trait;
 use byocvpn_core::{
     cloud_provider::{
-        CloudProvider, CloudProviderName, InstanceInfo, JobStep, PermissionStatus, PricingInfo,
-        Region, SpawnInstanceParams, TerminateInstanceParams,
+        CapacityMode, CloudProvider, CloudProviderName, InstanceInfo, JobStep, PermissionStatus,
+        PricingInfo, Region, SpawnInstanceParams, TerminateInstanceParams,
     },
     error::{InternalError, Result},
 };
@@ -35,6 +35,10 @@ impl GcpProvider {
 impl CloudProvider for GcpProvider {
     fn get_provider_name(&self) -> CloudProviderName {
         CloudProviderName::Gcp
+    }
+
+    fn supports_spot(&self) -> bool {
+        true
     }
 
     #[instrument(level = "debug", skip(self), err(level = "debug"))]
@@ -72,8 +76,13 @@ impl CloudProvider for GcpProvider {
     }
 
     #[instrument(level = "debug", skip(self), err(level = "debug"))]
-    async fn fetch_pricing(&self, region: &str, instance_type: &str) -> Result<PricingInfo> {
-        Ok(pricing::fetch_pricing(&self.client, region, instance_type).await?)
+    async fn fetch_pricing(
+        &self,
+        region: &str,
+        instance_type: &str,
+        capacity_mode: CapacityMode,
+    ) -> Result<PricingInfo> {
+        Ok(pricing::fetch_pricing(&self.client, region, instance_type, capacity_mode).await?)
     }
 
     fn get_provision_account_steps(&self) -> Vec<JobStep> {

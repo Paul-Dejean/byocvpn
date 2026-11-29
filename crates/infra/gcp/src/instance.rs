@@ -1,7 +1,9 @@
 use std::collections::HashMap;
 
 use byocvpn_core::{
-    cloud_provider::{CloudProviderName, InstanceInfo, InstanceState, SpawnInstanceParams},
+    cloud_provider::{
+        CapacityMode, CloudProviderName, InstanceInfo, InstanceState, SpawnInstanceParams,
+    },
     managed_resources::{
         MANAGED_BY_TAG_KEY, MANAGED_BY_TAG_VALUE, RESOURCE_NAME_PREFIX, SPAWN_ID_TAG_KEY,
     },
@@ -9,10 +11,11 @@ use byocvpn_core::{
 };
 use google_cloud_compute_v1::model::{
     AccessConfig, AttachedDisk, AttachedDiskInitializeParams, Instance, Metadata, NetworkInterface,
-    Tags,
+    Scheduling, Tags,
     access_config::{NetworkTier, Type as AccessConfigType},
     metadata::Items as MetadataItem,
     network_interface::StackType,
+    scheduling::{InstanceTerminationAction, OnHostMaintenance, ProvisioningModel},
 };
 use jiff::Timestamp;
 use uuid::Uuid;
@@ -84,6 +87,7 @@ pub async fn spawn_instance(
         instance_type: MACHINE_TYPE.to_string(),
         launched_at: Some(Timestamp::now()),
         spawn_id: Some(params.spawn_id.to_string()),
+        capacity_mode: params.capacity_mode,
     })
 }
 
@@ -165,7 +169,21 @@ fn build_instance_request(
                 .set_value(startup_script)]),
         )
         .set_labels(labels)
-        .set_tags(Tags::new().set_items([FIREWALL_TARGET_TAG])))
+        .set_tags(Tags::new().set_items([FIREWALL_TARGET_TAG]))
+        .set_or_clear_scheduling(build_scheduling(params.capacity_mode)))
+}
+
+fn build_scheduling(capacity_mode: CapacityMode) -> Option<Scheduling> {
+    match capacity_mode {
+        CapacityMode::OnDemand => None,
+        CapacityMode::Spot => Some(
+            Scheduling::new()
+                .set_provisioning_model(ProvisioningModel::Spot)
+                .set_instance_termination_action(InstanceTerminationAction::Delete)
+                .set_on_host_maintenance(OnHostMaintenance::Terminate)
+                .set_automatic_restart(false),
+        ),
+    }
 }
 
 async fn list_managed_instances(
@@ -230,7 +248,19 @@ fn build_instance_info(instance: &Instance, zone: &str, region: &str) -> Option<
         instance_type,
         launched_at,
         spawn_id: instance.labels.get(SPAWN_ID_TAG_KEY).cloned(),
+        capacity_mode: read_capacity_mode(instance),
     })
+}
+
+fn read_capacity_mode(instance: &Instance) -> CapacityMode {
+    let provisioning_model = instance
+        .scheduling
+        .as_ref()
+        .and_then(|scheduling| scheduling.provisioning_model.as_ref());
+    match provisioning_model {
+        Some(ProvisioningModel::Spot) => CapacityMode::Spot,
+        _ => CapacityMode::OnDemand,
+    }
 }
 
 fn extract_public_ip_v4(instance: &Instance) -> String {
@@ -279,4 +309,47 @@ fn parse_instance_id(instance_id: &str) -> Result<(&str, &str)> {
         .ok_or_else(|| GcpError::InvalidInstanceId {
             instance_id: instance_id.to_string(),
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn on_demand_servers_keep_the_default_scheduling() {
+        assert_eq!(build_scheduling(CapacityMode::OnDemand), None);
+    }
+
+    #[test]
+    fn spot_servers_are_deleted_when_the_capacity_is_reclaimed() {
+        let scheduling = build_scheduling(CapacityMode::Spot);
+
+        assert_eq!(
+            scheduling
+                .as_ref()
+                .and_then(|scheduling| scheduling.provisioning_model.clone()),
+            Some(ProvisioningModel::Spot)
+        );
+        assert_eq!(
+            scheduling
+                .as_ref()
+                .and_then(|scheduling| scheduling.instance_termination_action.clone()),
+            Some(InstanceTerminationAction::Delete)
+        );
+        assert_eq!(
+            scheduling
+                .as_ref()
+                .and_then(|scheduling| scheduling.automatic_restart),
+            Some(false)
+        );
+    }
+
+    #[test]
+    fn a_listed_instance_is_spot_only_when_its_scheduling_says_so() {
+        let spot_instance =
+            Instance::new().set_or_clear_scheduling(build_scheduling(CapacityMode::Spot));
+
+        assert_eq!(read_capacity_mode(&spot_instance), CapacityMode::Spot);
+        assert_eq!(read_capacity_mode(&Instance::new()), CapacityMode::OnDemand);
+    }
 }

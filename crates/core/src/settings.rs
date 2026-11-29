@@ -62,6 +62,8 @@ impl Default for AutoTerminateSettings {
 pub struct UiPreferences {
     pub favorite_regions: BTreeMap<CloudProviderName, Vec<String>>,
     pub last_deploy_provider: Option<CloudProviderName>,
+    #[serde(default)]
+    pub spot_preferred: bool,
     pub disconnect_reminder_dismissal_count: u32,
     pub update_check_enabled: bool,
     pub dismissed_update_version: Option<String>,
@@ -72,6 +74,7 @@ impl Default for UiPreferences {
         Self {
             favorite_regions: BTreeMap::new(),
             last_deploy_provider: None,
+            spot_preferred: false,
             disconnect_reminder_dismissal_count: 0,
             update_check_enabled: DEFAULT_UPDATE_CHECK_ENABLED,
             dismissed_update_version: None,

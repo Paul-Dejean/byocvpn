@@ -16,6 +16,7 @@ import { PermissionsDrawer } from "../components/common/PermissionsDrawer";
 import { NotificationSettingsCard } from "../components/settings/NotificationSettingsCard";
 import { LockdownCard } from "../components/settings/LockdownCard";
 import { AutoTerminateSettingsCard } from "../components/settings/AutoTerminateSettingsCard";
+import { SpotServersCard } from "../components/settings/SpotServersCard";
 import { AppearanceCard } from "../components/settings/AppearanceCard";
 import { UpdateCheckCard } from "../components/settings/UpdateCheckCard";
 import { SettingsSection } from "../components/settings/SettingsSection";
@@ -164,6 +165,7 @@ export function SettingsPage({ onNavigateToAddAccount }: SettingsPageProps) {
           <LockdownCard />
           <NotificationSettingsCard />
           <AutoTerminateSettingsCard />
+          <SpotServersCard />
         </SettingsSection>
       </div>
 

@@ -2,7 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { commands } from "../bindings";
 import { AppErrorException } from "../lib/appError";
 import { computeElapsedHours } from "../lib/time";
-import { CloudProviderName } from "../types";
+import { CapacityMode, CloudProviderName } from "../types";
 import { LedgerEntry, LedgerEntryWithCost, PricingInfo } from "../types/ledger";
 
 const HOURS_PER_MONTH = 730;
@@ -16,10 +16,11 @@ export function instancePricingQueryOptions(
   provider: CloudProviderName,
   region: string,
   instanceType: string,
+  capacityMode: CapacityMode,
 ) {
   return queryOptions({
-    queryKey: ["instance-pricing", provider, region, instanceType],
-    queryFn: () => fetchInstancePricing(provider, region, instanceType),
+    queryKey: ["instance-pricing", provider, region, instanceType, capacityMode],
+    queryFn: () => fetchInstancePricing(provider, region, instanceType, capacityMode),
     staleTime: Infinity,
   });
 }
@@ -28,8 +29,9 @@ async function fetchInstancePricing(
   provider: CloudProviderName,
   region: string,
   instanceType: string,
+  capacityMode: CapacityMode,
 ): Promise<PricingInfo> {
-  const result = await commands.getInstancePricing(provider, region, instanceType);
+  const result = await commands.getInstancePricing(provider, region, instanceType, capacityMode);
   if (result.status === "error") {
     throw new AppErrorException(result.error);
   }

@@ -143,6 +143,7 @@ export const PROVIDER_POLICIES: Record<string, ProviderPolicy> = {
                 "Microsoft.Authorization/permissions/read",
                 "Microsoft.Compute/register/action",
                 "Microsoft.Compute/locations/operations/read",
+                "Microsoft.Compute/skus/read",
                 "Microsoft.Compute/virtualMachines/read",
                 "Microsoft.Compute/virtualMachines/write",
                 "Microsoft.Compute/virtualMachines/delete",

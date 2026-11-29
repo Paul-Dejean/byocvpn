@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CloudProviderName, Region } from "../types";
+import { CapacityMode, CloudProviderName, Region } from "../types";
 import { Deployment, DeploymentStatus, useDeployments } from "../contexts/DeploymentsContext";
 
 export { DeploymentStatus };
@@ -12,7 +12,7 @@ export function useRegionDeployment(provider: CloudProviderName) {
     deployments.find((candidate) => candidate.id === deploymentId) ?? null;
 
   function deploy(region: Region) {
-    setDeploymentId(startDeployment(provider, region));
+    setDeploymentId(startDeployment(provider, region, CapacityMode.OnDemand));
   }
 
   function reset() {

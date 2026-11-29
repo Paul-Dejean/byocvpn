@@ -1,8 +1,10 @@
 import { createContext, ReactNode, useContext, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "react-hot-toast";
 import { SpawnInstanceEvent } from "../bindings";
 import {
   AppError,
+  CapacityMode,
   CloudProviderName,
   Instance,
   JobStepState,
@@ -24,6 +26,7 @@ export interface Deployment {
   id: string;
   provider: CloudProviderName;
   region: Region;
+  capacityMode: CapacityMode;
   status: DeploymentStatus;
   steps: JobStepState[];
   error: AppError | null;
@@ -33,7 +36,11 @@ export interface Deployment {
 
 interface DeploymentsContextValue {
   deployments: Deployment[];
-  startDeployment: (provider: CloudProviderName, region: Region) => string;
+  startDeployment: (
+    provider: CloudProviderName,
+    region: Region,
+    capacityMode: CapacityMode,
+  ) => string;
   dismissDeployment: (deploymentId: string) => void;
 }
 
@@ -58,17 +65,6 @@ export function DeploymentsProvider({ children }: DeploymentsProviderProps) {
     });
   }
 
-  function setSteps(
-    deploymentId: string,
-    deployingStatus: JobStepStatus,
-    installingStatus: JobStepStatus,
-  ) {
-    updateDeployment(deploymentId, (deployment) => ({
-      ...deployment,
-      steps: buildDeploymentSteps(deployingStatus, installingStatus),
-    }));
-  }
-
   function failDeployment(deploymentId: string, error: unknown) {
     updateDeployment(deploymentId, (deployment) => ({
       ...deployment,
@@ -80,7 +76,11 @@ export function DeploymentsProvider({ children }: DeploymentsProviderProps) {
     }));
   }
 
-  function applySpawnEvent(deploymentId: string, event: SpawnInstanceEvent) {
+  function applySpawnEvent(
+    deploymentId: string,
+    requestedCapacityMode: CapacityMode,
+    event: SpawnInstanceEvent,
+  ) {
     switch (event.kind) {
       case "STARTED":
         updateDeployment(deploymentId, (deployment) => ({
@@ -88,9 +88,21 @@ export function DeploymentsProvider({ children }: DeploymentsProviderProps) {
           jobId: event.job.jobId,
         }));
         return;
-      case "INSTANCE_LAUNCHED":
-        setSteps(deploymentId, JobStepStatus.Completed, JobStepStatus.Running);
+      case "INSTANCE_LAUNCHED": {
+        const launchedCapacityMode = event.instance.capacityMode ?? CapacityMode.OnDemand;
+        if (
+          requestedCapacityMode === CapacityMode.Spot &&
+          launchedCapacityMode !== CapacityMode.Spot
+        ) {
+          toast("No spot server could be launched, so a regular one was deployed.");
+        }
+        updateDeployment(deploymentId, (deployment) => ({
+          ...deployment,
+          capacityMode: launchedCapacityMode,
+          steps: buildDeploymentSteps(JobStepStatus.Completed, JobStepStatus.Running),
+        }));
         return;
+      }
       case "COMPLETE":
         updateDeployment(deploymentId, (deployment) => ({
           ...deployment,
@@ -107,7 +119,12 @@ export function DeploymentsProvider({ children }: DeploymentsProviderProps) {
     }
   }
 
-  async function runDeployment(deploymentId: string, provider: CloudProviderName, region: Region) {
+  async function runDeployment(
+    deploymentId: string,
+    provider: CloudProviderName,
+    region: Region,
+    capacityMode: CapacityMode,
+  ) {
     try {
       const needsEnabling = !(await isRegionEnabled(queryClient, provider, region.name));
       if (needsEnabling) {
@@ -118,15 +135,19 @@ export function DeploymentsProvider({ children }: DeploymentsProviderProps) {
       return;
     }
 
-    const spawnJob = await startSpawnJob(region.name, provider, (event) =>
-      applySpawnEvent(deploymentId, event),
+    const spawnJob = await startSpawnJob(region.name, provider, capacityMode, (event) =>
+      applySpawnEvent(deploymentId, capacityMode, event),
     );
     if (!spawnJob) {
       failDeployment(deploymentId, "Failed to start the deployment.");
     }
   }
 
-  function startDeployment(provider: CloudProviderName, region: Region): string {
+  function startDeployment(
+    provider: CloudProviderName,
+    region: Region,
+    capacityMode: CapacityMode,
+  ): string {
     const deploymentId = `${provider}-${region.name}-${Date.now()}`;
     setDeploymentsById((previous) => ({
       ...previous,
@@ -134,6 +155,7 @@ export function DeploymentsProvider({ children }: DeploymentsProviderProps) {
         id: deploymentId,
         provider,
         region,
+        capacityMode,
         status: DeploymentStatus.RUNNING,
         steps: buildDeploymentSteps(JobStepStatus.Running, JobStepStatus.Pending),
         error: null,
@@ -141,7 +163,7 @@ export function DeploymentsProvider({ children }: DeploymentsProviderProps) {
         instance: null,
       },
     }));
-    void runDeployment(deploymentId, provider, region);
+    void runDeployment(deploymentId, provider, region, capacityMode);
     return deploymentId;
   }
 

@@ -1,4 +1,5 @@
 import {
+  CapacityMode,
   CloudProviderName,
   InstanceInfo,
   LedgerEntry,
@@ -47,6 +48,7 @@ export function buildPreviewInstances(): InstanceInfo[] {
       instanceType: "t4g.nano",
       launchedAt: buildIsoTimestamp(-2.5 * HOUR_IN_MILLISECONDS),
       spawnId: null,
+      capacityMode: "SPOT",
     },
     {
       id: "ocid1.instance.oc1.iad.anuwcljt3xk7",
@@ -95,6 +97,7 @@ export function buildPreviewInstance(
   provider: CloudProviderName,
   region: string,
   spawnId: string,
+  capacityMode: CapacityMode,
 ): InstanceInfo {
   return {
     id: `i-preview-${Date.now().toString(16)}`,
@@ -108,6 +111,7 @@ export function buildPreviewInstance(
     instanceType: "t4g.nano",
     launchedAt: buildIsoTimestamp(0),
     spawnId,
+    capacityMode,
   };
 }
 

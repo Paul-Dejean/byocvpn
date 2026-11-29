@@ -1,8 +1,8 @@
 use async_trait::async_trait;
 use byocvpn_core::{
     cloud_provider::{
-        CloudProvider, CloudProviderName, InstanceInfo, JobStep, PermissionStatus, PricingInfo,
-        Region, SpawnInstanceParams, TerminateInstanceParams,
+        CapacityMode, CloudProvider, CloudProviderName, InstanceInfo, JobStep, PermissionStatus,
+        PricingInfo, Region, SpawnInstanceParams, TerminateInstanceParams,
     },
     error::{InternalError, Result},
 };
@@ -56,6 +56,10 @@ impl CloudProvider for AwsProvider {
         CloudProviderName::Aws
     }
 
+    fn supports_spot(&self) -> bool {
+        true
+    }
+
     #[instrument(level = "debug", skip(self), err(level = "debug"))]
     async fn verify_permissions(&self) -> Result<Vec<PermissionStatus>> {
         let client = self.build_client(None);
@@ -94,9 +98,20 @@ impl CloudProvider for AwsProvider {
     }
 
     #[instrument(level = "debug", skip(self), err(level = "debug"))]
-    async fn fetch_pricing(&self, region: &str, instance_type: &str) -> Result<PricingInfo> {
-        let client = self.build_client(None);
-        Ok(Box::pin(pricing::fetch_pricing(&client, region, instance_type)).await?)
+    async fn fetch_pricing(
+        &self,
+        region: &str,
+        instance_type: &str,
+        capacity_mode: CapacityMode,
+    ) -> Result<PricingInfo> {
+        let client = self.build_client(Some(region));
+        Ok(Box::pin(pricing::fetch_pricing(
+            &client,
+            region,
+            instance_type,
+            capacity_mode,
+        ))
+        .await?)
     }
 
     fn get_provision_account_steps(&self) -> Vec<JobStep> {

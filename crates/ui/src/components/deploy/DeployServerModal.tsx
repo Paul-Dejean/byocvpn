@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import { CloudProviderName, Region } from "../../types";
 import { useDeployments } from "../../contexts/DeploymentsContext";
 import { useLastDeployProvider } from "../../hooks/useLastDeployProvider";
+import { useSpotPreference } from "../../hooks/useSpotPreference";
 import { IconButton } from "../primitives/IconButton";
 import { Modal } from "../primitives/Modal";
 import { Spinner } from "../primitives/Spinner";
@@ -21,12 +22,13 @@ export function DeployServerModal({
 }: DeployServerModalProps) {
   const { startDeployment } = useDeployments();
   const { provider, isLoading, selectProvider } = useLastDeployProvider(configuredProviders);
+  const { selectCapacityMode } = useSpotPreference();
 
   function handleDeploy(region: Region) {
     if (!provider) {
       return;
     }
-    startDeployment(provider, region);
+    startDeployment(provider, region, selectCapacityMode(provider));
     onClose();
   }
 

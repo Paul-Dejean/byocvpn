@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use base64::{Engine, engine::general_purpose::STANDARD as BASE64};
 use byocvpn_core::{
-    cloud_provider::{CloudProviderName, InstanceInfo, SpawnInstanceParams},
+    cloud_provider::{CapacityMode, CloudProviderName, InstanceInfo, SpawnInstanceParams},
     managed_resources::{
         MANAGED_BY_TAG_KEY, MANAGED_BY_TAG_VALUE, SPAWN_ID_TAG_KEY, build_managed_tags,
     },
@@ -276,5 +276,6 @@ fn build_instance_info(instance: &InstanceResponse, region: &str) -> InstanceInf
             .as_ref()
             .and_then(|tags| tags.get(SPAWN_ID_TAG_KEY))
             .cloned(),
+        capacity_mode: CapacityMode::OnDemand,
     }
 }

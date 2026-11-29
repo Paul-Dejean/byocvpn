@@ -3,7 +3,14 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Channel } from "@tauri-apps/api/core";
 import { toast } from "react-hot-toast";
 import { SpawnInstanceEvent, commands } from "../bindings";
-import { AppError, CloudProviderName, Instance, InstanceState, SpawnJob } from "../types";
+import {
+  AppError,
+  CapacityMode,
+  CloudProviderName,
+  Instance,
+  InstanceState,
+  SpawnJob,
+} from "../types";
 import { Result } from "../lib/result";
 import { getRegionInfo } from "../constants/regionInfo";
 import { getCountryName } from "../lib/countryName";
@@ -97,6 +104,7 @@ export function useInstances() {
   async function startSpawnJob(
     region: string,
     provider: CloudProviderName,
+    capacityMode: CapacityMode,
     onSpawnEvent?: SpawnEventListener,
   ): Promise<SpawnJob | null> {
     let resolveStartedJob!: (job: SpawnJob) => void;
@@ -112,7 +120,7 @@ export function useInstances() {
       onSpawnEvent?.(event);
     });
 
-    const result = await commands.spawnInstance(region, provider, onEvent);
+    const result = await commands.spawnInstance(region, provider, capacityMode, onEvent);
     if (result.status === "error") {
       toast.error(summarizeError(result.error));
       return null;

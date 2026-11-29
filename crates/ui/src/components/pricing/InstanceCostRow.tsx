@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { CapacityMode } from "../../types";
 import { LedgerEntryWithCost } from "../../types/ledger";
 import { ProviderIcon } from "../providers/ProviderIcon";
 import { formatCompactDate, formatUptime } from "../../lib/time";
@@ -33,6 +34,7 @@ export function InstanceCostRow({ entry }: InstanceCostRowProps) {
         </td>
         <td className="truncate px-3 py-2.5 font-mono text-fg-medium" title={entry.instanceType}>
           {entry.instanceType}
+          {entry.capacityMode === CapacityMode.Spot && " · spot"}
         </td>
         <td className="px-3 py-2.5 text-fg-medium tabular-nums">
           {formatCompactDate(entry.launchedAt)}

@@ -2,6 +2,7 @@ import { Channel, InvokeArgs } from "@tauri-apps/api/core";
 import { emit } from "@tauri-apps/api/event";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import {
+  CapacityMode,
   CloudProviderName,
   ConnectedInstance,
   InstanceInfo,
@@ -39,6 +40,7 @@ const spawnJobs = new Map<string, SpawnJobState>();
 let uiPreferences: UiPreferences = {
   favoriteRegions: {},
   lastDeployProvider: null,
+  spotPreferred: false,
   disconnectReminderDismissalCount: 0,
   updateCheckEnabled: true,
   dismissedUpdateVersion: null,
@@ -71,6 +73,7 @@ function handlePreviewCommand(command: string, args?: InvokeArgs): unknown {
       return simulateSpawn(
         readProviderArgument(commandArgs),
         readStringArgument(commandArgs, "region"),
+        readCapacityModeArgument(commandArgs),
         readSpawnEventChannel(commandArgs),
       );
     case "terminate_instance":
@@ -209,12 +212,14 @@ function startMetricsTimer() {
 function simulateSpawn(
   provider: CloudProviderName,
   region: string,
+  capacityMode: CapacityMode,
   channel: Channel<SpawnInstanceEvent>,
 ): null {
   const job: SpawnJobState = {
     jobId: `${provider}-${Date.now()}`,
     region,
     provider,
+    capacityMode,
     instanceId: null,
     status: "RUNNING",
     error: null,
@@ -253,7 +258,7 @@ function simulateSpawn(
     }
 
     window.clearInterval(timer);
-    const instance: InstanceInfo = buildPreviewInstance(provider, region, job.jobId);
+    const instance: InstanceInfo = buildPreviewInstance(provider, region, job.jobId, capacityMode);
     instances = [...instances, instance];
     spawnJobs.delete(job.jobId);
     sendEvent({ kind: "COMPLETE", instance });
@@ -308,6 +313,14 @@ function readProviderArgument(commandArguments: Record<string, unknown>): CloudP
     return value;
   }
   throw new Error("[preview] expected a cloud provider argument");
+}
+
+function readCapacityModeArgument(commandArguments: Record<string, unknown>): CapacityMode {
+  const value = commandArguments.capacityMode;
+  if (value === "ON_DEMAND" || value === "SPOT") {
+    return value;
+  }
+  throw new Error("[preview] expected a capacity mode argument");
 }
 
 function readSpawnEventChannel(

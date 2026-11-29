@@ -17,7 +17,7 @@ export const commands = {
 	saveCredentials: (credentials: ProviderCredentials) => typedError<null, ErrorPayload>(__TAURI_INVOKE("save_credentials", { credentials })),
 	deleteCredentials: (provider: CloudProviderName) => typedError<null, ErrorPayload>(__TAURI_INVOKE("delete_credentials", { provider })),
 	verifyPermissions: (provider: CloudProviderName) => typedError<PermissionStatus[], ErrorPayload>(__TAURI_INVOKE("verify_permissions", { provider })),
-	spawnInstance: (region: string, provider: CloudProviderName, onEvent: Channel<SpawnInstanceEvent>) => typedError<null, ErrorPayload>(__TAURI_INVOKE("spawn_instance", { region, provider, onEvent })),
+	spawnInstance: (region: string, provider: CloudProviderName, capacityMode: CapacityMode, onEvent: Channel<SpawnInstanceEvent>) => typedError<null, ErrorPayload>(__TAURI_INVOKE("spawn_instance", { region, provider, capacityMode, onEvent })),
 	terminateInstance: (instanceId: string, region: string, provider: CloudProviderName) => typedError<string, ErrorPayload>(__TAURI_INVOKE("terminate_instance", { instanceId, region, provider })),
 	listInstances: (region: string | null) => typedError<InstanceInfo[], ErrorPayload>(__TAURI_INVOKE("list_instances", { region })),
 	hasProfile: () => typedError<boolean, ErrorPayload>(__TAURI_INVOKE("has_profile")),
@@ -28,7 +28,7 @@ export const commands = {
 	disconnect: () => typedError<string, ErrorPayload>(__TAURI_INVOKE("disconnect")),
 	getVpnStatus: () => typedError<VpnStatus_Serialize, ErrorPayload>(__TAURI_INVOKE("get_vpn_status")),
 	subscribeToVpnStatus: () => typedError<null, ErrorPayload>(__TAURI_INVOKE("subscribe_to_vpn_status")),
-	getInstancePricing: (provider: CloudProviderName, region: string, instanceType: string) => typedError<PricingInfo, ErrorPayload>(__TAURI_INVOKE("get_instance_pricing", { provider, region, instanceType })),
+	getInstancePricing: (provider: CloudProviderName, region: string, instanceType: string, capacityMode: CapacityMode) => typedError<PricingInfo, ErrorPayload>(__TAURI_INVOKE("get_instance_pricing", { provider, region, instanceType, capacityMode })),
 	getLedger: () => typedError<LedgerEntry[], ErrorPayload>(__TAURI_INVOKE("get_ledger")),
 	saveFile: (path: string, content: string) => typedError<null, ErrorPayload>(__TAURI_INVOKE("save_file", { path, content })),
 	listActiveSpawnJobs: () => typedError<SpawnJobState[], ErrorPayload>(__TAURI_INVOKE("list_active_spawn_jobs")),
@@ -69,6 +69,8 @@ export type AzureCredentials = {
 	applicationId: string,
 	secretValue: string,
 };
+
+export type CapacityMode = "ON_DEMAND" | "SPOT";
 
 export type CloudProviderName = "AWS" | "AZURE" | "GCP" | "ORACLE";
 
@@ -115,6 +117,7 @@ export type InstanceInfo = {
 	instanceType: string,
 	launchedAt: string | null,
 	spawnId: string | null,
+	capacityMode?: CapacityMode,
 };
 
 export type InstanceState = "SPAWNING" | "INSTALLING" | "ERROR" | "RUNNING" | "STOPPING" | "STOPPED" | "UNKNOWN";
@@ -131,6 +134,7 @@ export type LedgerEntry = {
 	provider: CloudProviderName,
 	region: string,
 	instanceType: string,
+	capacityMode?: CapacityMode,
 	launchedAt: string,
 	terminatedAt: string | null,
 	idleSince?: string | null,
@@ -197,6 +201,7 @@ export type SpawnJobState = {
 	jobId: string,
 	region: string,
 	provider: CloudProviderName,
+	capacityMode: CapacityMode,
 	instanceId: string | null,
 	status: SpawnJobStatus,
 	error: ErrorPayload | null,
@@ -226,6 +231,7 @@ export type TunnelState = "disconnected" | "connected" | "blocked";
 export type UiPreferences = {
 	favoriteRegions: Partial<{ [key in CloudProviderName]: string[] }>,
 	lastDeployProvider: CloudProviderName | null,
+	spotPreferred?: boolean,
 	disconnectReminderDismissalCount: number,
 	updateCheckEnabled: boolean,
 	dismissedUpdateVersion: string | null,

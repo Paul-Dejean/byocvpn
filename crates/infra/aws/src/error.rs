@@ -13,6 +13,7 @@ use aws_sdk_ec2::{
         describe_internet_gateways::DescribeInternetGatewaysError,
         describe_regions::DescribeRegionsError, describe_route_tables::DescribeRouteTablesError,
         describe_security_groups::DescribeSecurityGroupsError,
+        describe_spot_price_history::DescribeSpotPriceHistoryError,
         describe_subnets::DescribeSubnetsError, describe_vpcs::DescribeVpcsError,
         modify_subnet_attribute::ModifySubnetAttributeError,
         revoke_security_group_ingress::RevokeSecurityGroupIngressError,
@@ -79,7 +80,7 @@ pub enum AwsError {
     #[error("AMI {name} not found")]
     AmiNotFound { name: &'static str },
 
-    #[error("no on-demand USD price found for {component}")]
+    #[error("no USD price found for {component}")]
     PriceUnavailable { component: String },
 
     #[error("invalid pricing filter")]
@@ -185,6 +186,7 @@ convert_operation_errors! {
     TerminateInstancesError => "ec2:TerminateInstances",
     DescribeInstancesError => "ec2:DescribeInstances",
     DescribeRegionsError => "ec2:DescribeRegions",
+    DescribeSpotPriceHistoryError => "ec2:DescribeSpotPriceHistory",
     GetParameterError => "ssm:GetParameter",
     GetCallerIdentityError => "sts:GetCallerIdentity",
     SimulatePrincipalPolicyError => "iam:SimulatePrincipalPolicy",
@@ -193,15 +195,18 @@ convert_operation_errors! {
 
 fn classify_aws_code(code: &str) -> Option<ErrorKind> {
     match code {
-        "UnauthorizedOperation" | "AccessDenied" | "AccessDeniedException" => {
-            Some(ErrorKind::Authorization)
-        }
+        "UnauthorizedOperation"
+        | "AccessDenied"
+        | "AccessDeniedException"
+        | "AuthFailure.ServiceLinkedRoleCreationNotPermitted" => Some(ErrorKind::Authorization),
         "AuthFailure"
         | "InvalidClientTokenId"
         | "SignatureDoesNotMatch"
         | "UnrecognizedClientException"
         | "ExpiredToken" => Some(ErrorKind::Authentication),
-        "ThrottlingException" | "RequestLimitExceeded" => Some(ErrorKind::Quota),
+        "ThrottlingException" | "RequestLimitExceeded" | "MaxSpotInstanceCountExceeded" => {
+            Some(ErrorKind::Quota)
+        }
         _ if code.ends_with(".NotFound") => Some(ErrorKind::NotFound),
         _ => None,
     }

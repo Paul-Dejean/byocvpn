@@ -4,7 +4,7 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    cloud_provider::{CloudProviderName, InstanceInfo, PricingInfo},
+    cloud_provider::{CapacityMode, CloudProviderName, InstanceInfo, PricingInfo},
     error::Result,
     json_store::JsonFileStore,
 };
@@ -17,6 +17,8 @@ pub struct LedgerEntry {
     pub provider: CloudProviderName,
     pub region: String,
     pub instance_type: String,
+    #[serde(default)]
+    pub capacity_mode: CapacityMode,
     #[cfg_attr(feature = "specta", specta(type = String))]
     pub launched_at: Timestamp,
     #[cfg_attr(feature = "specta", specta(type = Option<String>))]
@@ -44,6 +46,7 @@ impl LedgerEntry {
             provider: instance.provider,
             region: instance.region.clone(),
             instance_type: instance.instance_type.clone(),
+            capacity_mode: instance.capacity_mode,
             launched_at: instance.launched_at.unwrap_or_else(Timestamp::now),
             terminated_at: None,
             idle_since: Some(Timestamp::now()),
@@ -224,6 +227,7 @@ mod tests {
             instance_id: "i-1".to_string(),
             provider: CloudProviderName::Aws,
             region: "eu-west-3".to_string(),
+            capacity_mode: CapacityMode::OnDemand,
             instance_type: "t3.micro".to_string(),
             launched_at: "2026-11-20T12:34:56Z".parse()?,
             terminated_at: None,

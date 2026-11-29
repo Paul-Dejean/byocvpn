@@ -1,8 +1,8 @@
 use async_trait::async_trait;
 use byocvpn_core::{
     cloud_provider::{
-        CloudProvider, CloudProviderName, InstanceInfo, JobStep, PermissionStatus, PricingInfo,
-        Region, SpawnInstanceParams, TerminateInstanceParams,
+        CapacityMode, CloudProvider, CloudProviderName, InstanceInfo, JobStep, PermissionStatus,
+        PricingInfo, Region, SpawnInstanceParams, TerminateInstanceParams,
     },
     error::{InternalError, Result},
 };
@@ -56,6 +56,10 @@ impl CloudProvider for OracleProvider {
         CloudProviderName::Oracle
     }
 
+    fn supports_spot(&self) -> bool {
+        false
+    }
+
     #[instrument(level = "debug", skip(self), err(level = "debug"))]
     async fn verify_permissions(&self) -> Result<Vec<PermissionStatus>> {
         Ok(permissions::verify_permissions())
@@ -93,7 +97,12 @@ impl CloudProvider for OracleProvider {
     }
 
     #[instrument(level = "debug", skip(self), err(level = "debug"))]
-    async fn fetch_pricing(&self, region: &str, instance_type: &str) -> Result<PricingInfo> {
+    async fn fetch_pricing(
+        &self,
+        region: &str,
+        instance_type: &str,
+        _capacity_mode: CapacityMode,
+    ) -> Result<PricingInfo> {
         Ok(pricing::fetch_pricing(region, instance_type).await?)
     }
 

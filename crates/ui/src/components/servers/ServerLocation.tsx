@@ -1,4 +1,5 @@
-import { CloudProviderName } from "../../types";
+import { Zap } from "lucide-react";
+import { CapacityMode, CloudProviderName } from "../../types";
 import { getRegionInfo } from "../../constants/regionInfo";
 import { PROVIDER_METADATA } from "../../constants/providers";
 import { getCountryName } from "../../lib/countryName";
@@ -8,6 +9,7 @@ import { Tag } from "../primitives/Tag";
 interface ServerLocationProps {
   provider: CloudProviderName;
   region: string;
+  capacityMode?: CapacityMode;
   size?: "md" | "lg";
   layout?: "inline" | "stacked";
 }
@@ -15,6 +17,7 @@ interface ServerLocationProps {
 export function ServerLocation({
   provider,
   region,
+  capacityMode = CapacityMode.OnDemand,
   size = "md",
   layout = "inline",
 }: ServerLocationProps) {
@@ -22,7 +25,17 @@ export function ServerLocation({
   const countryName = getCountryName(regionInfo.countryCode) || region;
   const textSize = size === "lg" ? "text-feature" : "text-body-sm";
 
-  const providerTag = <Tag>{PROVIDER_METADATA[provider].shortLabel}</Tag>;
+  const serverTags = (
+    <span className="flex shrink-0 items-center gap-1.5">
+      <Tag>{PROVIDER_METADATA[provider].shortLabel}</Tag>
+      {capacityMode === CapacityMode.Spot && (
+        <Tag tone="brand">
+          <Zap size={12} aria-hidden="true" />
+          Spot
+        </Tag>
+      )}
+    </span>
+  );
 
   return (
     <div className={`flex min-w-0 items-center gap-2 ${layout === "stacked" ? "flex-col" : ""}`}>
@@ -31,9 +44,9 @@ export function ServerLocation({
         <span className={`${textSize} truncate text-fg-lighter`}>{countryName}</span>
         <span className="text-fg-moderate">|</span>
         <span className={`${textSize} truncate text-fg-moderate`}>{regionInfo.city || region}</span>
-        {layout === "inline" && providerTag}
+        {layout === "inline" && serverTags}
       </div>
-      {layout === "stacked" && providerTag}
+      {layout === "stacked" && serverTags}
     </div>
   );
 }

@@ -210,7 +210,7 @@ pub struct IpConfigurationProperties {
     #[serde(rename = "privateIPAddressVersion")]
     pub private_ip_address_version: String,
     pub subnet: ResourceReference,
-    pub public_ip_address: ResourceReference,
+    pub public_ip_address: DeletableResourceReference,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub primary: Option<bool>,
 }
@@ -222,17 +222,38 @@ pub struct VmRequest {
     pub properties: VmProperties,
 }
 
-#[expect(
-    clippy::struct_field_names,
-    reason = "the field names mirror the ARM virtual machine schema"
-)]
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VmProperties {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub priority: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub eviction_policy: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub billing_profile: Option<BillingProfile>,
     pub hardware_profile: HardwareProfile,
     pub os_profile: OsProfile,
     pub storage_profile: StorageProfile,
     pub network_profile: NetworkProfile,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BillingProfile {
+    pub max_price: f64,
+}
+
+#[derive(Serialize)]
+pub struct DeletableResourceReference {
+    pub id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub properties: Option<DeleteOptionProperties>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeleteOptionProperties {
+    pub delete_option: String,
 }
 
 #[derive(Serialize)]
@@ -284,12 +305,7 @@ pub struct OsDisk {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NetworkProfile {
-    pub network_interfaces: Vec<NetworkInterfaceReference>,
-}
-
-#[derive(Serialize)]
-pub struct NetworkInterfaceReference {
-    pub id: String,
+    pub network_interfaces: Vec<DeletableResourceReference>,
 }
 
 #[derive(Deserialize)]
@@ -310,6 +326,7 @@ pub struct VmResponse {
 #[serde(rename_all = "camelCase")]
 pub struct VmResponseProperties {
     pub provisioning_state: Option<AzureProvisioningState>,
+    pub priority: Option<String>,
     pub hardware_profile: Option<HardwareProfileResponse>,
     pub time_created: Option<String>,
 }
@@ -318,4 +335,44 @@ pub struct VmResponseProperties {
 #[serde(rename_all = "camelCase")]
 pub struct HardwareProfileResponse {
     pub vm_size: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResourceSkuListResponse {
+    #[serde(default)]
+    pub value: Vec<ResourceSku>,
+    pub next_link: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResourceSku {
+    pub name: Option<String>,
+    pub resource_type: Option<String>,
+    #[serde(default)]
+    pub capabilities: Vec<ResourceSkuCapability>,
+    #[serde(default)]
+    pub restrictions: Vec<ResourceSkuRestriction>,
+}
+
+impl ResourceSku {
+    pub fn find_capability(&self, capability_name: &str) -> Option<&str> {
+        self.capabilities
+            .iter()
+            .find(|capability| capability.name == capability_name)
+            .map(|capability| capability.value.as_str())
+    }
+}
+
+#[derive(Deserialize)]
+pub struct ResourceSkuCapability {
+    pub name: String,
+    pub value: String,
+}
+
+#[derive(Deserialize)]
+pub struct ResourceSkuRestriction {
+    #[serde(rename = "type")]
+    pub restriction_type: Option<String>,
 }

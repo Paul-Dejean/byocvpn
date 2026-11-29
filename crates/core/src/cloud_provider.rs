@@ -12,6 +12,7 @@ pub struct SpawnInstanceParams<'a> {
     pub server_private_key: &'a str,
     pub client_public_key: &'a str,
     pub spawn_id: &'a str,
+    pub capacity_mode: CapacityMode,
 }
 
 impl Debug for SpawnInstanceParams<'_> {
@@ -20,6 +21,7 @@ impl Debug for SpawnInstanceParams<'_> {
             .debug_struct("SpawnInstanceParams")
             .field("region", &self.region)
             .field("spawn_id", &self.spawn_id)
+            .field("capacity_mode", &self.capacity_mode)
             .finish_non_exhaustive()
     }
 }
@@ -37,8 +39,14 @@ pub trait CloudProvider: Send + Sync {
     async fn terminate_instance(&self, params: &TerminateInstanceParams<'_>) -> Result<()>;
     async fn list_instances(&self, region: Option<&str>) -> Result<Vec<InstanceInfo>>;
     async fn get_regions(&self) -> Result<Vec<Region>>;
-    async fn fetch_pricing(&self, region: &str, instance_type: &str) -> Result<PricingInfo>;
+    async fn fetch_pricing(
+        &self,
+        region: &str,
+        instance_type: &str,
+        capacity_mode: CapacityMode,
+    ) -> Result<PricingInfo>;
     fn get_provider_name(&self) -> CloudProviderName;
+    fn supports_spot(&self) -> bool;
 
     fn get_spawn_steps(&self, region: &str) -> Vec<JobStep>;
     async fn run_spawn_step(&self, step_id: &str, region: &str) -> Result<()>;
@@ -70,6 +78,16 @@ pub enum CloudProviderName {
     Gcp,
     #[strum(serialize = "oracle", serialize = "oci")]
     Oracle,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, Display)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+#[strum(serialize_all = "kebab-case")]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub enum CapacityMode {
+    #[default]
+    OnDemand,
+    Spot,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Copy)]
@@ -110,6 +128,8 @@ pub struct InstanceInfo {
     #[cfg_attr(feature = "specta", specta(type = Option<String>))]
     pub launched_at: Option<Timestamp>,
     pub spawn_id: Option<String>,
+    #[serde(default)]
+    pub capacity_mode: CapacityMode,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -156,6 +176,7 @@ pub struct SpawnJob {
     pub steps: Vec<JobStep>,
     pub region: String,
     pub provider: CloudProviderName,
+    pub capacity_mode: CapacityMode,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Copy)]

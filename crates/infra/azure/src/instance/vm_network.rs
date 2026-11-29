@@ -4,14 +4,22 @@ use byocvpn_core::managed_resources::build_managed_tags;
 use serde::de::IgnoredAny;
 use tracing::{debug, info};
 
+const DELETE_WITH_PARENT_OPTION: &str = "Delete";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NetworkLifetime {
+    RemovedByTermination,
+    DeletedWithVm,
+}
+
 use crate::{
     arm_resource::{API_VERSION_NETWORK, ArmResource, IpVersion, build_resource_group_name},
     client::AzureClient,
     error::Result,
     models::{
-        IpConfiguration, IpConfigurationProperties, NicProperties, NicRequest,
-        PublicIpListResponse, PublicIpProperties, PublicIpRequest, PublicIpResponse, PublicIpSku,
-        ResourceReference,
+        DeletableResourceReference, DeleteOptionProperties, IpConfiguration,
+        IpConfigurationProperties, NicProperties, NicRequest, PublicIpListResponse,
+        PublicIpProperties, PublicIpRequest, PublicIpResponse, PublicIpSku, ResourceReference,
     },
     resource_operations::{delete_resource, get_existing, put_and_wait},
 };
@@ -100,31 +108,41 @@ pub async fn list_public_ip_addresses(
     })
 }
 
-pub async fn create_nic(
-    client: &AzureClient,
-    location: &str,
-    vm_name: &str,
-    subnet_id: &str,
-    public_ipv4_id: &str,
-    public_ipv6_id: &str,
-    network_security_group_id: &str,
-) -> Result<String> {
-    let resource = ArmResource::network_interface(&build_resource_group_name(location), vm_name);
+pub struct NicSpec<'a> {
+    pub location: &'a str,
+    pub vm_name: &'a str,
+    pub subnet_id: &'a str,
+    pub public_ipv4_id: &'a str,
+    pub public_ipv6_id: &'a str,
+    pub network_security_group_id: &'a str,
+    pub lifetime: NetworkLifetime,
+}
+
+pub async fn create_nic(client: &AzureClient, nic_spec: &NicSpec<'_>) -> Result<String> {
+    let location = nic_spec.location;
+    let resource =
+        ArmResource::network_interface(&build_resource_group_name(location), nic_spec.vm_name);
 
     let body = NicRequest {
         location: location.to_string(),
         tags: build_managed_tags(),
         properties: NicProperties {
             network_security_group: ResourceReference {
-                id: network_security_group_id.to_string(),
+                id: nic_spec.network_security_group_id.to_string(),
             },
             ip_configurations: vec![
-                build_ip_configuration("ipconfig1", IpVersion::V4, subnet_id, public_ipv4_id, true),
+                build_ip_configuration(
+                    "ipconfig1",
+                    IpVersion::V4,
+                    nic_spec.subnet_id,
+                    build_deletable_reference(nic_spec.public_ipv4_id, nic_spec.lifetime),
+                    true,
+                ),
                 build_ip_configuration(
                     "ipconfig2",
                     IpVersion::V6,
-                    subnet_id,
-                    public_ipv6_id,
+                    nic_spec.subnet_id,
+                    build_deletable_reference(nic_spec.public_ipv6_id, nic_spec.lifetime),
                     false,
                 ),
             ],
@@ -149,11 +167,23 @@ pub async fn cleanup_vm_resources(client: &AzureClient, resource_group: &str, vm
     );
 }
 
+pub fn build_deletable_reference(
+    resource_id: &str,
+    lifetime: NetworkLifetime,
+) -> DeletableResourceReference {
+    DeletableResourceReference {
+        id: resource_id.to_string(),
+        properties: (lifetime == NetworkLifetime::DeletedWithVm).then(|| DeleteOptionProperties {
+            delete_option: DELETE_WITH_PARENT_OPTION.to_string(),
+        }),
+    }
+}
+
 fn build_ip_configuration(
     name: &str,
     version: IpVersion,
     subnet_id: &str,
-    public_ip_id: &str,
+    public_ip_address: DeletableResourceReference,
     is_primary: bool,
 ) -> IpConfiguration {
     IpConfiguration {
@@ -164,9 +194,7 @@ fn build_ip_configuration(
             subnet: ResourceReference {
                 id: subnet_id.to_string(),
             },
-            public_ip_address: ResourceReference {
-                id: public_ip_id.to_string(),
-            },
+            public_ip_address,
             primary: is_primary.then_some(true),
         },
     }
