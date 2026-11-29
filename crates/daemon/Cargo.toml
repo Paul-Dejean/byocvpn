@@ -19,15 +19,18 @@ tun-rs = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
 futures = { workspace = true }
+hickory-resolver = { version = "0.26.4", default-features = false, features = ["tokio"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-service = "0.8.1"
 windows-sys = { workspace = true, features = [
     "Win32_Foundation",
+    "Win32_NetworkManagement_WindowsFilteringPlatform",
     "Win32_Networking_WinSock",
     "Win32_Security",
     "Win32_System_Registry",
     "Win32_System_LibraryLoader",
+    "Win32_System_Rpc",
 ] }
 
 [lints]

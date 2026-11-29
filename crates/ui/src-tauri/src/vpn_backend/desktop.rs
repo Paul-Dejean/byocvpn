@@ -1,8 +1,8 @@
 use byocvpn_core::{
     app_context::AppContext,
-    error::Result,
+    error::{DaemonError, Result},
     metrics_stream,
-    tunnel::{ConnectedInstance, VpnStatus},
+    tunnel::{ConnectedInstance, TunnelState, VpnStatus},
 };
 use tauri::{AppHandle, Manager};
 
@@ -58,12 +58,19 @@ pub fn stop_status_stream() -> Result<()> {
     metrics_stream::stop()
 }
 
+pub fn open_system_vpn_settings(_app_handle: &AppHandle) -> Result<()> {
+    Err(DaemonError::Unsupported {
+        operation: "opening the system VPN settings",
+    }
+    .into())
+}
+
 fn mark_dropped_tunnel(vpn_status: VpnStatus, last_connected: &ConnectedInstance) -> VpnStatus {
-    if vpn_status.connected {
+    if vpn_status.is_connected() {
         return vpn_status;
     }
     VpnStatus {
-        connected: true,
+        state: TunnelState::Blocked,
         instance: Some(last_connected.clone()),
         metrics: None,
         connected_at: None,

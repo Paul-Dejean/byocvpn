@@ -5,6 +5,7 @@ import { EmptyServers } from "../components/servers/EmptyServers";
 import { DeployServerModal } from "../components/deploy/DeployServerModal";
 import { UnprotectedPanel } from "../components/vpn/UnprotectedPanel";
 import { ProtectedPanel } from "../components/vpn/ProtectedPanel";
+import { BlockedPanel } from "../components/vpn/BlockedPanel";
 import { ErrorBanner } from "../components/common/ErrorBanner";
 import { Button } from "../components/primitives/Button";
 import { Spinner } from "../components/primitives/Spinner";
@@ -21,12 +22,15 @@ export function ServersPage() {
     closeDeployModal,
     instanceCount,
     connectedInstance,
+    isBlocked,
     hasServers,
     isLoading,
     vpnStatus,
     vpnError,
+    isConnecting,
     isDisconnecting,
     isDaemonRunning,
+    onReconnect,
     onDisconnect,
   } = serversPage;
 
@@ -76,7 +80,15 @@ export function ServersPage() {
         className="min-h-0 shrink-0 rounded-lg bg-bg-bolder px-4 py-3"
         style={{ width: STATUS_PANEL_WIDTH }}
       >
-        {connectedInstance ? (
+        {isBlocked ? (
+          <BlockedPanel
+            droppedInstance={vpnStatus.instance}
+            isReconnecting={isConnecting}
+            isDisconnecting={isDisconnecting}
+            onReconnect={() => void onReconnect()}
+            onDisconnect={() => void onDisconnect()}
+          />
+        ) : connectedInstance ? (
           <ProtectedPanel
             connectedInstance={connectedInstance}
             metrics={vpnStatus.metrics}

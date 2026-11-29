@@ -1,12 +1,12 @@
 use serde::Deserialize;
 use tokio::{
     io::AsyncReadExt,
-    net::TcpStream as AsyncTcpStream,
     time::{Duration as TokioDuration, timeout},
 };
 use tracing::debug;
 
 use crate::{
+    cloud_relay::connect_to_server,
     error::{Error, InstanceError, Result},
     managed_resources::WIREGUARD_PORT,
     retry::{RetryPolicy, retry_if},
@@ -38,7 +38,7 @@ pub async fn probe_status(ip_address: &str) -> ProbeStatus {
 
     let connect = timeout(
         TokioDuration::from_secs(PROBE_CONNECT_TIMEOUT_SECS),
-        AsyncTcpStream::connect(&address),
+        connect_to_server(&address),
     )
     .await;
 

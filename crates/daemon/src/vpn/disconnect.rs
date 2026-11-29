@@ -3,21 +3,28 @@ use tokio::{sync::watch::Sender, task::JoinHandle};
 use tracing::{debug, error, info, instrument, warn};
 
 use crate::{
-    firewall,
     routing::{dns::DnsOverrideGuard, routes::remove_vpn_routes},
     tunnel_manager::{TunnelHandle, lock_tunnel_manager},
-    vpn::session,
+    vpn::{protection, session},
 };
 
 #[instrument(name = "disconnect", skip_all)]
 pub async fn disconnect_vpn() -> Result<()> {
     info!("disconnecting");
 
-    let Some(handle) = lock_tunnel_manager()?.take() else {
-        warn!("no active tunnel in memory, clearing firewall rules");
-        clear_system_state();
-        return Ok(());
-    };
+    let active_tunnel = lock_tunnel_manager()?.take();
+    if let Some(handle) = active_tunnel {
+        tear_down_tunnel(handle).await;
+    } else {
+        warn!("no active tunnel in memory, clearing the session state");
+    }
+    clear_session_state();
+
+    info!("disconnected");
+    Ok(())
+}
+
+pub(crate) async fn tear_down_tunnel(handle: TunnelHandle) {
     let TunnelHandle {
         shutdown,
         task,
@@ -36,10 +43,6 @@ pub async fn disconnect_vpn() -> Result<()> {
     debug!("removed VPN routes");
     restore_dns(dns_override_guard);
     stop_tunnel_tasks(shutdown, task, metrics_shutdown, metrics_task).await;
-    clear_system_state();
-
-    info!("disconnected");
-    Ok(())
 }
 
 async fn stop_route_monitor(shutdown: Sender<()>, task: JoinHandle<()>) {
@@ -93,10 +96,8 @@ fn send_shutdown_signal(sender: &Sender<()>, target: &str) {
     }
 }
 
-fn clear_system_state() {
-    if let Err(error) = firewall::remove() {
-        warn!(%error, "kill switch removal failed");
-    }
+fn clear_session_state() {
+    protection::end_session();
     if let Err(error) = session::clear_session() {
         warn!(%error, "failed to clear session file");
     }

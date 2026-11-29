@@ -147,7 +147,7 @@ pub async fn terminate_instance(
 
 async fn disconnect_if_connected_to(context: &AppContext, instance_id: &str) -> Result<()> {
     let status = fetch_vpn_status(context.daemon_client.as_ref()).await?;
-    let is_connected_to_instance = status.connected
+    let is_connected_to_instance = status.is_connected()
         && status
             .instance
             .is_some_and(|connected| connected.instance_id == instance_id);

@@ -1,12 +1,15 @@
 use std::{
     sync::{
         Mutex,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicU8, Ordering},
     },
     time::{Duration, SystemTime, SystemTimeError, UNIX_EPOCH},
 };
 
-use byocvpn_core::{duration_format::format_duration_compact, tunnel::VpnStatus};
+use byocvpn_core::{
+    duration_format::format_duration_compact,
+    tunnel::{TunnelState, VpnStatus},
+};
 use tauri::{
     AppHandle, Manager, Result as TauriResult, Wry,
     async_runtime::spawn,
@@ -18,11 +21,14 @@ use tracing::warn;
 
 use crate::commands::disconnect;
 
-static LAST_CONNECTED_STATE: AtomicBool = AtomicBool::new(false);
+const BLOCKED_LABEL: &str = "ByocVPN — Traffic blocked";
+const DISCONNECTED_LABEL: &str = "ByocVPN — Disconnected";
+
+static LAST_TUNNEL_STATE: AtomicU8 = AtomicU8::new(encode_tunnel_state(TunnelState::Disconnected));
 static STATUS_MENU_ITEM: Mutex<Option<MenuItem<Wry>>> = Mutex::new(None);
 
 pub fn build_tray(app: &AppHandle) -> TauriResult<TrayIcon> {
-    let (menu, status_item) = build_tray_menu(app, &disconnected_vpn_status())?;
+    let (menu, status_item) = build_tray_menu(app, &VpnStatus::disconnected())?;
 
     if let Ok(mut guard) = STATUS_MENU_ITEM.lock() {
         *guard = Some(status_item);
@@ -57,14 +63,15 @@ pub fn update_tray(app: &AppHandle, vpn_status: &VpnStatus) {
         return;
     };
 
-    let was_connected = LAST_CONNECTED_STATE.swap(vpn_status.connected, Ordering::Relaxed);
+    let tunnel_state = encode_tunnel_state(vpn_status.state);
+    let previous_tunnel_state = LAST_TUNNEL_STATE.swap(tunnel_state, Ordering::Relaxed);
 
     if let Err(error) = tray.set_tooltip(Some(&build_tooltip(vpn_status))) {
         warn!(%error, "failed to update the tray tooltip");
     }
 
-    if vpn_status.connected != was_connected {
-        let icon = if vpn_status.connected {
+    if tunnel_state != previous_tunnel_state {
+        let icon = if vpn_status.is_connected() {
             include_image!("icons/tray-connected.png")
         } else {
             include_image!("icons/tray-disconnected.png")
@@ -81,7 +88,7 @@ pub fn update_tray(app: &AppHandle, vpn_status: &VpnStatus) {
                 warn!(%error, "failed to update the tray menu");
             }
         }
-    } else if vpn_status.connected
+    } else if vpn_status.is_connected()
         && let Some(elapsed) = vpn_status
             .connected_at
             .and_then(|timestamp| get_elapsed_duration(timestamp).ok())
@@ -100,16 +107,16 @@ fn build_tray_menu(
     app: &AppHandle,
     vpn_status: &VpnStatus,
 ) -> TauriResult<(Menu<Wry>, MenuItem<Wry>)> {
-    let status_label = if vpn_status.connected {
-        vpn_status
+    let status_label = match vpn_status.state {
+        TunnelState::Connected => vpn_status
             .connected_at
             .and_then(|timestamp| get_elapsed_duration(timestamp).ok())
             .map_or_else(
                 || "Connected".to_string(),
                 |elapsed| format!("Connected · {}", format_duration_compact(elapsed)),
-            )
-    } else {
-        "ByocVPN — Disconnected".to_string()
+            ),
+        TunnelState::Blocked => BLOCKED_LABEL.to_string(),
+        TunnelState::Disconnected => DISCONNECTED_LABEL.to_string(),
     };
 
     let status_item = MenuItemBuilder::new(&status_label)
@@ -119,7 +126,7 @@ fn build_tray_menu(
 
     let mut builder = MenuBuilder::new(app).item(&status_item);
 
-    if vpn_status.connected {
+    if vpn_status.is_connected() || vpn_status.is_blocked() {
         if let Some(instance) = vpn_status.instance.as_ref() {
             let provider_label = format!("{}", instance.provider).to_uppercase();
             let ip = instance.public_ip_v4.as_deref().unwrap_or("—");
@@ -154,16 +161,16 @@ fn build_tray_menu(
 }
 
 fn build_tooltip(vpn_status: &VpnStatus) -> String {
-    if vpn_status.connected {
-        vpn_status
+    match vpn_status.state {
+        TunnelState::Connected => vpn_status
             .connected_at
             .and_then(|timestamp| get_elapsed_duration(timestamp).ok())
             .map_or_else(
                 || "ByocVPN — Connected".to_string(),
                 |elapsed| format!("ByocVPN — Connected · {}", format_duration_compact(elapsed)),
-            )
-    } else {
-        "ByocVPN — Disconnected".to_string()
+            ),
+        TunnelState::Blocked => BLOCKED_LABEL.to_string(),
+        TunnelState::Disconnected => DISCONNECTED_LABEL.to_string(),
     }
 }
 
@@ -171,13 +178,11 @@ pub fn get_elapsed_duration(unix_secs: u64) -> Result<Duration, SystemTimeError>
     SystemTime::now().duration_since(UNIX_EPOCH + Duration::from_secs(unix_secs))
 }
 
-const fn disconnected_vpn_status() -> VpnStatus {
-    VpnStatus {
-        connected: false,
-        instance: None,
-        metrics: None,
-        connected_at: None,
-        connection_error: None,
+const fn encode_tunnel_state(state: TunnelState) -> u8 {
+    match state {
+        TunnelState::Disconnected => 0,
+        TunnelState::Connected => 1,
+        TunnelState::Blocked => 2,
     }
 }
 

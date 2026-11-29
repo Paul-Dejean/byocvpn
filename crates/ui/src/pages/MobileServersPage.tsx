@@ -4,6 +4,7 @@ import { ServerList } from "../components/servers/ServerList";
 import { EmptyServers } from "../components/servers/EmptyServers";
 import { DeployServerModal } from "../components/deploy/DeployServerModal";
 import { ProtectedStatusCard, UnprotectedStatusCard } from "../components/vpn/MobileStatusCards";
+import { BlockedStatusCard } from "../components/vpn/BlockedStatusCard";
 import { ErrorBanner } from "../components/common/ErrorBanner";
 import { Button } from "../components/primitives/Button";
 import { Spinner } from "../components/primitives/Spinner";
@@ -17,18 +18,29 @@ export function MobileServersPage() {
     closeDeployModal,
     instanceCount,
     connectedInstance,
+    isBlocked,
     hasServers,
     isLoading,
     vpnStatus,
     vpnError,
+    isConnecting,
     isDisconnecting,
     isDaemonRunning,
+    onReconnect,
     onDisconnect,
   } = serversPage;
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto">
-      {connectedInstance ? (
+      {isBlocked ? (
+        <BlockedStatusCard
+          droppedInstance={vpnStatus.instance}
+          isReconnecting={isConnecting}
+          isDisconnecting={isDisconnecting}
+          onReconnect={() => void onReconnect()}
+          onDisconnect={() => void onDisconnect()}
+        />
+      ) : connectedInstance ? (
         <ProtectedStatusCard
           connectedInstance={connectedInstance}
           metrics={vpnStatus.metrics}

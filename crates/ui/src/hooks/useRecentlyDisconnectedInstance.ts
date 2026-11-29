@@ -7,7 +7,8 @@ export function useRecentlyDisconnectedInstance(vpnStatus: VpnStatus) {
   >(null);
   const previousConnectedInstanceIdRef = useRef<string | null>(null);
 
-  const connectedInstanceId = vpnStatus.connected ? (vpnStatus.instance?.instanceId ?? null) : null;
+  const connectedInstanceId =
+    vpnStatus.state === "connected" ? (vpnStatus.instance?.instanceId ?? null) : null;
 
   useEffect(() => {
     const previousConnectedInstanceId = previousConnectedInstanceIdRef.current;

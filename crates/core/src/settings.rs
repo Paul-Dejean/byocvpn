@@ -6,7 +6,6 @@ use crate::{cloud_provider::CloudProviderName, error::Result, json_store::JsonFi
 
 const DEFAULT_NOTIFICATION_THRESHOLD_MINUTES: u64 = 60;
 const DEFAULT_AUTO_TERMINATE_THRESHOLD_MINUTES: u64 = 720;
-const DEFAULT_SESSION_KILLSWITCH: bool = true;
 const DEFAULT_UPDATE_CHECK_ENABLED: bool = true;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -15,21 +14,6 @@ const DEFAULT_UPDATE_CHECK_ENABLED: bool = true;
 pub enum DurationUnit {
     Minutes,
     Hours,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, Copy)]
-#[cfg_attr(feature = "specta", derive(specta::Type))]
-#[serde(rename_all = "camelCase")]
-pub struct VpnSettings {
-    pub session_killswitch: bool,
-}
-
-impl Default for VpnSettings {
-    fn default() -> Self {
-        Self {
-            session_killswitch: DEFAULT_SESSION_KILLSWITCH,
-        }
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Copy)]
@@ -98,7 +82,6 @@ impl Default for UiPreferences {
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 struct SettingsData {
-    vpn: VpnSettings,
     notifications: NotificationSettings,
     auto_terminate: AutoTerminateSettings,
     ui_preferences: UiPreferences,
@@ -120,14 +103,6 @@ impl Settings {
 
     pub fn is_persisted(&self) -> bool {
         self.store.is_persisted()
-    }
-
-    pub fn load_vpn_settings(&self) -> VpnSettings {
-        self.store.read(|data| data.vpn)
-    }
-
-    pub fn save_vpn_settings(&self, settings: VpnSettings) {
-        self.store.modify(|data| data.vpn = settings);
     }
 
     pub fn load_notification_settings(&self) -> NotificationSettings {

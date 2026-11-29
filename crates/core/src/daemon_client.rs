@@ -26,7 +26,6 @@ pub struct VpnConnectParams {
     pub provider: CloudProviderName,
     pub public_ip_v4: Option<String>,
     pub public_ip_v6: Option<String>,
-    pub kill_switch_enabled: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -37,6 +36,8 @@ pub enum DaemonCommand {
     Status,
     Stats,
     HealthCheck,
+    SetLockdown { enabled: bool },
+    GetLockdown,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -54,13 +55,7 @@ pub trait DaemonClient: Send + Sync {
 
 pub async fn fetch_vpn_status(client: &dyn DaemonClient) -> Result<VpnStatus> {
     if !client.is_daemon_running().await {
-        return Ok(VpnStatus {
-            connected: false,
-            instance: None,
-            metrics: None,
-            connected_at: None,
-            connection_error: None,
-        });
+        return Ok(VpnStatus::disconnected());
     }
 
     let response = client.send_command(DaemonCommand::Status).await?;

@@ -9,4 +9,20 @@ if systemctl is-enabled --quiet byocvpn-daemon 2>/dev/null; then
     systemctl disable byocvpn-daemon
 fi
 
+if [ "$1" = "remove" ]; then
+    for firewall_command in iptables ip6tables; do
+        "$firewall_command" -D OUTPUT -j BYOCVPN_OUT 2>/dev/null || true
+        "$firewall_command" -D INPUT -j BYOCVPN_IN 2>/dev/null || true
+        "$firewall_command" -F BYOCVPN_OUT 2>/dev/null || true
+        "$firewall_command" -X BYOCVPN_OUT 2>/dev/null || true
+        "$firewall_command" -F BYOCVPN_IN 2>/dev/null || true
+        "$firewall_command" -X BYOCVPN_IN 2>/dev/null || true
+        "$firewall_command" -D OUTPUT -j BYOCVPN_KS 2>/dev/null || true
+        "$firewall_command" -D INPUT -j BYOCVPN_KS 2>/dev/null || true
+        "$firewall_command" -F BYOCVPN_KS 2>/dev/null || true
+        "$firewall_command" -X BYOCVPN_KS 2>/dev/null || true
+    done
+    rm -f /root/.byocvpn/lockdown.json /root/.byocvpn/session.json
+fi
+
 exit 0

@@ -12,6 +12,7 @@ interface VpnConnectionContextValue {
   isDaemonRunning: boolean;
   error: AppError | null;
   connectToVpn: (instance: Instance) => Promise<void>;
+  reconnectToVpn: () => Promise<void>;
   disconnectFromVpn: () => Promise<boolean>;
   clearError: () => void;
   recentlyDisconnectedInstanceId: string | null;

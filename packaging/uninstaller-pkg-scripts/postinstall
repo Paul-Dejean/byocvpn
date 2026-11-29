@@ -7,7 +7,20 @@ DAEMON_BINARY_NAME="byocvpn-daemon"
 DAEMON_LABEL="com.byocvpn.daemon"
 APP_BUNDLE="/Applications/ByocVPN.app"
 
+PF_ANCHOR_NAME="byocvpn"
+PF_CONF="/etc/pf.conf"
+PF_ANCHOR_FILE="/tmp/byocvpn-killswitch.pf"
+DAEMON_DATA_DIR="/var/root/.byocvpn"
+
 launchctl unload "$LAUNCH_DAEMONS_DIR/$DAEMON_LABEL.plist" 2>/dev/null || true
+
+pfctl -a "$PF_ANCHOR_NAME" -F all 2>/dev/null || true
+if grep -q "^anchor \"$PF_ANCHOR_NAME\"" "$PF_CONF" 2>/dev/null; then
+    sed -i '' "/^anchor \"$PF_ANCHOR_NAME\"/d" "$PF_CONF"
+    pfctl -f "$PF_CONF" 2>/dev/null || true
+fi
+rm -f "$PF_ANCHOR_FILE"
+rm -f "$DAEMON_DATA_DIR/lockdown.json" "$DAEMON_DATA_DIR/session.json"
 
 rm -f "$HELPER_TOOLS_DIR/$DAEMON_BINARY_NAME"
 rm -f "$LAUNCH_DAEMONS_DIR/$DAEMON_LABEL.plist"

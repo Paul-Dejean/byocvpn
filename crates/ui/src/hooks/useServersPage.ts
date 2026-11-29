@@ -27,6 +27,7 @@ export function useServersPage() {
     isDaemonRunning,
     error: vpnError,
     connectToVpn,
+    reconnectToVpn,
     disconnectFromVpn,
     clearError,
   } = useVpnConnectionContext();
@@ -46,7 +47,8 @@ export function useServersPage() {
     (instance) => instance.spawnId === null || !trackedJobIds.has(instance.spawnId),
   );
 
-  const connectedInstance = vpnStatus.connected ? vpnStatus.instance : null;
+  const connectedInstance = vpnStatus.state === "connected" ? vpnStatus.instance : null;
+  const isBlocked = vpnStatus.state === "blocked";
   const hasServers =
     visibleInstances.length > 0 || untrackedSpawnJobs.length > 0 || activeDeployments.length > 0;
 
@@ -83,6 +85,7 @@ export function useServersPage() {
     untrackedSpawnJobs,
     visibleInstances,
     connectedInstance,
+    isBlocked,
     hasServers,
     isLoading,
     terminatingInstanceId,
@@ -93,6 +96,7 @@ export function useServersPage() {
     isDaemonRunning,
     onConnect,
     onTerminate,
+    onReconnect: reconnectToVpn,
     onDisconnect: disconnectFromVpn,
     onDismissDeployment,
     onDismissSpawnJob: dismissSpawnJob,

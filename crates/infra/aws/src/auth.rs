@@ -1,5 +1,10 @@
 use aws_credential_types::Credentials;
-use aws_sdk_ec2::config::{BehaviorVersion, Region, SharedCredentialsProvider};
+use aws_sdk_ec2::config::{BehaviorVersion, Region, SharedCredentialsProvider, SharedHttpClient};
+use aws_smithy_http_client::{
+    Builder as HttpClientBuilder, Connector,
+    proxy::ProxyConfig,
+    tls::{Provider as TlsProvider, rustls_provider::CryptoMode},
+};
 use aws_types::SdkConfig;
 
 use crate::credentials::AwsCredentials;
@@ -19,5 +24,20 @@ pub fn build_sdk_config(credentials: &AwsCredentials, region: Option<&str>) -> S
         .behavior_version(BehaviorVersion::latest())
         .region(Region::new(region.unwrap_or(DEFAULT_REGION).to_string()))
         .credentials_provider(SharedCredentialsProvider::new(sdk_credentials))
+        .http_client(build_http_client())
         .build()
+}
+
+fn build_http_client() -> SharedHttpClient {
+    HttpClientBuilder::new().build_with_connector_fn(|settings, runtime_components| {
+        let mut connector_builder = Connector::builder();
+        connector_builder.set_connector_settings(settings.cloned());
+        if let Some(components) = runtime_components {
+            connector_builder.set_sleep_impl(components.sleep_impl());
+        }
+        connector_builder
+            .proxy_config(ProxyConfig::from_env())
+            .tls_provider(TlsProvider::Rustls(CryptoMode::AwsLc))
+            .build()
+    })
 }

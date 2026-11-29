@@ -26,19 +26,33 @@ use tracing::{debug, error, info, instrument, warn};
 use tun_rs::{AsyncDevice, DeviceBuilder};
 
 use crate::{
-    firewall,
+    firewall::TunnelPassage,
     routing::{
         dns::DnsOverrideGuard,
         routes::{add_vpn_routes, update_server_host_route},
     },
     tunnel_manager::{TunnelHandle, lock_tunnel_manager},
-    vpn::session::{self, PersistedSession},
+    vpn::{
+        disconnect::tear_down_tunnel,
+        protection,
+        session::{self, PersistedSession},
+    },
 };
 
 struct RoutingSetup {
     route_monitor_task: JoinHandle<()>,
     route_monitor_shutdown: watch::Sender<()>,
     dns_override_guard: Option<DnsOverrideGuard>,
+}
+
+struct TunnelSetup {
+    tun: AsyncDevice,
+    interface_index: u32,
+    private_key: Vec<u8>,
+    public_key: Vec<u8>,
+    server_endpoint: SocketAddr,
+    dns_servers: Vec<String>,
+    connected_instance: ConnectedInstance,
 }
 
 struct RunningTunnel {
@@ -67,18 +81,83 @@ pub async fn connect_vpn(params: VpnConnectParams) -> Result<()> {
         provider,
         public_ip_v4,
         public_ip_v6,
-        kill_switch_enabled,
     } = params;
 
     info!("connecting");
     ensure_no_tunnel_running()?;
+    discard_dropped_tunnel().await?;
 
     let (tun, interface_index) = setup_tun_device(private_ipv4, private_ipv6)?;
     let interface_name = tun
         .name()
         .unwrap_or_else(|_| format!("tun{interface_index}"));
+    protection::protect_session(TunnelPassage {
+        server_ip: server_endpoint.ip(),
+        interface_name,
+        local_addresses: vec![private_ipv4.addr(), private_ipv6.addr()],
+    })?;
+
+    let connected_instance = ConnectedInstance {
+        instance_id,
+        public_ip_v4,
+        public_ip_v6,
+        region,
+        provider,
+    };
+    persist_session(&connected_instance);
+
+    let tunnel_setup = TunnelSetup {
+        tun,
+        interface_index,
+        private_key,
+        public_key,
+        server_endpoint,
+        dns_servers,
+        connected_instance,
+    };
+    match establish_tunnel(tunnel_setup).await {
+        Ok(()) => {
+            protection::mark_session_established();
+            info!("connected");
+            Ok(())
+        }
+        Err(error) => {
+            protection::block_session();
+            Err(error)
+        }
+    }
+}
+
+fn ensure_no_tunnel_running() -> Result<()> {
+    let tunnel_already_running = lock_tunnel_manager()?
+        .as_ref()
+        .is_some_and(|handle| !handle.task.is_finished());
+    if tunnel_already_running {
+        return Err(TunnelError::AlreadyRunning.into());
+    }
+    Ok(())
+}
+
+async fn discard_dropped_tunnel() -> Result<()> {
+    let dropped_tunnel = lock_tunnel_manager()?.take();
+    if let Some(handle) = dropped_tunnel {
+        debug!("discarding the dropped tunnel before reconnecting");
+        tear_down_tunnel(handle).await;
+    }
+    Ok(())
+}
+
+async fn establish_tunnel(tunnel_setup: TunnelSetup) -> Result<()> {
+    let TunnelSetup {
+        tun,
+        interface_index,
+        private_key,
+        public_key,
+        server_endpoint,
+        dns_servers,
+        connected_instance,
+    } = tunnel_setup;
     let server_ip = server_endpoint.ip().to_string();
-    apply_kill_switch(kill_switch_enabled, &server_ip, &interface_name);
 
     let wireguard_tunnel = create_wireguard_tunnel(&private_key, &public_key)?;
     let udp = connect_udp_socket(server_endpoint).await?;
@@ -90,14 +169,6 @@ pub async fn connect_vpn(params: VpnConnectParams) -> Result<()> {
 
     let routing = setup_routing(interface_index, &server_ip, &dns_servers).await?;
 
-    let connected_instance = ConnectedInstance {
-        instance_id,
-        public_ip_v4,
-        public_ip_v6,
-        region,
-        provider,
-    };
-    persist_session(&connected_instance, kill_switch_enabled);
     register_tunnel_handle(TunnelHandle {
         shutdown: running_tunnel.shutdown,
         task: running_tunnel.task,
@@ -111,40 +182,22 @@ pub async fn connect_vpn(params: VpnConnectParams) -> Result<()> {
         interface_index,
         instance: Some(connected_instance),
         connected_at: SystemTime::now(),
-    })?;
-
-    info!("connected");
-    Ok(())
-}
-
-fn ensure_no_tunnel_running() -> Result<()> {
-    let tunnel_already_running = lock_tunnel_manager()?
-        .as_ref()
-        .is_some_and(|handle| !handle.task.is_finished());
-    if tunnel_already_running {
-        return Err(TunnelError::AlreadyRunning.into());
-    }
-    Ok(())
-}
-
-fn apply_kill_switch(enabled: bool, server_ip: &str, interface_name: &str) {
-    if !enabled {
-        warn!("kill switch disabled, traffic can leak if the tunnel drops");
-        return;
-    }
-    if let Err(error) = firewall::apply(server_ip, interface_name) {
-        warn!(%error, "kill switch apply failed");
-    }
+    })
 }
 
 fn spawn_tunnel(mut tunnel: Tunnel, shutdown: watch::Sender<()>) -> RunningTunnel {
     let metrics = tunnel.get_metrics();
+    let (metrics_shutdown, metrics_shutdown_receiver) = watch::channel(());
+    let dropped_tunnel_signal = metrics_shutdown.clone();
     let task = tokio::spawn(async move {
         if let Err(error) = tunnel.run().await {
             error!(%error, "tunnel exited");
+            protection::block_session();
+            if dropped_tunnel_signal.send(()).is_err() {
+                debug!("metrics streamer already stopped");
+            }
         }
     });
-    let (metrics_shutdown, metrics_shutdown_receiver) = watch::channel(());
     let metrics_task = spawn_metrics_task(Arc::clone(&metrics), metrics_shutdown_receiver);
     RunningTunnel {
         shutdown,
@@ -172,14 +225,13 @@ async fn setup_routing(
     })
 }
 
-fn persist_session(connected_instance: &ConnectedInstance, kill_switch_enabled: bool) {
+fn persist_session(connected_instance: &ConnectedInstance) {
     let persisted_session = PersistedSession {
         instance_id: connected_instance.instance_id.clone(),
         provider: connected_instance.provider,
         region: connected_instance.region.clone(),
         public_ip_v4: connected_instance.public_ip_v4.clone(),
         public_ip_v6: connected_instance.public_ip_v6.clone(),
-        kill_switch_enabled,
     };
     if let Err(error) = session::write_session(&persisted_session) {
         warn!(%error, "failed to persist session");

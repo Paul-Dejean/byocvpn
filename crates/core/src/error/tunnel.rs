@@ -76,6 +76,9 @@ pub enum TunnelError {
         stderr: String,
     },
 
+    #[error("kill switch failed to {operation}: Windows Filtering Platform error {code:#010x}")]
+    KillSwitchFilter { operation: &'static str, code: u32 },
+
     #[error("kill switch failed to {operation} {path}")]
     KillSwitchFile {
         operation: &'static str,

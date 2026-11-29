@@ -26,7 +26,7 @@ const METRICS_INTERVAL_MILLISECONDS = 1000;
 const SPAWN_STEP_INTERVAL_MILLISECONDS = 1500;
 
 const DISCONNECTED_STATUS: VpnStatus = {
-  connected: false,
+  state: "disconnected",
   instance: null,
   metrics: null,
   connectedAt: null,
@@ -100,8 +100,11 @@ function handlePreviewCommand(command: string, args?: InvokeArgs): unknown {
         autoTerminateThresholdMinutes: 30,
         autoTerminateUnit: "minutes",
       };
-    case "get_vpn_settings":
-      return { sessionKillswitch: true };
+    case "get_lockdown_status":
+      return { enabled: false, control: "app" };
+    case "set_lockdown":
+    case "open_system_vpn_settings":
+      return null;
     case "verify_permissions":
       return [
         { permission: "ec2:RunInstances", granted: true },
@@ -151,7 +154,7 @@ function connectPreviewVpn(commandArgs: Record<string, unknown>): string {
     publicIpV6: readOptionalStringArgument(commandArgs, "publicIpV6"),
   };
   vpnStatus = {
-    connected: true,
+    state: "connected",
     instance: connectedInstance,
     metrics: {
       bytesSent: 0,

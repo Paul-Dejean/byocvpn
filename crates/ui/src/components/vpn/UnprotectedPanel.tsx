@@ -1,6 +1,8 @@
 import { ShieldOff } from "lucide-react";
+import { useLockdown } from "../../hooks/useLockdown";
 import { useNetworkLocation } from "../../hooks/useNetworkLocation";
 import { FlagIcon } from "../FlagIcon";
+import { Banner } from "../primitives/Banner";
 import { Spinner } from "../primitives/Spinner";
 import { IpAddressesCard } from "./IpAddressesCard";
 import { StatusHero } from "./StatusHero";
@@ -11,6 +13,7 @@ interface UnprotectedPanelProps {
 
 export function UnprotectedPanel({ hasServers }: UnprotectedPanelProps) {
   const { location, isLoading } = useNetworkLocation(false);
+  const { lockdownStatus } = useLockdown();
   const hasLocation = location !== null && (location.country || location.city);
 
   return (
@@ -26,6 +29,12 @@ export function UnprotectedPanel({ hasServers }: UnprotectedPanelProps) {
             : "Your connection is exposed. Add a server to stay private."}
         </p>
       </StatusHero>
+
+      {lockdownStatus?.enabled && (
+        <Banner variant="warning" title="Lockdown is on">
+          Other apps are offline until you connect. ByocVPN can still start and reach servers.
+        </Banner>
+      )}
 
       <section className="flex flex-col gap-1 rounded-lg bg-bg-medium p-4">
         <span className="text-caption text-fg-medium">Current location</span>

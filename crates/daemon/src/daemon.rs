@@ -15,9 +15,16 @@ use tokio::fs::create_dir_all;
 use tracing::debug;
 use tracing::{Instrument, debug_span, error, info, warn};
 
-use crate::vpn::{
-    connect::connect_vpn, disconnect::disconnect_vpn, metrics::get_current_metrics,
-    restore::try_restore_session, status::get_vpn_status,
+use crate::{
+    relay::run_cloud_relay,
+    vpn::{
+        connect::connect_vpn,
+        disconnect::disconnect_vpn,
+        metrics::get_current_metrics,
+        protection::{is_lockdown_enabled, restore_lockdown, set_lockdown},
+        restore::try_restore_session,
+        status::get_vpn_status,
+    },
 };
 
 pub async fn run_daemon() -> Result<()> {
@@ -32,7 +39,9 @@ pub async fn run_daemon() -> Result<()> {
             .map_err(DaemonError::Socket)?;
     }
 
+    restore_lockdown();
     let mut listener = IpcSocket::bind(socket_path.clone()).await?;
+    drop(tokio::spawn(run_cloud_relay()));
 
     try_restore_session().await;
 
@@ -80,6 +89,8 @@ const fn describe_command(command: &DaemonCommand) -> &'static str {
         DaemonCommand::Status => "status",
         DaemonCommand::Stats => "stats",
         DaemonCommand::HealthCheck => "health_check",
+        DaemonCommand::SetLockdown { .. } => "set_lockdown",
+        DaemonCommand::GetLockdown => "get_lockdown",
     }
 }
 
@@ -96,5 +107,10 @@ async fn handle_command(command: DaemonCommand) -> Result<Value> {
         DaemonCommand::Status => Ok(serde_json::to_value(get_vpn_status().await?)?),
         DaemonCommand::Stats => Ok(serde_json::to_value(get_current_metrics().await)?),
         DaemonCommand::HealthCheck => Ok(Value::Null),
+        DaemonCommand::SetLockdown { enabled } => {
+            set_lockdown(enabled)?;
+            Ok(Value::Null)
+        }
+        DaemonCommand::GetLockdown => Ok(Value::Bool(is_lockdown_enabled())),
     }
 }

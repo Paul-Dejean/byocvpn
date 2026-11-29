@@ -14,7 +14,7 @@ use tracing::{debug, info, warn};
 use crate::{
     error::{InternalError, Result},
     ipc::{IpcStream, metrics_socket_path},
-    tunnel::{ConnectedInstance, TunnelMetrics, VpnStatus},
+    tunnel::{ConnectedInstance, TunnelMetrics, TunnelState, VpnStatus},
 };
 
 type StreamState = Option<(ConnectedInstance, Option<u64>)>;
@@ -104,13 +104,7 @@ where
         }
 
         warn!("metrics stream disconnected, waiting for the daemon to restart");
-        on_update(VpnStatus {
-            connected: false,
-            instance: None,
-            metrics: None,
-            connected_at: None,
-            connection_error: None,
-        });
+        on_update(VpnStatus::disconnected());
 
         match reconnect(&socket_path, generation).await {
             Some(new_stream) => stream = new_stream,
@@ -147,7 +141,7 @@ where
         match stream.read_message().await {
             Ok(Some(line)) => match serde_json::from_str::<TunnelMetrics>(&line) {
                 Ok(metrics) => on_update(VpnStatus {
-                    connected: true,
+                    state: TunnelState::Connected,
                     instance: Some(current_instance),
                     metrics: Some(metrics),
                     connected_at: current_timestamp,

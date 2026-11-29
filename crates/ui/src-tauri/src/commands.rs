@@ -20,9 +20,10 @@ use byocvpn_core::{
     ledger::LedgerEntry,
     pricing,
     session::{self, ConnectTarget},
-    settings::{AutoTerminateSettings, NotificationSettings, UiPreferences, VpnSettings},
+    settings::{AutoTerminateSettings, NotificationSettings, UiPreferences},
     tunnel::VpnStatus,
 };
+use serde::Serialize;
 use tauri::{AppHandle, Manager, State, async_runtime::spawn, ipc::Channel};
 use tokio::fs::write;
 use tracing::{debug, warn};
@@ -35,6 +36,33 @@ use crate::{
     server_monitor::run_auto_terminate_check,
     vpn_backend::{self, publish_vpn_status},
 };
+
+const LOCKDOWN_CONTROL: LockdownControl = if cfg!(target_os = "android") {
+    LockdownControl::System
+} else if cfg!(any(
+    target_os = "macos",
+    target_os = "linux",
+    target_os = "windows"
+)) {
+    LockdownControl::App
+} else {
+    LockdownControl::Unavailable
+};
+
+#[derive(Debug, Clone, Copy, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum LockdownControl {
+    App,
+    System,
+    Unavailable,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct LockdownStatus {
+    pub enabled: Option<bool>,
+    pub control: LockdownControl,
+}
 
 #[tauri::command]
 #[specta::specta]
@@ -238,7 +266,6 @@ pub async fn connect(
 ) -> Result<String> {
     let context = app_handle.state::<AppContext>();
     session::connect(
-        &context,
         context.daemon_client.as_ref(),
         ConnectTarget {
             provider,
@@ -252,6 +279,7 @@ pub async fn connect(
 
     let vpn_status = fetch_vpn_status(&app_handle).await?;
 
+    vpn_backend::stop_status_stream()?;
     if let Some(connected_instance) = vpn_status.instance.as_ref()
         && let Err(error) = vpn_backend::start_status_stream(
             &app_handle,
@@ -275,14 +303,7 @@ pub async fn disconnect(app_handle: AppHandle) -> Result<String> {
     let context = app_handle.state::<AppContext>();
     session::disconnect(context.daemon_client.as_ref()).await?;
 
-    let disconnected_status = VpnStatus {
-        connected: false,
-        instance: None,
-        metrics: None,
-        connected_at: None,
-        connection_error: None,
-    };
-    publish_vpn_status(&app_handle, &disconnected_status);
+    publish_vpn_status(&app_handle, &VpnStatus::disconnected());
 
     run_auto_terminate_check(&app_handle).await;
 
@@ -381,14 +402,32 @@ pub fn save_auto_terminate_settings(
 
 #[tauri::command]
 #[specta::specta]
-pub fn get_vpn_settings(context: State<'_, AppContext>) -> VpnSettings {
-    context.settings.load_vpn_settings()
+pub async fn get_lockdown_status(app_handle: AppHandle) -> LockdownStatus {
+    let context = app_handle.state::<AppContext>();
+    let enabled = match session::fetch_lockdown(context.daemon_client.as_ref()).await {
+        Ok(enabled) => Some(enabled),
+        Err(error) => {
+            warn!(error = %error.describe(), "failed to read the lockdown state");
+            None
+        }
+    };
+    LockdownStatus {
+        enabled,
+        control: LOCKDOWN_CONTROL,
+    }
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn save_vpn_settings(context: State<'_, AppContext>, settings: VpnSettings) {
-    context.settings.save_vpn_settings(settings);
+pub async fn set_lockdown(enabled: bool, app_handle: AppHandle) -> Result<()> {
+    let context = app_handle.state::<AppContext>();
+    session::set_lockdown(context.daemon_client.as_ref(), enabled).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn open_system_vpn_settings(app_handle: AppHandle) -> Result<()> {
+    vpn_backend::open_system_vpn_settings(&app_handle)
 }
 
 #[tauri::command]

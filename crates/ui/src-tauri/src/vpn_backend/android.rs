@@ -3,7 +3,7 @@ use std::{
     os::fd::{AsRawFd, RawFd},
     sync::{
         Arc, Mutex, MutexGuard,
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -14,8 +14,8 @@ use byocvpn_core::{
     daemon_client::{DaemonClient, DaemonCommand, VpnConnectParams},
     error::{DaemonError, Error, InternalError, Result, TunnelError},
     tunnel::{
-        ConnectedInstance, TUNNEL_MTU, Tunnel, TunnelMetrics, TunnelRateTracker, VpnStatus,
-        create_wireguard_tunnel,
+        ConnectedInstance, TUNNEL_MTU, Tunnel, TunnelMetrics, TunnelRateTracker, TunnelState,
+        VpnStatus, create_wireguard_tunnel,
     },
 };
 use serde::Serialize;
@@ -39,6 +39,7 @@ const METRICS_PERSIST_INTERVAL: Duration = Duration::from_secs(60);
 
 static ACTIVE_TUNNEL: Mutex<Option<ActiveTunnel>> = Mutex::new(None);
 static STATUS_STREAM_GENERATION: AtomicU64 = AtomicU64::new(0);
+static SESSION_BLOCKED: AtomicBool = AtomicBool::new(false);
 
 struct ActiveTunnel {
     shutdown: watch::Sender<()>,
@@ -46,11 +47,13 @@ struct ActiveTunnel {
     metrics: Arc<RwLock<TunnelMetrics>>,
     instance: ConnectedInstance,
     connected_at: SystemTime,
+    interface_request: TunnelInterfaceRequest,
 }
 
 struct ActiveTunnelSnapshot {
     is_finished: bool,
     instance: ConnectedInstance,
+    interface_request: TunnelInterfaceRequest,
     metrics: Arc<RwLock<TunnelMetrics>>,
     connected_at: SystemTime,
 }
@@ -83,6 +86,18 @@ impl DaemonClient for AndroidDaemonClient {
             }
             DaemonCommand::Stats => serialize_response(&read_tunnel_metrics().await?),
             DaemonCommand::HealthCheck => Ok(Value::Null),
+            DaemonCommand::SetLockdown { .. } => Err(DaemonError::Unsupported {
+                operation: "changing lockdown from the app",
+            }
+            .into()),
+            DaemonCommand::GetLockdown => {
+                let lockdown_status = self
+                    .vpn_service
+                    .read_lockdown_status()
+                    .await
+                    .map_err(convert_plugin_error)?;
+                Ok(Value::Bool(lockdown_status.is_lockdown_enabled))
+            }
         }
     }
 
@@ -117,6 +132,16 @@ pub fn stop_status_stream() -> Result<()> {
     Ok(())
 }
 
+pub fn open_system_vpn_settings(app_handle: &AppHandle) -> Result<()> {
+    let vpn_service = app_handle.android_vpn().clone();
+    async_runtime::spawn(async move {
+        if let Err(error) = vpn_service.open_vpn_settings().await {
+            warn!(%error, "failed to open the system VPN settings");
+        }
+    });
+    Ok(())
+}
+
 async fn connect_tunnel(
     vpn_service: &AndroidVpn<Wry>,
     connect_params: VpnConnectParams,
@@ -132,31 +157,49 @@ async fn connect_tunnel(
         .await
         .map_err(convert_plugin_error)?;
 
+    let interface_request = TunnelInterfaceRequest {
+        session_name: VPN_SESSION_NAME.to_string(),
+        addresses: vec![
+            connect_params.private_ipv4.to_string(),
+            connect_params.private_ipv6.to_string(),
+        ],
+        dns_servers: connect_params.dns_servers.clone(),
+        mtu: TUNNEL_MTU,
+    };
     let tunnel_file_descriptor = vpn_service
-        .establish_tunnel_interface(TunnelInterfaceRequest {
-            session_name: VPN_SESSION_NAME.to_string(),
-            addresses: vec![
-                connect_params.private_ipv4.to_string(),
-                connect_params.private_ipv6.to_string(),
-            ],
-            dns_servers: connect_params.dns_servers.clone(),
-            mtu: TUNNEL_MTU,
-        })
+        .establish_tunnel_interface(interface_request.clone())
         .await
         .map_err(convert_plugin_error)?;
 
-    match start_tunnel(vpn_service, tunnel_file_descriptor, connect_params).await {
+    match start_tunnel(
+        vpn_service,
+        tunnel_file_descriptor,
+        connect_params,
+        interface_request.clone(),
+    )
+    .await
+    {
         Ok(active_tunnel) => {
             *lock_active_tunnel()? = Some(active_tunnel);
+            SESSION_BLOCKED.store(false, Ordering::SeqCst);
             info!("connected");
             Ok(())
         }
         Err(error) => {
-            if let Err(stop_error) = vpn_service.stop().await {
-                warn!(%stop_error, "failed to stop the VPN service after a failed connect");
-            }
+            block_session(vpn_service, interface_request).await;
             Err(error)
         }
+    }
+}
+
+async fn block_session(vpn_service: &AndroidVpn<Wry>, interface_request: TunnelInterfaceRequest) {
+    SESSION_BLOCKED.store(true, Ordering::SeqCst);
+    match vpn_service
+        .establish_blocking_interface(interface_request)
+        .await
+    {
+        Ok(()) => info!("session blocked"),
+        Err(error) => warn!(%error, "failed to establish the blocking interface"),
     }
 }
 
@@ -177,14 +220,17 @@ async fn disconnect_tunnel(vpn_service: &AndroidVpn<Wry>) -> Result<()> {
     }
 
     vpn_service.stop().await.map_err(convert_plugin_error)?;
+    SESSION_BLOCKED.store(false, Ordering::SeqCst);
     info!("disconnected");
     Ok(())
 }
 
 async fn read_tunnel_status(vpn_service: &AndroidVpn<Wry>) -> Result<VpnStatus> {
-    let Some(snapshot) = read_active_tunnel_snapshot()? else {
-        return Ok(build_disconnected_status());
-    };
+    let snapshot = read_active_tunnel_snapshot()?;
+    let session_is_blocked = SESSION_BLOCKED.load(Ordering::SeqCst);
+    if snapshot.is_none() && !session_is_blocked {
+        return Ok(VpnStatus::disconnected());
+    }
 
     let is_service_running = match vpn_service.is_running().await {
         Ok(is_running) => is_running,
@@ -193,9 +239,15 @@ async fn read_tunnel_status(vpn_service: &AndroidVpn<Wry>) -> Result<VpnStatus> 
             true
         }
     };
+    if !is_service_running {
+        return Ok(VpnStatus::disconnected());
+    }
 
-    if snapshot.is_finished || !is_service_running {
-        return Ok(build_disconnected_status());
+    let Some(snapshot) = snapshot else {
+        return Ok(build_blocked_status(None));
+    };
+    if snapshot.is_finished || session_is_blocked {
+        return Ok(build_blocked_status(Some(snapshot.instance)));
     }
 
     let connected_at = snapshot
@@ -205,7 +257,7 @@ async fn read_tunnel_status(vpn_service: &AndroidVpn<Wry>) -> Result<VpnStatus> 
         .map(|duration| duration.as_secs());
 
     Ok(VpnStatus {
-        connected: true,
+        state: TunnelState::Connected,
         instance: Some(snapshot.instance),
         metrics: Some(*snapshot.metrics.read().await),
         connected_at,
@@ -247,13 +299,22 @@ async fn run_status_stream(
             return;
         }
 
-        if !vpn_status.connected {
-            warn!("vpn tunnel no longer running, tearing it down");
-            if let Err(error) = disconnect_tunnel(&vpn_service).await {
-                warn!(%error, "failed to tear down the dropped tunnel");
+        match vpn_status.state {
+            TunnelState::Connected => {}
+            TunnelState::Blocked => {
+                warn!("vpn tunnel dropped, blocking traffic until reconnect or disconnect");
+                block_dropped_session(&vpn_service).await;
+                publish_vpn_status(&app_handle, &vpn_status);
+                return;
             }
-            publish_vpn_status(&app_handle, &vpn_status);
-            return;
+            TunnelState::Disconnected => {
+                warn!("vpn service no longer running, ending the session");
+                if let Err(error) = disconnect_tunnel(&vpn_service).await {
+                    warn!(%error, "failed to end the session");
+                }
+                publish_vpn_status(&app_handle, &vpn_status);
+                return;
+            }
         }
 
         let Some(raw_metrics) = vpn_status.metrics else {
@@ -275,6 +336,21 @@ async fn run_status_stream(
             },
         );
     }
+}
+
+async fn block_dropped_session(vpn_service: &AndroidVpn<Wry>) {
+    if SESSION_BLOCKED.load(Ordering::SeqCst) {
+        return;
+    }
+    let interface_request = match read_active_tunnel_snapshot() {
+        Ok(Some(snapshot)) => snapshot.interface_request,
+        Ok(None) => return,
+        Err(error) => {
+            warn!(error = %error.describe(), "failed to read the dropped tunnel");
+            return;
+        }
+    };
+    block_session(vpn_service, interface_request).await;
 }
 
 fn persist_metrics_if_due(
@@ -300,6 +376,7 @@ async fn start_tunnel(
     vpn_service: &AndroidVpn<Wry>,
     tunnel_file_descriptor: RawFd,
     connect_params: VpnConnectParams,
+    interface_request: TunnelInterfaceRequest,
 ) -> Result<ActiveTunnel> {
     let VpnConnectParams {
         instance_id,
@@ -344,6 +421,7 @@ async fn start_tunnel(
             provider,
         },
         connected_at: SystemTime::now(),
+        interface_request,
     })
 }
 
@@ -397,6 +475,7 @@ fn read_active_tunnel_snapshot() -> Result<Option<ActiveTunnelSnapshot>> {
         .map(|tunnel| ActiveTunnelSnapshot {
             is_finished: tunnel.task.is_finished(),
             instance: tunnel.instance.clone(),
+            interface_request: tunnel.interface_request.clone(),
             metrics: Arc::clone(&tunnel.metrics),
             connected_at: tunnel.connected_at,
         }))
@@ -419,13 +498,11 @@ fn is_current_status_stream(generation: u64) -> bool {
     STATUS_STREAM_GENERATION.load(Ordering::SeqCst) == generation
 }
 
-fn build_disconnected_status() -> VpnStatus {
+fn build_blocked_status(instance: Option<ConnectedInstance>) -> VpnStatus {
     VpnStatus {
-        connected: false,
-        instance: None,
-        metrics: None,
-        connected_at: None,
-        connection_error: None,
+        state: TunnelState::Blocked,
+        instance,
+        ..VpnStatus::disconnected()
     }
 }
 

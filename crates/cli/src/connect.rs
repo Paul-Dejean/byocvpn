@@ -28,7 +28,6 @@ pub async fn run_connect(context: &AppContext, instance_id: Option<String>) -> C
     with_step(
         &format!("Connecting to {} in {}", instance.id, instance.region),
         session::connect(
-            context,
             context.daemon_client.as_ref(),
             ConnectTarget {
                 provider: instance.provider,
@@ -47,8 +46,17 @@ pub async fn run_connect(context: &AppContext, instance_id: Option<String>) -> C
 pub async fn run_disconnect(context: &AppContext, offer_to_terminate: bool) -> CliResult<()> {
     let status = fetch_vpn_status(context.daemon_client.as_ref()).await?;
 
-    let Some(connected_instance) = status.instance.filter(|_| status.connected) else {
-        info!("not connected to any VPN");
+    let has_session = status.is_connected() || status.is_blocked();
+    let Some(connected_instance) = status.instance.filter(|_| has_session) else {
+        if has_session {
+            with_step(
+                "Ending the blocked session",
+                session::disconnect(context.daemon_client.as_ref()),
+            )
+            .await?;
+        } else {
+            info!("not connected to any VPN");
+        }
         return Ok(());
     };
 

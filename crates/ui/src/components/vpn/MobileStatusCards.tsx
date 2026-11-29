@@ -1,10 +1,12 @@
 import { ShieldCheck, ShieldOff } from "lucide-react";
 import { ConnectedInstance, TunnelMetrics } from "../../bindings";
+import { useLockdown } from "../../hooks/useLockdown";
 import { useNetworkLocation } from "../../hooks/useNetworkLocation";
 import { useSessionSeconds } from "../../hooks/useSessionSeconds";
 import { formatBytes } from "../../lib/bytes";
 import { formatDuration } from "../../lib/time";
 import { FlagIcon } from "../FlagIcon";
+import { Banner } from "../primitives/Banner";
 import { Button } from "../primitives/Button";
 import { Spinner } from "../primitives/Spinner";
 import { ServerLocation } from "../servers/ServerLocation";
@@ -68,6 +70,7 @@ interface UnprotectedStatusCardProps {
 
 export function UnprotectedStatusCard({ hasServers }: UnprotectedStatusCardProps) {
   const { location, isLoading } = useNetworkLocation(false);
+  const { lockdownStatus } = useLockdown();
   const hasLocation = location !== null && (location.country || location.city);
 
   return (
@@ -81,6 +84,12 @@ export function UnprotectedStatusCard({ hasServers }: UnprotectedStatusCardProps
           </p>
         </div>
       </div>
+
+      {lockdownStatus?.enabled && (
+        <Banner variant="warning" title="Lockdown is on">
+          Other apps are offline until you connect.
+        </Banner>
+      )}
 
       <div className="grid grid-cols-2 gap-3">
         <div className="flex min-w-0 flex-col gap-1">

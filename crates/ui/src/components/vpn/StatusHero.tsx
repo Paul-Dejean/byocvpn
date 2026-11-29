@@ -1,6 +1,6 @@
 import { ReactNode } from "react";
 
-type StatusTone = "protected" | "unprotected";
+type StatusTone = "protected" | "unprotected" | "blocked";
 
 interface StatusHeroProps {
   tone: StatusTone;
@@ -12,6 +12,7 @@ interface StatusHeroProps {
 const ICON_BACKGROUND_CLASSES: Record<StatusTone, string> = {
   protected: "bg-bg-success-faint/70",
   unprotected: "bg-bg-danger-faint/70",
+  blocked: "bg-bg-warning-faint/70",
 };
 
 export function StatusHero({ tone, icon, title, children }: StatusHeroProps) {

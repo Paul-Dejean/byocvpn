@@ -11,10 +11,6 @@ use byocvpn_core::{
 use serde::{Deserialize, Serialize};
 use tracing::{debug, warn};
 
-const fn default_kill_switch_enabled() -> bool {
-    true
-}
-
 #[derive(Debug, Serialize, Deserialize)]
 pub struct PersistedSession {
     pub instance_id: String,
@@ -22,8 +18,6 @@ pub struct PersistedSession {
     pub region: String,
     pub public_ip_v4: Option<String>,
     pub public_ip_v6: Option<String>,
-    #[serde(default = "default_kill_switch_enabled")]
-    pub kill_switch_enabled: bool,
 }
 
 pub fn write_session(session: &PersistedSession) -> Result<()> {

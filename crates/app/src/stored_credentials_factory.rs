@@ -1,16 +1,21 @@
+use std::time::Duration;
+
 use async_trait::async_trait;
 use byocvpn_aws::{AwsCredentials, AwsProvider};
 use byocvpn_azure::{AzureCredentials, AzureProvider};
 use byocvpn_core::{
     cloud_provider::{CloudProvider, CloudProviderName},
+    cloud_relay::{get_relay_address, is_traffic_relayed},
     credentials::{CredentialStore, StoredCredentials},
-    error::Result,
+    error::{DaemonError, Result},
     provider_factory::ProviderFactory,
 };
 use byocvpn_gcp::{GcpCredentials, GcpProvider};
 use byocvpn_oracle::{OracleCredentials, OracleProvider};
+use tokio::{net::TcpStream, time::timeout};
 use tracing::debug;
 
+const RELAY_PROBE_TIMEOUT: Duration = Duration::from_secs(2);
 const ALL_PROVIDERS: [CloudProviderName; 4] = [
     CloudProviderName::Aws,
     CloudProviderName::Azure,
@@ -33,6 +38,7 @@ impl ProviderFactory for StoredCredentialsProviderFactory {
 
     async fn create(&self, provider: CloudProviderName) -> Result<Box<dyn CloudProvider>> {
         debug!("creating {provider} cloud provider");
+        ensure_cloud_relay_is_reachable().await?;
         let store = CredentialStore::load().await?;
         let cloud_provider: Box<dyn CloudProvider> = match provider {
             CloudProviderName::Aws => {
@@ -49,6 +55,17 @@ impl ProviderFactory for StoredCredentialsProviderFactory {
             }
         };
         Ok(cloud_provider)
+    }
+}
+
+async fn ensure_cloud_relay_is_reachable() -> Result<()> {
+    if !is_traffic_relayed() {
+        return Ok(());
+    }
+
+    match timeout(RELAY_PROBE_TIMEOUT, TcpStream::connect(get_relay_address())).await {
+        Ok(Ok(_relay_connection)) => Ok(()),
+        Ok(Err(_)) | Err(_) => Err(DaemonError::NotRunning.into()),
     }
 }
 

@@ -1,3 +1,5 @@
+#[cfg(desktop)]
+use std::env;
 #[cfg(target_os = "android")]
 use std::{env, path::Path, sync::Arc};
 
@@ -10,7 +12,10 @@ use byocvpn_app::open_app_context_with_daemon_client;
 #[cfg(mobile)]
 use byocvpn_core::config::set_data_directory;
 #[cfg(desktop)]
-use byocvpn_core::logging::{LoggingFormat, initialize_logging};
+use byocvpn_core::{
+    cloud_relay::{PROXY_ENVIRONMENT_VARIABLE, build_relay_proxy_url},
+    logging::{LoggingFormat, initialize_logging},
+};
 #[cfg(target_os = "android")]
 use log::LevelFilter;
 #[cfg(all(desktop, any(debug_assertions, test)))]
@@ -74,8 +79,9 @@ fn build_specta_commands() -> Commands<tauri::Wry> {
         commands::save_notification_settings,
         commands::get_auto_terminate_settings,
         commands::save_auto_terminate_settings,
-        commands::get_vpn_settings,
-        commands::save_vpn_settings,
+        commands::get_lockdown_status,
+        commands::set_lockdown,
+        commands::open_system_vpn_settings,
         commands::get_ui_preferences,
         commands::save_ui_preferences,
     ]
@@ -102,6 +108,8 @@ fn export_typescript_bindings(
 pub fn run() {
     #[cfg(target_os = "android")]
     configure_certificate_directory();
+    #[cfg(desktop)]
+    route_cloud_traffic_through_relay();
     initialize_logger();
 
     let specta_builder = build_specta_builder();
@@ -180,6 +188,13 @@ fn initialize_logger() {
             .with_max_level(LevelFilter::Info)
             .with_tag("ByocVPN"),
     );
+}
+
+#[cfg(desktop)]
+fn route_cloud_traffic_through_relay() {
+    unsafe {
+        env::set_var(PROXY_ENVIRONMENT_VARIABLE, build_relay_proxy_url());
+    }
 }
 
 #[cfg(target_os = "android")]

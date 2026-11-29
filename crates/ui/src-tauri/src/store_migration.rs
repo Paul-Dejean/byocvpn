@@ -4,7 +4,7 @@ use byocvpn_core::{
     app_context::AppContext,
     cloud_provider::CloudProviderName,
     ledger::LedgerEntry,
-    settings::{AutoTerminateSettings, NotificationSettings, UiPreferences, VpnSettings},
+    settings::{AutoTerminateSettings, NotificationSettings, UiPreferences},
 };
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -79,12 +79,6 @@ fn import_ledger(legacy_ledger: &LegacyStore, context: &AppContext) {
 }
 
 fn import_settings(legacy_settings: &LegacyStore, context: &AppContext) {
-    let vpn_defaults = VpnSettings::default();
-    context.settings.save_vpn_settings(VpnSettings {
-        session_killswitch: read_legacy_value(legacy_settings, "sessionKillswitch")
-            .unwrap_or(vpn_defaults.session_killswitch),
-    });
-
     let notification_defaults = NotificationSettings::default();
     context
         .settings

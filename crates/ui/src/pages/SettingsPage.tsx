@@ -14,7 +14,7 @@ import { AzureAccountCard } from "../components/settings/AzureAccountCard";
 import { JobProgressDrawer } from "../components/common/JobProgressDrawer";
 import { PermissionsDrawer } from "../components/common/PermissionsDrawer";
 import { NotificationSettingsCard } from "../components/settings/NotificationSettingsCard";
-import { SessionKillswitchCard } from "../components/settings/SessionKillswitchCard";
+import { LockdownCard } from "../components/settings/LockdownCard";
 import { AutoTerminateSettingsCard } from "../components/settings/AutoTerminateSettingsCard";
 import { AppearanceCard } from "../components/settings/AppearanceCard";
 import { UpdateCheckCard } from "../components/settings/UpdateCheckCard";
@@ -161,7 +161,7 @@ export function SettingsPage({ onNavigateToAddAccount }: SettingsPageProps) {
         )}
 
         <SettingsSection title="VPN">
-          <SessionKillswitchCard />
+          <LockdownCard />
           <NotificationSettingsCard />
           <AutoTerminateSettingsCard />
         </SettingsSection>

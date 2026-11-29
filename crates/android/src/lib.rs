@@ -37,7 +37,7 @@ impl<R: Runtime, T: Manager<R>> AndroidVpnExt<R> for T {
     }
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TunnelInterfaceRequest {
     pub session_name: String,
@@ -62,6 +62,13 @@ struct ProtectSocketRequest {
 #[serde(rename_all = "camelCase")]
 struct VpnServiceStatus {
     is_running: bool,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SystemLockdownStatus {
+    pub is_always_on: bool,
+    pub is_lockdown_enabled: bool,
 }
 
 pub struct AndroidVpn<R: Runtime>(PluginHandle<R>);
@@ -95,6 +102,29 @@ impl<R: Runtime> AndroidVpn<R> {
             .run_mobile_plugin_async::<EstablishedTunnelInterface>("establish", request)
             .await?;
         Ok(established_interface.file_descriptor)
+    }
+
+    pub async fn establish_blocking_interface(
+        &self,
+        request: TunnelInterfaceRequest,
+    ) -> Result<(), PluginInvokeError> {
+        self.0
+            .run_mobile_plugin_async::<IgnoredAny>("block", request)
+            .await?;
+        Ok(())
+    }
+
+    pub async fn read_lockdown_status(&self) -> Result<SystemLockdownStatus, PluginInvokeError> {
+        self.0
+            .run_mobile_plugin_async::<SystemLockdownStatus>("getLockdownStatus", ())
+            .await
+    }
+
+    pub async fn open_vpn_settings(&self) -> Result<(), PluginInvokeError> {
+        self.0
+            .run_mobile_plugin_async::<IgnoredAny>("openVpnSettings", ())
+            .await?;
+        Ok(())
     }
 
     pub async fn protect_socket(

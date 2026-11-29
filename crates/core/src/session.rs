@@ -1,7 +1,6 @@
 use tracing::debug;
 
 use crate::{
-    app_context::AppContext,
     cloud_provider::CloudProviderName,
     config::get_wireguard_config_file_path,
     daemon_client::{DaemonClient, DaemonCommand, VpnConnectParams, fetch_vpn_status},
@@ -18,14 +17,9 @@ pub struct ConnectTarget {
     pub public_ip_v6: Option<String>,
 }
 
-pub async fn connect(
-    context: &AppContext,
-    daemon_client: &dyn DaemonClient,
-    target: ConnectTarget,
-) -> Result<()> {
+pub async fn connect(daemon_client: &dyn DaemonClient, target: ConnectTarget) -> Result<()> {
     reject_if_already_connected(daemon_client).await?;
 
-    let kill_switch_enabled = context.settings.load_vpn_settings().session_killswitch;
     let wireguard_file_path =
         get_wireguard_config_file_path(&target.provider, &target.region, &target.instance_id)
             .await?;
@@ -45,7 +39,6 @@ pub async fn connect(
             provider: target.provider,
             public_ip_v4: target.public_ip_v4,
             public_ip_v6: target.public_ip_v6,
-            kill_switch_enabled,
         })))
         .await?;
     debug!("daemon response: {response}");
@@ -62,9 +55,27 @@ pub async fn disconnect(daemon_client: &dyn DaemonClient) -> Result<()> {
     Ok(())
 }
 
+pub async fn set_lockdown(daemon_client: &dyn DaemonClient, enabled: bool) -> Result<()> {
+    daemon_client
+        .send_command(DaemonCommand::SetLockdown { enabled })
+        .await?;
+    Ok(())
+}
+
+pub async fn fetch_lockdown(daemon_client: &dyn DaemonClient) -> Result<bool> {
+    if !daemon_client.is_daemon_running().await {
+        return Ok(false);
+    }
+    let response = daemon_client
+        .send_command(DaemonCommand::GetLockdown)
+        .await?;
+    Ok(serde_json::from_value(response)?)
+}
+
 async fn reject_if_already_connected(daemon_client: &dyn DaemonClient) -> Result<()> {
     let status = fetch_vpn_status(daemon_client).await?;
-    match status.instance.filter(|_| status.connected) {
+    let is_connected = status.is_connected();
+    match status.instance.filter(|_| is_connected) {
         Some(connected_instance) => Err(DaemonError::AlreadyConnected {
             instance_id: connected_instance.instance_id,
         }

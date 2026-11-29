@@ -174,11 +174,11 @@ async fn fetch_connection_state(daemon_client: &dyn DaemonClient) -> ConnectionS
     };
 
     debug!(
-        "raw daemon VpnStatus: connected={}, instance={:?}, connected_at={:?}",
-        vpn_status.connected, vpn_status.instance, vpn_status.connected_at
+        "raw daemon VpnStatus: state={:?}, instance={:?}, connected_at={:?}",
+        vpn_status.state, vpn_status.instance, vpn_status.connected_at
     );
 
-    if !vpn_status.connected {
+    if !vpn_status.is_connected() {
         return ConnectionState::Disconnected;
     }
     if let Some(connected_instance) = vpn_status.instance {

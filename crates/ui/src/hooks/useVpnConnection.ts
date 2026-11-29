@@ -6,7 +6,7 @@ import { AppError, Instance, VpnStatus } from "../types";
 import { summarizeError } from "../lib/describeError";
 
 const initialVpnStatus: VpnStatus = {
-  connected: false,
+  state: "disconnected",
   instance: null,
   metrics: null,
   connectedAt: null,
@@ -28,6 +28,7 @@ export function useVpnConnection() {
 
     const unlistenPromise = events.vpnStatus.listen((event) => {
       setVpnStatus(event.payload);
+      if (event.payload.connectionError) void refreshVpnStatus(setVpnStatus);
     });
 
     const unlistenFocusPromise = getCurrentWindow().onFocusChanged(({ payload: focused }) => {
@@ -46,7 +47,7 @@ export function useVpnConnection() {
     setIsConnecting(true);
     setError(null);
 
-    if (vpnStatus.connected) {
+    if (vpnStatus.state === "connected") {
       const disconnectResult = await commands.disconnect();
       if (disconnectResult.status === "error") {
         setIsConnecting(false);
@@ -71,6 +72,28 @@ export function useVpnConnection() {
       return;
     }
     console.debug("VPN connected:", result.data);
+  };
+
+  const reconnectToVpn = async () => {
+    const droppedInstance = vpnStatus.instance;
+    if (!droppedInstance) return;
+
+    setIsConnecting(true);
+    setError(null);
+
+    const result = await commands.connect(
+      droppedInstance.instanceId,
+      droppedInstance.region,
+      droppedInstance.provider,
+      droppedInstance.publicIpV4,
+      droppedInstance.publicIpV6,
+    );
+    setIsConnecting(false);
+    if (result.status === "error") {
+      setError(result.error);
+      console.error("Failed to reconnect to VPN:", result.error);
+      toast.error(summarizeError(result.error));
+    }
   };
 
   const disconnectFromVpn = async (): Promise<boolean> => {
@@ -103,6 +126,7 @@ export function useVpnConnection() {
     isDaemonRunning,
     error,
     connectToVpn,
+    reconnectToVpn,
     disconnectFromVpn,
     clearError,
   };
@@ -116,7 +140,7 @@ async function refreshVpnStatus(setVpnStatus: Dispatch<SetStateAction<VpnStatus>
   }
   const status = result.data;
   setVpnStatus((current) => mergeVpnStatus(current, status));
-  if (status.connected) {
+  if (status.state === "connected") {
     const subscribeResult = await commands.subscribeToVpnStatus();
     if (subscribeResult.status === "error") {
       console.error("Failed to resume metrics stream:", subscribeResult.error);
@@ -125,7 +149,7 @@ async function refreshVpnStatus(setVpnStatus: Dispatch<SetStateAction<VpnStatus>
 }
 
 function mergeVpnStatus(current: VpnStatus, status: VpnStatus): VpnStatus {
-  if (current.connectionError && !status.connected && !status.connectionError) {
+  if (current.connectionError && status.state === "disconnected" && !status.connectionError) {
     return current;
   }
   return status;

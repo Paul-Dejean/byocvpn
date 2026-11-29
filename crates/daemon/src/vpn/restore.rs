@@ -6,6 +6,7 @@ use tracing::{info, warn};
 
 use crate::vpn::{
     connect::connect_vpn,
+    protection,
     session::{self, PersistedSession},
 };
 
@@ -17,7 +18,7 @@ pub async fn try_restore_session() {
     info!(instance_id = %restore_instance_id, "restoring persisted session");
 
     let Some(params) = load_connect_params(persisted_session).await else {
-        clear_stale_session();
+        protection::block_session();
         return;
     };
 
@@ -25,7 +26,7 @@ pub async fn try_restore_session() {
         Ok(()) => info!(instance_id = %restore_instance_id, "session restored"),
         Err(error) => {
             warn!(instance_id = %restore_instance_id, %error, "session restore failed");
-            clear_stale_session();
+            protection::block_session();
         }
     }
 }
@@ -73,12 +74,5 @@ async fn load_connect_params(persisted_session: PersistedSession) -> Option<VpnC
         provider: persisted_session.provider,
         public_ip_v4: persisted_session.public_ip_v4,
         public_ip_v6: persisted_session.public_ip_v6,
-        kill_switch_enabled: persisted_session.kill_switch_enabled,
     })
-}
-
-fn clear_stale_session() {
-    if let Err(error) = session::clear_session() {
-        warn!(%error, "failed to clear stale session file");
-    }
 }

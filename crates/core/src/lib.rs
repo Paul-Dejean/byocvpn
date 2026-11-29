@@ -1,5 +1,6 @@
 pub mod app_context;
 pub mod cloud_provider;
+pub mod cloud_relay;
 pub mod config;
 pub mod connectivity;
 pub mod credentials;

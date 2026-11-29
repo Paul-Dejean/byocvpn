@@ -38,8 +38,9 @@ export const commands = {
 	saveNotificationSettings: (settings: NotificationSettings) => __TAURI_INVOKE<void>("save_notification_settings", { settings }),
 	getAutoTerminateSettings: () => __TAURI_INVOKE<AutoTerminateSettings>("get_auto_terminate_settings"),
 	saveAutoTerminateSettings: (settings: AutoTerminateSettings) => __TAURI_INVOKE<void>("save_auto_terminate_settings", { settings }),
-	getVpnSettings: () => __TAURI_INVOKE<VpnSettings>("get_vpn_settings"),
-	saveVpnSettings: (settings: VpnSettings) => __TAURI_INVOKE<void>("save_vpn_settings", { settings }),
+	getLockdownStatus: () => __TAURI_INVOKE<LockdownStatus>("get_lockdown_status"),
+	setLockdown: (enabled: boolean) => typedError<null, ErrorPayload>(__TAURI_INVOKE("set_lockdown", { enabled })),
+	openSystemVpnSettings: () => typedError<null, ErrorPayload>(__TAURI_INVOKE("open_system_vpn_settings")),
 	getUiPreferences: () => __TAURI_INVOKE<UiPreferences>("get_ui_preferences"),
 	saveUiPreferences: (preferences: UiPreferences) => __TAURI_INVOKE<void>("save_ui_preferences", { preferences }),
 };
@@ -139,6 +140,13 @@ export type LedgerEntry = {
 	pricing?: PricingInfo | null,
 };
 
+export type LockdownControl = "app" | "system" | "unavailable";
+
+export type LockdownStatus = {
+	enabled: boolean | null,
+	control: LockdownControl,
+};
+
 export type NotificationSettings = {
 	notificationEnabled: boolean,
 	notificationThresholdMinutes: number,
@@ -213,16 +221,14 @@ export type TunnelMetrics = {
 	downloadRate: number,
 };
 
+export type TunnelState = "disconnected" | "connected" | "blocked";
+
 export type UiPreferences = {
 	favoriteRegions: Partial<{ [key in CloudProviderName]: string[] }>,
 	lastDeployProvider: CloudProviderName | null,
 	disconnectReminderDismissalCount: number,
 	updateCheckEnabled: boolean,
 	dismissedUpdateVersion: string | null,
-};
-
-export type VpnSettings = {
-	sessionKillswitch: boolean,
 };
 
 export type VpnStatus = VpnStatus_Serialize | VpnStatus_Deserialize;
@@ -234,7 +240,7 @@ export type VpnStatusEvent_Deserialize = VpnStatus_Deserialize;
 export type VpnStatusEvent_Serialize = VpnStatus_Serialize;
 
 export type VpnStatus_Deserialize = {
-	connected: boolean,
+	state: TunnelState,
 	instance: ConnectedInstance | null,
 	metrics: TunnelMetrics | null,
 	connectedAt: number | null,
@@ -242,7 +248,7 @@ export type VpnStatus_Deserialize = {
 };
 
 export type VpnStatus_Serialize = {
-	connected: boolean,
+	state: TunnelState,
 	instance: ConnectedInstance | null,
 	metrics: TunnelMetrics | null,
 	connectedAt: number | null,

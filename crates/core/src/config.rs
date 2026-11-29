@@ -81,6 +81,10 @@ pub fn session_file_path() -> Result<PathBuf> {
     Ok(get_data_directory()?.join("session.json"))
 }
 
+pub fn lockdown_file_path() -> Result<PathBuf> {
+    Ok(get_data_directory()?.join("lockdown.json"))
+}
+
 fn get_wireguard_config_file_name(
     provider_name: CloudProviderName,
     region: &str,

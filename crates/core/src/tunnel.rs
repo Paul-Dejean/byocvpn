@@ -60,11 +60,21 @@ pub struct ConnectedInstance {
     pub provider: CloudProviderName,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub enum TunnelState {
+    #[default]
+    Disconnected,
+    Connected,
+    Blocked,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct VpnStatus {
-    pub connected: bool,
+    pub state: TunnelState,
     pub instance: Option<ConnectedInstance>,
     pub metrics: Option<TunnelMetrics>,
     #[cfg_attr(feature = "specta", specta(type = Option<u32>))]
@@ -79,6 +89,26 @@ pub struct Tunnel {
     wg: Tunn,
     shutdown_rx: watch::Receiver<()>,
     metrics: Arc<RwLock<TunnelMetrics>>,
+}
+
+impl VpnStatus {
+    pub const fn disconnected() -> Self {
+        Self {
+            state: TunnelState::Disconnected,
+            instance: None,
+            metrics: None,
+            connected_at: None,
+            connection_error: None,
+        }
+    }
+
+    pub const fn is_connected(&self) -> bool {
+        matches!(self.state, TunnelState::Connected)
+    }
+
+    pub const fn is_blocked(&self) -> bool {
+        matches!(self.state, TunnelState::Blocked)
+    }
 }
 
 impl Debug for Tunnel {
