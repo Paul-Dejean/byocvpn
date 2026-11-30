@@ -39,6 +39,6 @@ pub const fn system_dns_configurator() -> SystemDnsConfigurator {
 }
 
 #[cfg(windows)]
-pub fn system_dns_configurator() -> SystemDnsConfigurator {
+pub const fn system_dns_configurator() -> SystemDnsConfigurator {
     windows::NrptDns
 }
