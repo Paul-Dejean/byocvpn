@@ -11,7 +11,7 @@ async-trait = { workspace = true }
 byocvpn_core = { path = "../core" }
 base64 = { workspace = true }
 ipnet = { workspace = true }
-net-route = "0.4.6"
+net-route = "0.4.7"
 serde = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true }
