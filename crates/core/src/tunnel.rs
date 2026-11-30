@@ -31,7 +31,7 @@ const TIMER_INTERVAL: Duration = Duration::from_millis(250);
 const KEY_LENGTH: usize = 32;
 const MILLISECONDS_PER_SECOND: u128 = 1000;
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize, Copy)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct TunnelMetrics {
@@ -49,7 +49,7 @@ pub struct TunnelMetrics {
     pub download_rate: u64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct ConnectedInstance {

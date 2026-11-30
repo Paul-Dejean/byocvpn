@@ -28,7 +28,8 @@ use tun_rs::{AsyncDevice, DeviceBuilder};
 use crate::{
     firewall::TunnelPassage,
     routing::{
-        dns::DnsOverrideGuard,
+        dns::{DnsConfigurator, SystemDnsOverride, system_dns_configurator},
+        route_table::{RouteTable, system_route_table},
         routes::{add_vpn_routes, update_server_host_route},
     },
     tunnel_manager::{TunnelHandle, lock_tunnel_manager},
@@ -42,12 +43,13 @@ use crate::{
 struct RoutingSetup {
     route_monitor_task: JoinHandle<()>,
     route_monitor_shutdown: watch::Sender<()>,
-    dns_override_guard: Option<DnsOverrideGuard>,
+    dns_override_guard: Option<SystemDnsOverride>,
 }
 
 struct TunnelSetup {
     tun: AsyncDevice,
     interface_index: u32,
+    interface_name: String,
     private_key: Vec<u8>,
     public_key: Vec<u8>,
     server_endpoint: SocketAddr,
@@ -93,7 +95,7 @@ pub async fn connect_vpn(params: VpnConnectParams) -> Result<()> {
         .unwrap_or_else(|_| format!("tun{interface_index}"));
     protection::protect_session(TunnelPassage {
         server_ip: server_endpoint.ip(),
-        interface_name,
+        interface_name: interface_name.clone(),
         local_addresses: vec![private_ipv4.addr(), private_ipv6.addr()],
     })?;
 
@@ -109,6 +111,7 @@ pub async fn connect_vpn(params: VpnConnectParams) -> Result<()> {
     let tunnel_setup = TunnelSetup {
         tun,
         interface_index,
+        interface_name,
         private_key,
         public_key,
         server_endpoint,
@@ -151,6 +154,7 @@ async fn establish_tunnel(tunnel_setup: TunnelSetup) -> Result<()> {
     let TunnelSetup {
         tun,
         interface_index,
+        interface_name,
         private_key,
         public_key,
         server_endpoint,
@@ -167,7 +171,7 @@ async fn establish_tunnel(tunnel_setup: TunnelSetup) -> Result<()> {
         shutdown_sender,
     );
 
-    let routing = setup_routing(interface_index, &server_ip, &dns_servers).await?;
+    let routing = setup_routing(interface_index, &interface_name, &server_ip, &dns_servers).await?;
 
     register_tunnel_handle(TunnelHandle {
         shutdown: running_tunnel.shutdown,
@@ -210,18 +214,19 @@ fn spawn_tunnel(mut tunnel: Tunnel, shutdown: watch::Sender<()>) -> RunningTunne
 
 async fn setup_routing(
     interface_index: u32,
+    interface_name: &str,
     server_ip: &str,
     dns_servers: &[String],
 ) -> Result<RoutingSetup> {
     debug!("adding VPN routes");
-    add_vpn_routes(interface_index, server_ip).await?;
+    add_vpn_routes(&system_route_table(), interface_index, server_ip).await?;
     let (route_monitor_shutdown, route_monitor_shutdown_receiver) = watch::channel(());
     let route_monitor_task =
         spawn_route_monitor_task(server_ip.to_string(), route_monitor_shutdown_receiver);
     Ok(RoutingSetup {
         route_monitor_task,
         route_monitor_shutdown,
-        dns_override_guard: apply_dns_servers(dns_servers),
+        dns_override_guard: apply_dns_servers(interface_name, dns_servers),
     })
 }
 
@@ -354,12 +359,8 @@ fn spawn_route_monitor_task(
             }
         };
 
-        let mut last_gateway = route_handle
-            .default_route()
-            .await
-            .ok()
-            .flatten()
-            .and_then(|route| route.gateway);
+        let route_table = system_route_table();
+        let mut last_gateway = route_table.default_gateway().await.ok().flatten();
 
         let stream = route_handle.route_listen_stream();
         futures::pin_mut!(stream);
@@ -367,7 +368,7 @@ fn spawn_route_monitor_task(
         loop {
             tokio::select! {
                 Some(_event) = StreamExt::next(&mut stream) => {
-                    update_server_host_route(&server_ip, &mut last_gateway).await;
+                    update_server_host_route(&route_table, &server_ip, &mut last_gateway).await;
                 }
                 _ = route_monitor_shutdown_rx.changed() => {
                     debug!("stopping");
@@ -378,8 +379,8 @@ fn spawn_route_monitor_task(
     })
 }
 
-fn apply_dns_servers(dns_servers: &[String]) -> Option<DnsOverrideGuard> {
-    debug!("DNS servers from config: {dns_servers:?}");
+fn apply_dns_servers(interface_name: &str, dns_servers: &[String]) -> Option<SystemDnsOverride> {
+    debug!(?dns_servers, "dns servers from config");
 
     if dns_servers.is_empty() {
         warn!("no dns servers in config, system dns unchanged");
@@ -387,7 +388,7 @@ fn apply_dns_servers(dns_servers: &[String]) -> Option<DnsOverrideGuard> {
     }
 
     let as_refs: Vec<&str> = dns_servers.iter().map(String::as_str).collect();
-    match DnsOverrideGuard::override_system_dns(&as_refs) {
+    match system_dns_configurator().override_system_dns(interface_name, &as_refs) {
         Ok(guard) => {
             info!(servers = ?dns_servers, "dns servers applied");
             Some(guard)

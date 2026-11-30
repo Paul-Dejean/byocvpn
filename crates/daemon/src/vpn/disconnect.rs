@@ -3,7 +3,11 @@ use tokio::{sync::watch::Sender, task::JoinHandle};
 use tracing::{debug, error, info, instrument, warn};
 
 use crate::{
-    routing::{dns::DnsOverrideGuard, routes::remove_vpn_routes},
+    routing::{
+        dns::{DnsOverride, SystemDnsOverride},
+        route_table::system_route_table,
+        routes::remove_vpn_routes,
+    },
     tunnel_manager::{TunnelHandle, lock_tunnel_manager},
     vpn::{protection, session},
 };
@@ -39,7 +43,7 @@ pub(crate) async fn tear_down_tunnel(handle: TunnelHandle) {
     } = handle;
 
     stop_route_monitor(route_monitor_shutdown, route_monitor_task).await;
-    remove_vpn_routes(interface_index, &server_ip).await;
+    remove_vpn_routes(&system_route_table(), interface_index, &server_ip).await;
     debug!("removed VPN routes");
     restore_dns(dns_override_guard);
     stop_tunnel_tasks(shutdown, task, metrics_shutdown, metrics_task).await;
@@ -55,7 +59,7 @@ async fn stop_route_monitor(shutdown: Sender<()>, task: JoinHandle<()>) {
     }
 }
 
-fn restore_dns(dns_override_guard: Option<DnsOverrideGuard>) {
+fn restore_dns(dns_override_guard: Option<SystemDnsOverride>) {
     let Some(mut guard) = dns_override_guard else {
         return;
     };

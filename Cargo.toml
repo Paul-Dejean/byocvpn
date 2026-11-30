@@ -57,6 +57,7 @@ tun-rs = { version = "2.8.18", features = ["async_tokio"] }
 windows-sys = "0.61.2"
 tauri = "2.12.7"
 strum = { version = "0.28.0", features = ["derive"] }
+mockall = "0.15.0"
 
 
 [workspace.lints.rust]

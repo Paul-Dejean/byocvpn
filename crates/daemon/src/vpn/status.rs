@@ -51,19 +51,47 @@ fn take_tunnel_snapshot() -> Result<Option<TunnelSnapshot>> {
 
     Ok(manager.as_ref().map(|handle| TunnelSnapshot {
         is_running: !handle.task.is_finished(),
-        connected_at: handle
-            .connected_at
-            .duration_since(SystemTime::UNIX_EPOCH)
-            .ok()
-            .map(|duration| duration.as_secs()),
+        connected_at: to_unix_seconds(handle.connected_at),
         instance: handle.instance.clone(),
         metrics: Arc::clone(&handle.metrics),
     }))
 }
 
+fn to_unix_seconds(time: SystemTime) -> Option<u64> {
+    time.duration_since(SystemTime::UNIX_EPOCH)
+        .ok()
+        .map(|duration| duration.as_secs())
+}
+
 #[cfg(test)]
 mod tests {
+    use std::{error::Error as StdError, result::Result as StdResult, time::Duration};
+
     use super::*;
+
+    #[tokio::test]
+    async fn status_without_a_tunnel_is_disconnected_with_no_details()
+    -> StdResult<(), Box<dyn StdError>> {
+        let status = get_vpn_status().await?;
+
+        assert_eq!(status.state, TunnelState::Disconnected);
+        assert_eq!(status.instance, None);
+        assert_eq!(status.metrics, None);
+        assert_eq!(status.connected_at, None);
+        assert_eq!(status.connection_error, None);
+        Ok(())
+    }
+
+    #[test]
+    fn connection_time_is_reported_in_whole_unix_seconds() {
+        let connected_at = SystemTime::UNIX_EPOCH + Duration::from_millis(1_700_000_000_750);
+
+        assert_eq!(to_unix_seconds(connected_at), Some(1_700_000_000));
+        assert_eq!(
+            to_unix_seconds(SystemTime::UNIX_EPOCH - Duration::from_secs(1)),
+            None
+        );
+    }
 
     #[test]
     fn a_running_tunnel_is_connected() {

@@ -13,3 +13,13 @@ pub async fn get_current_metrics() -> Option<TunnelMetrics> {
     let current_metrics = *shared_metrics.read().await;
     Some(current_metrics)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn metrics_without_a_tunnel_are_absent() {
+        assert_eq!(get_current_metrics().await, None);
+    }
+}

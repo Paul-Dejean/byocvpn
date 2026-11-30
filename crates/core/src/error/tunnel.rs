@@ -1,6 +1,5 @@
-use std::{io::Error as IoError, process::ExitStatus};
+use std::{io::Error as IoError, net::AddrParseError, process::ExitStatus};
 
-use ipnet::AddrParseError;
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -29,18 +28,15 @@ pub enum TunnelError {
         source: IoError,
     },
 
-    #[error("invalid route destination {destination}")]
-    InvalidRouteDestination {
-        destination: String,
+    #[error("invalid server address {address}")]
+    InvalidServerAddress {
+        address: String,
         #[source]
         source: AddrParseError,
     },
 
-    #[error("no default route found")]
-    NoDefaultRoute,
-
-    #[error("default route has no gateway")]
-    DefaultRouteWithoutGateway,
+    #[error("no default gateway found")]
+    NoDefaultGateway,
 
     #[error("DNS override requested with no servers")]
     NoDnsServers,

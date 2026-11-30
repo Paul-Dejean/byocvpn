@@ -12,7 +12,7 @@ use tokio::{
     task::JoinHandle,
 };
 
-use crate::routing::dns::DnsOverrideGuard;
+use crate::routing::dns::SystemDnsOverride;
 
 pub struct TunnelHandle {
     pub shutdown: watch::Sender<()>,
@@ -22,7 +22,7 @@ pub struct TunnelHandle {
     pub metrics_shutdown: watch::Sender<()>,
     pub route_monitor_task: JoinHandle<()>,
     pub route_monitor_shutdown: watch::Sender<()>,
-    pub dns_override_guard: Option<DnsOverrideGuard>,
+    pub dns_override_guard: Option<SystemDnsOverride>,
     pub server_ip: String,
     pub interface_index: u32,
     pub instance: Option<ConnectedInstance>,

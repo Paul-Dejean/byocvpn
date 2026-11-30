@@ -1,4 +1,4 @@
-use std::{net::IpAddr, process::Command};
+use std::net::IpAddr;
 
 use byocvpn_core::{
     error::{Result, TunnelError},
@@ -6,7 +6,8 @@ use byocvpn_core::{
 };
 use tracing::{debug, info};
 
-use super::TunnelPassage;
+use super::{Firewall, TunnelPassage};
+use crate::system::command::CommandRunner;
 
 const OUTPUT_CHAIN: &str = "BYOCVPN_OUT";
 const INPUT_CHAIN: &str = "BYOCVPN_IN";
@@ -23,6 +24,17 @@ const NEIGHBOUR_ADVERTISEMENT: &str = "136";
 pub enum AddressFamily {
     V4,
     V6,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FirewallCommand {
+    pub command: &'static str,
+    pub arguments: Vec<String>,
+}
+
+#[derive(Debug)]
+pub struct IptablesFirewall<R> {
+    runner: R,
 }
 
 impl AddressFamily {
@@ -48,25 +60,59 @@ impl AddressFamily {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FirewallCommand {
-    pub command: &'static str,
-    pub arguments: Vec<String>,
-}
-
-pub fn apply_closed_rules(passage: Option<&TunnelPassage>) -> Result<()> {
-    remove_existing_rules();
-    for firewall_command in build_apply_commands(passage) {
-        run_firewall_command(&firewall_command)?;
+impl<R: CommandRunner> IptablesFirewall<R> {
+    pub const fn new(runner: R) -> Self {
+        Self { runner }
     }
-    info!(has_tunnel = passage.is_some(), "kill switch applied");
-    Ok(())
+
+    fn remove_existing_rules(&self) {
+        for firewall_command in build_teardown_commands() {
+            if let Err(error) = self.run_firewall_command(&firewall_command) {
+                debug!(
+                    %error,
+                    command = firewall_command.command,
+                    arguments = %firewall_command.arguments.join(" "),
+                    "firewall teardown step skipped"
+                );
+            }
+        }
+    }
+
+    fn run_firewall_command(&self, firewall_command: &FirewallCommand) -> Result<()> {
+        let output = self
+            .runner
+            .run(firewall_command.command, &firewall_command.arguments)
+            .map_err(|source| TunnelError::KillSwitchCommand {
+                command: firewall_command.command,
+                source,
+            })?;
+        if !output.is_success() {
+            return Err(TunnelError::KillSwitchCommandRejected {
+                command: firewall_command.command,
+                status: output.status,
+                stderr: output.stderr.trim().to_string(),
+            }
+            .into());
+        }
+        Ok(())
+    }
 }
 
-pub fn remove_rules() -> Result<()> {
-    remove_existing_rules();
-    info!("kill switch removed");
-    Ok(())
+impl<R: CommandRunner> Firewall for IptablesFirewall<R> {
+    fn apply_closed_rules(&self, passage: Option<&TunnelPassage>) -> Result<()> {
+        self.remove_existing_rules();
+        for firewall_command in build_apply_commands(passage) {
+            self.run_firewall_command(&firewall_command)?;
+        }
+        info!(has_tunnel = passage.is_some(), "kill switch applied");
+        Ok(())
+    }
+
+    fn remove_rules(&self) -> Result<()> {
+        self.remove_existing_rules();
+        info!("kill switch removed");
+        Ok(())
+    }
 }
 
 pub fn build_apply_commands(passage: Option<&TunnelPassage>) -> Vec<FirewallCommand> {
@@ -251,44 +297,21 @@ fn build_command(family: AddressFamily, arguments: &[&str]) -> FirewallCommand {
     }
 }
 
-fn remove_existing_rules() {
-    for firewall_command in build_teardown_commands() {
-        if let Err(error) = run_firewall_command(&firewall_command) {
-            debug!(
-                %error,
-                command = firewall_command.command,
-                arguments = %firewall_command.arguments.join(" "),
-                "firewall teardown step skipped"
-            );
-        }
-    }
-}
-
-fn run_firewall_command(firewall_command: &FirewallCommand) -> Result<()> {
-    let output = Command::new(firewall_command.command)
-        .args(&firewall_command.arguments)
-        .output()
-        .map_err(|source| TunnelError::KillSwitchCommand {
-            command: firewall_command.command,
-            source,
-        })?;
-
-    if !output.status.success() {
-        return Err(TunnelError::KillSwitchCommandRejected {
-            command: firewall_command.command,
-            status: output.status,
-            stderr: String::from_utf8_lossy(&output.stderr).trim().to_string(),
-        }
-        .into());
-    }
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
-    use std::net::{Ipv4Addr, Ipv6Addr};
+    use std::{
+        error::Error as StdError,
+        net::{Ipv4Addr, Ipv6Addr},
+        result::Result as StdResult,
+    };
+
+    use mockall::Sequence;
 
     use super::*;
+    use crate::system::{
+        command::{CommandOutput, MockCommandRunner},
+        test_support::{expect_command, failed_output, successful_output},
+    };
 
     fn render(commands: &[FirewallCommand], family_command: &str) -> Vec<String> {
         commands
@@ -303,6 +326,28 @@ mod tests {
             server_ip: IpAddr::V4(Ipv4Addr::new(203, 0, 113, 10)),
             interface_name: "tun0".to_string(),
             local_addresses: Vec::new(),
+        }
+    }
+
+    fn expect_firewall_commands(
+        runner: &mut MockCommandRunner,
+        sequence: &mut Sequence,
+        commands: &[FirewallCommand],
+        output: &CommandOutput,
+    ) {
+        for firewall_command in commands {
+            let arguments: Vec<&str> = firewall_command
+                .arguments
+                .iter()
+                .map(String::as_str)
+                .collect();
+            expect_command(
+                runner,
+                sequence,
+                firewall_command.command,
+                &arguments,
+                output.clone(),
+            );
         }
     }
 
@@ -431,5 +476,78 @@ mod tests {
                 ]
             );
         }
+    }
+
+    #[test]
+    fn closing_tears_down_any_previous_chains_before_building_them()
+    -> StdResult<(), Box<dyn StdError>> {
+        let mut runner = MockCommandRunner::new();
+        let mut sequence = Sequence::new();
+        expect_firewall_commands(
+            &mut runner,
+            &mut sequence,
+            &build_teardown_commands(),
+            &failed_output("No chain/target/match by that name"),
+        );
+        expect_firewall_commands(
+            &mut runner,
+            &mut sequence,
+            &build_apply_commands(Some(&sample_passage())),
+            &successful_output(""),
+        );
+        let firewall = IptablesFirewall::new(runner);
+
+        firewall.apply_closed_rules(Some(&sample_passage()))?;
+        Ok(())
+    }
+
+    #[test]
+    fn closing_stops_at_the_first_rejected_rule() {
+        let mut runner = MockCommandRunner::new();
+        let mut sequence = Sequence::new();
+        expect_firewall_commands(
+            &mut runner,
+            &mut sequence,
+            &build_teardown_commands(),
+            &successful_output(""),
+        );
+        expect_command(
+            &mut runner,
+            &mut sequence,
+            "iptables",
+            &["-N", "BYOCVPN_OUT"],
+            successful_output(""),
+        );
+        expect_command(
+            &mut runner,
+            &mut sequence,
+            "iptables",
+            &["-N", "BYOCVPN_IN"],
+            failed_output("Chain already exists"),
+        );
+        let firewall = IptablesFirewall::new(runner);
+
+        let message = firewall
+            .apply_closed_rules(None)
+            .err()
+            .map_or_else(String::new, |error| error.to_string());
+
+        assert!(message.contains("Chain already exists"), "{message}");
+    }
+
+    #[test]
+    fn opening_ignores_missing_chains() -> StdResult<(), Box<dyn StdError>> {
+        let mut runner = MockCommandRunner::new();
+        let mut sequence = Sequence::new();
+        expect_firewall_commands(
+            &mut runner,
+            &mut sequence,
+            &build_teardown_commands(),
+            &failed_output("No chain/target/match by that name"),
+        );
+        let firewall = IptablesFirewall::new(runner);
+
+        firewall.remove_rules()?;
+        Ok(())
     }
 }

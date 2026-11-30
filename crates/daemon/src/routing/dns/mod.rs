@@ -1,13 +1,44 @@
-#[cfg(target_os = "linux")]
-mod dns_linux;
-#[cfg(target_os = "macos")]
-mod dns_macos;
+pub mod linux;
+pub mod macos;
 #[cfg(windows)]
-mod dns_windows;
+pub mod windows;
 
-#[cfg(target_os = "linux")]
-pub use dns_linux::DnsOverrideGuard;
+use std::io::Result as IoResult;
+
+use byocvpn_core::error::Result;
+
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+use crate::system::command::SystemCommandRunner;
+
 #[cfg(target_os = "macos")]
-pub use dns_macos::DnsOverrideGuard;
+pub type SystemDnsConfigurator = macos::NetworksetupDns<SystemCommandRunner>;
+#[cfg(target_os = "linux")]
+pub type SystemDnsConfigurator = linux::ResolvectlDns<SystemCommandRunner>;
 #[cfg(windows)]
-pub use dns_windows::DnsOverrideGuard;
+pub type SystemDnsConfigurator = windows::NrptDns;
+
+pub type SystemDnsOverride = <SystemDnsConfigurator as DnsConfigurator>::Override;
+
+pub trait DnsConfigurator: Send + Sync {
+    type Override: DnsOverride;
+
+    fn override_system_dns(
+        &self,
+        interface_name: &str,
+        dns_servers: &[&str],
+    ) -> Result<Self::Override>;
+}
+
+pub trait DnsOverride: Send {
+    fn restore_previous_dns_configuration(&mut self) -> IoResult<()>;
+}
+
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+pub const fn system_dns_configurator() -> SystemDnsConfigurator {
+    SystemDnsConfigurator::new(SystemCommandRunner)
+}
+
+#[cfg(windows)]
+pub fn system_dns_configurator() -> SystemDnsConfigurator {
+    windows::NrptDns
+}

@@ -36,7 +36,7 @@ use windows_sys::{
 };
 
 use super::{
-    TunnelPassage,
+    Firewall, TunnelPassage,
     windows::{
         FilterAction, FilterCondition, FilterDirection, FilterFamily, FilterSpecification,
         build_filter_specifications,
@@ -54,6 +54,9 @@ static ACTIVE_ENGINE: Mutex<Option<FilterEngine>> = Mutex::new(None);
 static SUBLAYER_SEQUENCE: AtomicU32 = AtomicU32::new(1);
 
 type AddressStorage = Vec<Box<FWP_BYTE_ARRAY16>>;
+
+#[derive(Debug, Default, Clone, Copy)]
+pub struct WfpFirewall;
 
 struct FilterEngine {
     handle: HANDLE,
@@ -78,7 +81,17 @@ impl Drop for ApplicationIdentifier {
     }
 }
 
-pub fn apply_closed_rules(passage: Option<&TunnelPassage>) -> Result<()> {
+impl Firewall for WfpFirewall {
+    fn apply_closed_rules(&self, passage: Option<&TunnelPassage>) -> Result<()> {
+        apply_closed_rules(passage)
+    }
+
+    fn remove_rules(&self) -> Result<()> {
+        remove_rules()
+    }
+}
+
+fn apply_closed_rules(passage: Option<&TunnelPassage>) -> Result<()> {
     let specifications = build_filter_specifications(passage);
     let engine = open_filter_engine()?;
     install_filters(&engine, &specifications)?;
@@ -90,7 +103,7 @@ pub fn apply_closed_rules(passage: Option<&TunnelPassage>) -> Result<()> {
     Ok(())
 }
 
-pub fn remove_rules() -> Result<()> {
+fn remove_rules() -> Result<()> {
     let previous_engine = lock_active_engine()?.take();
     drop(previous_engine);
     info!("kill switch removed");

@@ -22,6 +22,8 @@ use windows_sys::Win32::{
     },
 };
 
+use super::{DnsConfigurator, DnsOverride};
+
 const NRPT_POLICY_KEY: &str =
     r"SYSTEM\CurrentControlSet\Services\Dnscache\Parameters\DnsPolicyConfig";
 const NRPT_RULE_SUBKEY: &str = "{ByocVPN-DNS-Override}";
@@ -31,28 +33,39 @@ const ERROR_FILE_NOT_FOUND: u32 = 2;
 
 type DnsFlushFn = unsafe extern "system" fn() -> i32;
 
+#[derive(Debug, Default, Clone, Copy)]
+pub struct NrptDns;
+
 #[derive(Debug)]
-pub struct DnsOverrideGuard {
+pub struct NrptDnsOverride {
     dns_override_active: bool,
 }
 
-impl DnsOverrideGuard {
-    pub fn override_system_dns(new_dns_servers: &[&str]) -> Result<Self> {
-        if new_dns_servers.is_empty() {
+impl DnsConfigurator for NrptDns {
+    type Override = NrptDnsOverride;
+
+    fn override_system_dns(
+        &self,
+        _interface_name: &str,
+        dns_servers: &[&str],
+    ) -> Result<Self::Override> {
+        if dns_servers.is_empty() {
             return Err(TunnelError::NoDnsServers.into());
         }
 
-        add_nrpt_rule(new_dns_servers).map_err(TunnelError::DnsRegistry)?;
+        add_nrpt_rule(dns_servers).map_err(TunnelError::DnsRegistry)?;
 
         flush_dns_resolver_cache();
-        debug!("NRPT DNS rule applied for servers: {new_dns_servers:?}");
+        debug!(?dns_servers, "nrpt dns rule applied");
 
-        Ok(Self {
+        Ok(NrptDnsOverride {
             dns_override_active: true,
         })
     }
+}
 
-    pub fn restore_previous_dns_configuration(&mut self) -> IoResult<()> {
+impl DnsOverride for NrptDnsOverride {
+    fn restore_previous_dns_configuration(&mut self) -> IoResult<()> {
         if !self.dns_override_active {
             return Ok(());
         }
@@ -60,15 +73,15 @@ impl DnsOverrideGuard {
         remove_nrpt_rule()?;
         flush_dns_resolver_cache();
         self.dns_override_active = false;
-        debug!("NRPT DNS rule removed");
+        debug!("nrpt dns rule removed");
         Ok(())
     }
 }
 
-impl Drop for DnsOverrideGuard {
+impl Drop for NrptDnsOverride {
     fn drop(&mut self) {
         if let Err(error) = self.restore_previous_dns_configuration() {
-            warn!(%error, "failed to restore DNS on drop");
+            warn!(%error, "failed to restore dns on drop");
         }
     }
 }
