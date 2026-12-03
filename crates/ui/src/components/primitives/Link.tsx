@@ -1,0 +1,42 @@
+import { ButtonHTMLAttributes, ReactNode } from "react";
+import { ExternalLink } from "lucide-react";
+
+export type LinkTone = "brand" | "neutral";
+export type LinkSize = "sm" | "md";
+
+interface LinkProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  tone?: LinkTone;
+  size?: LinkSize;
+  external?: boolean;
+  children: ReactNode;
+}
+
+const TONE_CLASSES: Record<LinkTone, string> = {
+  brand: "text-fg-brand-moderate hover:text-fg-brand-bolder",
+  neutral: "text-fg-medium hover:text-fg-lighter",
+};
+
+const SIZE_CLASSES: Record<LinkSize, string> = {
+  sm: "text-caption",
+  md: "text-body-sm",
+};
+
+export function Link({
+  tone = "brand",
+  size = "md",
+  external = false,
+  className = "",
+  children,
+  ...buttonProps
+}: LinkProps) {
+  return (
+    <button
+      type="button"
+      className={`inline-flex items-center gap-1 rounded-sm font-medium transition-colors disabled:pointer-events-none disabled:text-fg-disabled ${TONE_CLASSES[tone]} ${SIZE_CLASSES[size]} ${className}`}
+      {...buttonProps}
+    >
+      {children}
+      {external && <ExternalLink size={size === "sm" ? 12 : 14} aria-hidden="true" />}
+    </button>
+  );
+}

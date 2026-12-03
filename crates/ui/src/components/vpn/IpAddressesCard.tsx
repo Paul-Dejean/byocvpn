@@ -1,4 +1,5 @@
 import { PanelField } from "./PanelField";
+import { StatusCard } from "./StatusCard";
 
 interface IpAddressesCardProps {
   ipV4: string | null;
@@ -7,12 +8,9 @@ interface IpAddressesCardProps {
 
 export function IpAddressesCard({ ipV4, ipV6 }: IpAddressesCardProps) {
   return (
-    <section className="flex flex-col gap-3 rounded-lg bg-bg-medium p-4">
-      <h3 className="text-body-sm text-fg-lighter">IP</h3>
-      <div className="flex flex-col gap-3">
-        <PanelField label="IPv4" value={ipV4 || "—"} wrap />
-        <PanelField label="IPv6" value={ipV6 || "—"} wrap />
-      </div>
-    </section>
+    <StatusCard title="IP address">
+      <PanelField label="IPv4" value={ipV4 || "—"} wrap />
+      <PanelField label="IPv6" value={ipV6 || "—"} wrap />
+    </StatusCard>
   );
 }

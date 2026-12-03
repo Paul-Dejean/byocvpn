@@ -19,7 +19,7 @@ export function UpdateBanner() {
 
   return (
     <Banner
-      variant="info"
+      variant="brand"
       title={`Version ${availableUpdate.version} is available`}
       onDismiss={() => void dismissUpdate()}
       className="mb-3"

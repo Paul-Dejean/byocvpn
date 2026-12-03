@@ -1,3 +1,7 @@
+import { ReactNode } from "react";
+import { Input } from "./Input";
+import { TextArea } from "./TextArea";
+
 interface FormFieldProps {
   label: string;
   value: string;
@@ -9,6 +13,8 @@ interface FormFieldProps {
   multiline?: boolean;
   placeholder?: string;
   rows?: number;
+  disabled?: boolean;
+  trailing?: ReactNode;
 }
 
 export function FormField({
@@ -22,31 +28,44 @@ export function FormField({
   multiline = false,
   placeholder,
   rows = 4,
+  disabled = false,
+  trailing,
 }: FormFieldProps) {
-  const inputClasses = `input ${mono ? "font-mono text-caption" : ""}`;
+  const resolvedPlaceholder = placeholder ?? hint;
+  const showsHint = hint !== undefined && placeholder !== undefined;
 
   return (
     <div className="flex flex-col gap-1.5">
-      <label className="text-caption text-fg-medium">{label}</label>
+      <div className="flex items-center justify-between gap-3">
+        <label className="text-body-sm font-medium text-fg-medium">{label}</label>
+        {trailing}
+      </div>
       {multiline ? (
-        <textarea
+        <TextArea
           value={value}
-          onChange={(event) => onChange(event.target.value)}
-          placeholder={placeholder}
+          onChange={onChange}
+          placeholder={resolvedPlaceholder}
           rows={rows}
-          className={`${inputClasses} resize-none`}
+          mono={mono}
+          disabled={disabled}
+          destructive={error !== undefined}
         />
       ) : (
-        <input
+        <Input
           type={type}
           value={value}
-          onChange={(event) => onChange(event.target.value)}
-          placeholder={placeholder ?? hint}
-          className={inputClasses}
+          onChange={onChange}
+          placeholder={resolvedPlaceholder}
+          mono={mono}
+          disabled={disabled}
+          destructive={error !== undefined}
         />
       )}
-      {hint && placeholder && <p className="text-caption text-fg-moderate">{hint}</p>}
-      {error && <p className="text-caption text-fg-danger-moderate">{error}</p>}
+      {error ? (
+        <p className="text-caption text-fg-danger-medium">{error}</p>
+      ) : (
+        showsHint && <p className="text-caption text-fg-medium">{hint}</p>
+      )}
     </div>
   );
 }

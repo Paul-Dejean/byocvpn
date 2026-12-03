@@ -37,10 +37,10 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     if (this.state.hasError) {
       return (
         <div className="flex h-full items-center justify-center p-6">
-          <div className="flex w-full max-w-md flex-col gap-4 rounded-xl border border-bd-danger bg-bg-bolder p-6">
+          <div className="flex w-full max-w-md flex-col gap-4 rounded-xl border border-bd-danger-faint bg-bg-moderate p-6">
             <div className="flex items-center gap-3">
               <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-bg-danger-faint">
-                <AlertTriangle size={16} className="text-fg-danger-moderate" />
+                <AlertTriangle size={16} className="text-fg-danger-medium" />
               </div>
               <h1 className="text-body-sm font-medium text-fg-lighter">Something went wrong</h1>
             </div>
@@ -55,7 +55,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                 <summary className="cursor-pointer text-caption text-fg-medium hover:text-fg-lighter">
                   Technical details
                 </summary>
-                <div className="max-h-40 overflow-auto rounded-lg border border-bd-faint bg-bg-strong p-3 font-mono text-caption text-fg-danger-moderate">
+                <div className="max-h-40 overflow-auto rounded-lg border border-bd-medium bg-bg-strong p-3 font-mono text-caption text-fg-danger-medium">
                   <p className="font-semibold">{this.state.error.name}</p>
                   <p className="text-fg-medium">{this.state.error.message}</p>
                   {this.state.error.stack && (

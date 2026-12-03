@@ -25,60 +25,130 @@
 /* ─────────────────────────────────────────────────────────────────────────────
    THEME
    Single source of truth for all design tokens.
-   Token names mirror the Figma design system (tokens/bg, tokens/fg, tokens/bd,
-   layout/gap, layout/radius, content/* text styles).
+   Token names mirror the Figma variables (bg/*, fg/*, bd/*, icon/*,
+   layout/radius/*) and text styles (content/*, heading/*). A token marked
+   "extension" has no Figma variable behind it.
 ───────────────────────────────────────────────────────────────────────────── */
 
 @theme {
-  /* ── Figma tokens: surfaces (tokens/bg/*) ── */
+  /* ── Primitive palettes (Branding page) ── */
+  --color-primary-50: #f0f0fa;
+  --color-primary-100: #d3d3f0;
+  --color-primary-200: #b6b6e7;
+  --color-primary-300: #989add;
+  --color-primary-400: #7b7dd3;
+  --color-primary-500: #5e60c9;
+  --color-primary-600: #4f51c4;
+  --color-primary-700: #3738a4;
+  --color-primary-800: #2d2e87;
+  --color-primary-900: #23246a;
+  --color-primary-950: #1a1a4d;
+
+  --color-gray-50: #fefefe;
+  --color-gray-100: #dfdfdf;
+  --color-gray-200: #cacaca;
+  --color-gray-300: #b5b5b5;
+  --color-gray-400: #9f9f9f;
+  --color-gray-500: #8a8a8a;
+  --color-gray-600: #737373;
+  --color-gray-700: #5f5f5f;
+  --color-gray-800: #494949;
+  --color-gray-900: #343434;
+  --color-gray-925: #292929;
+  --color-gray-950: #1f1f1f;
+
+  /* ── Surfaces (bg/neutral/*) ── */
   --color-bg-strong: #0f0f0f;
   --color-bg-bolder: #141414;
+  --color-bg-moderate: #171717;
   --color-bg-medium: #1a1a1a;
-  --color-bg-light: rgb(255 255 255 / 5%);
-  --color-bg-lighter: rgb(255 255 255 / 10%); /* extension */
+  --color-bg-light: #1f1f1f;
+  --color-bg-lighter: #292929;
+  --color-bg-faint: #343434;
+  --color-bg-disabled: rgb(254 254 254 / 5%);
+
+  /* ── Surfaces (bg/brand/*) ── */
   --color-bg-brand-bolder: #3738a4;
-  --color-bg-brand-bold: #4446b8; /* extension: hover */
-  --color-bg-brand-faint: rgb(55 56 164 / 35%);
-  --color-bg-danger-moderate: #ed2727;
-  --color-bg-danger-bold: #f03c3c;
-  --color-bg-danger-faint: rgb(237 39 39 / 22%);
-  --color-bg-success-faint: rgb(0 201 80 / 5%);
-  --color-bg-warning-faint: rgb(245 158 11 / 12%);
+  --color-bg-brand-strong: #23246a;
+  --color-bg-brand-strongest: #1a1a4d;
+  --color-bg-brand-moderate: #5e60c9;
+  --color-bg-brand-light: rgb(94 96 201 / 34%);
 
-  /* ── Figma tokens: foreground (tokens/fg/*) ── */
-  --color-fg-lighter: rgb(255 255 255 / 90%);
-  --color-fg-medium: rgb(255 255 255 / 70%);
-  --color-fg-moderate: rgb(255 255 255 / 50%);
-  --color-fg-faint: rgb(255 255 255 / 30%);
-  --color-fg-on-brand: #ffffff;
-  --color-fg-brand: #9a9bf5; /* extension */
+  /* ── Surfaces (bg/danger/*, bg/success/*, bg/warning/*) ── */
+  --color-bg-danger-bolder: #af0f0f;
+  --color-bg-danger-strong: #600808;
+  --color-bg-danger-strongest: #380505;
+  --color-bg-danger-light: rgb(251 44 54 / 55%);
+  --color-bg-danger-lighter: rgb(251 44 54 / 21%);
+  --color-bg-danger-faint: rgb(251 44 54 / 8%);
+  --color-bg-success-strong: #12341d;
+  --color-bg-success-faint: rgb(0 201 80 / 8%);
+  --color-bg-warning-strongest: #3c1902;
+  --color-bg-warning-faint: rgb(227 96 6 / 12%); /* extension */
+
+  /* ── Foreground (fg/*) ── */
+  --color-fg-lighter: #fefefe;
+  --color-fg-medium: rgb(254 254 254 / 70%);
+  --color-fg-moderate: rgb(254 254 254 / 40%);
+  --color-fg-faint: rgb(254 254 254 / 25%); /* extension */
+  --color-fg-disabled: rgb(254 254 254 / 15%);
+  --color-fg-on-brand: #fefefe;
+  --color-fg-brand-strong: #f0f0fa;
+  --color-fg-brand-bolder: #b6b6e7;
+  --color-fg-brand-moderate: #7b7dd3;
+  --color-fg-success-bolder: #a3e1b3;
   --color-fg-success-moderate: #31c164;
-  --color-fg-danger-moderate: #f05252;
-  --color-fg-warning-moderate: #f5b949;
+  --color-fg-danger-bolder: #f79d9d;
+  --color-fg-danger-moderate: #f37676;
+  --color-fg-danger-medium: #ef4444;
+  --color-fg-warning-bolder: #fcc198;
+  --color-fg-warning-medium: #e36006;
 
-  /* ── Figma tokens: borders (tokens/bd/*) ── */
-  --color-bd-faint: rgb(255 255 255 / 5%); /* extension */
-  --color-bd-moderate: rgb(255 255 255 / 10%);
-  --color-bd-strong: rgb(255 255 255 / 20%);
-  --color-bd-brand: #5b5cd6;
-  --color-bd-brand-faint: rgb(91 92 214 / 40%);
-  --color-bd-success: rgb(49 193 100 / 35%);
-  --color-bd-danger: rgb(237 39 39 / 35%);
-  --color-bd-warning: rgb(245 158 11 / 35%);
+  /* ── Icons (icon/*) ── */
+  --color-icon-lighter: #fefefe;
+  --color-icon-medium: #b5b5b5;
+  --color-icon-moderate: #737373;
+  --color-icon-brand-strong: #f0f0fa;
+  --color-icon-brand-medium: #4f51c4;
+  --color-icon-success-bolder: #a3e1b3;
+  --color-icon-success-medium: #009132;
+  --color-icon-danger-bolder: #f79d9d;
+  --color-icon-danger-medium: #ef4444;
+  --color-icon-warning-bolder: #fcc198;
+  --color-icon-warning-medium: #e36006;
+
+  /* ── Borders (bd/*) ── */
+  --color-bd-lighter: rgb(254 254 254 / 2.5%);
+  --color-bd-medium: rgb(254 254 254 / 5%);
+  --color-bd-moderate: rgb(254 254 254 / 10%);
+  --color-bd-bolder: rgb(254 254 254 / 20%);
+  --color-bd-disabled: rgb(254 254 254 / 5%);
+  --color-bd-brand-strong: #5e60c9;
+  --color-bd-brand-faint: rgb(91 92 214 / 40%); /* extension */
+  --color-bd-success: rgb(49 193 100 / 35%); /* extension */
+  --color-bd-danger-strong: #ed2727;
+  --color-bd-danger-faint: rgb(239 68 68 / 35%); /* extension */
+  --color-bd-warning: rgb(227 96 6 / 35%); /* extension */
 
   /* Modal/scrim overlay — intentionally dark in BOTH themes */
   --color-overlay: #000000;
 
-  /* Spacing follows Figma layout/gap (xs 2, sm 4, md 8, lg 12, xl 16, 2xl 24),
-     which the default 4px Tailwind scale already expresses (gap-3 = lg). */
+  /* Spacing follows Figma layout/padding (2xs 2, xs 4, sm 6, md 8, lg 12, xl 16, 2xl 24),
+     which the default 4px Tailwind scale already expresses (p-2 = md). */
 
-  /* ── Figma tokens: radius (layout/radius/*) ── */
+  /* ── Radius (layout/radius/*) ── */
+  --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;
   --radius-xl: 12px;
   --radius-2xl: 16px;
 
-  /* ── Figma text styles (content/* and heading/*) ── */
+  /* ── Effect styles (shadow/popover, focus/brand, focus/danger) ── */
+  --shadow-popover: 0 5px 10px rgb(0 0 0 / 14%);
+  --shadow-focus: 0 0 0 2px var(--color-bg-brand-light);
+  --shadow-focus-danger: 0 0 0 2px var(--color-bg-danger-light);
+
+  /* ── Text styles (content/* and heading/*) ── */
   --text-caption: 12px;
   --text-caption--line-height: 16px;
   --text-body-sm: 14px;
@@ -98,7 +168,7 @@
   --text-display: 36px;
   --text-display--line-height: 46px;
 
-  /* ── Typography ── */
+  /* ── Typography (font/family/secondary is Inter; primary, DM Sans, is marketing only) ── */
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
 }
@@ -113,40 +183,55 @@
 
   --color-bg-strong: #f4f4f5;
   --color-bg-bolder: #ffffff;
-  --color-bg-medium: #f7f7f8;
-  --color-bg-light: rgb(0 0 0 / 5%);
-  --color-bg-lighter: rgb(0 0 0 / 8%);
-  --color-bg-brand-faint: rgb(55 56 164 / 12%);
-  --color-bg-danger-faint: rgb(237 39 39 / 8%);
+  --color-bg-moderate: #fafafa;
+  --color-bg-medium: #ffffff;
+  --color-bg-light: #f0f0f1;
+  --color-bg-lighter: #e6e6e8;
+  --color-bg-faint: #dcdcdf;
+  --color-bg-disabled: rgb(0 0 0 / 5%);
+  --color-bg-brand-light: rgb(55 56 164 / 20%);
+  --color-bg-brand-strongest: #e4e4f8;
+  --color-bg-danger-faint: rgb(239 68 68 / 10%);
+  --color-bg-danger-lighter: rgb(239 68 68 / 20%);
+  --color-bg-danger-strongest: #fde8e8;
   --color-bg-success-faint: rgb(0 201 80 / 10%);
-  --color-bg-warning-faint: rgb(245 158 11 / 14%);
+  --color-bg-success-strong: #e3f7ea;
+  --color-bg-warning-faint: rgb(227 96 6 / 12%);
+  --color-bg-warning-strongest: #fdeedd;
 
   --color-fg-lighter: rgb(0 0 0 / 90%);
   --color-fg-medium: rgb(0 0 0 / 70%);
-  --color-fg-moderate: rgb(0 0 0 / 50%);
+  --color-fg-moderate: rgb(0 0 0 / 45%);
   --color-fg-faint: rgb(0 0 0 / 30%);
-  --color-fg-brand: #3738a4;
+  --color-fg-disabled: rgb(0 0 0 / 25%);
+  --color-fg-brand-strong: #23246a;
+  --color-fg-brand-bolder: #2d2e87;
+  --color-fg-brand-moderate: #3738a4;
+  --color-fg-success-bolder: #15803d;
   --color-fg-success-moderate: #1f9d4d;
-  --color-fg-danger-moderate: #d12121;
-  --color-fg-warning-moderate: #b26a00;
+  --color-fg-danger-bolder: #b91c1c;
+  --color-fg-danger-moderate: #dc2626;
+  --color-fg-danger-medium: #d12121;
+  --color-fg-warning-bolder: #9a3412;
+  --color-fg-warning-medium: #b94c00;
 
-  --color-bd-faint: rgb(0 0 0 / 6%);
+  --color-icon-lighter: rgb(0 0 0 / 90%);
+  --color-icon-medium: rgb(0 0 0 / 60%);
+  --color-icon-moderate: rgb(0 0 0 / 45%);
+  --color-icon-brand-strong: #23246a;
+  --color-icon-success-bolder: #15803d;
+  --color-icon-danger-bolder: #b91c1c;
+  --color-icon-warning-bolder: #9a3412;
+
+  --color-bd-lighter: rgb(0 0 0 / 4%);
+  --color-bd-medium: rgb(0 0 0 / 6%);
   --color-bd-moderate: rgb(0 0 0 / 12%);
-  --color-bd-strong: rgb(0 0 0 / 24%);
-  --color-bd-brand: #3738a4;
+  --color-bd-bolder: rgb(0 0 0 / 24%);
+  --color-bd-disabled: rgb(0 0 0 / 6%);
+  --color-bd-brand-strong: #3738a4;
   --color-bd-brand-faint: rgb(55 56 164 / 30%);
-}
 
-/* ─────────────────────────────────────────────────────────────────────────────
-   COMPONENTS
-   Semantic atoms — use these instead of raw utilities for inputs and buttons.
-   Padding is NOT included in button classes; add it at the call site.
-───────────────────────────────────────────────────────────────────────────── */
-
-@layer components {
-  .input {
-    @apply w-full px-3 py-2 bg-bg-medium border border-bd-moderate rounded-lg text-body-sm text-fg-lighter placeholder:text-fg-moderate;
-  }
+  --shadow-popover: 0 5px 10px rgb(0 0 0 / 10%);
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
@@ -184,13 +269,13 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: var(--color-bd-strong);
+    background: var(--color-bd-bolder);
     border-radius: 9999px;
   }
 
   :focus-visible {
-    outline: 1.5px solid var(--color-bd-brand);
-    outline-offset: 2px;
+    outline: none;
+    box-shadow: var(--shadow-focus);
   }
 
   .tabular-nums,
@@ -203,10 +288,15 @@
    UTILITIES
 ───────────────────────────────────────────────────────────────────────────── */
 
-/* Subtle dot-grid — applied to the app frame background */
+/* Subtle dot-grid — applied to empty panels */
 @utility bg-grid {
-  background-image: radial-gradient(circle, var(--color-bd-faint) 1px, transparent 1px);
+  background-image: radial-gradient(circle, var(--color-bd-medium) 1px, transparent 1px);
   background-size: 22px 22px;
+}
+
+/* content/body-sm/numeric and content/caption/numeric: lining, tabular figures */
+@utility text-numeric {
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 @utility safe-area-top {

@@ -1,25 +1,30 @@
 import { Plus, Server } from "lucide-react";
+import { PROVIDER_METADATA } from "../../constants/providers";
+import { CloudProviderName } from "../../types";
 import { Button } from "../primitives/Button";
+import { EmptyState } from "../primitives/EmptyState";
 
 interface EmptyServersProps {
   onDeploy: () => void;
+  connectedProvider?: CloudProviderName | null;
 }
 
-export function EmptyServers({ onDeploy }: EmptyServersProps) {
+export function EmptyServers({ onDeploy, connectedProvider = null }: EmptyServersProps) {
+  const title = connectedProvider ? "Deploy your first server" : "No servers yet";
+  const description = connectedProvider
+    ? `${PROVIDER_METADATA[connectedProvider].shortLabel} is connected. Pick a location to deploy your first server.`
+    : "Deploy a server in your own cloud account to start browsing privately.";
+
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-6">
-      <div className="flex size-[190px] items-center justify-center rounded-xl border border-dashed border-bd-moderate">
-        <Server size={72} strokeWidth={1.25} className="text-fg-moderate" />
-      </div>
-      <div className="flex flex-col items-center gap-1 text-center">
-        <h2 className="text-body-sm font-medium text-fg-lighter">No servers yet</h2>
-        <p className="max-w-55 text-caption text-fg-medium">
-          Deploy your first server to start browsing privately.
-        </p>
-      </div>
-      <Button variant="primary" size="lg" onClick={onDeploy} icon={<Plus size={14} />}>
-        Deploy server
-      </Button>
-    </div>
+    <EmptyState
+      icon={<Server size={24} />}
+      title={title}
+      description={description}
+      action={
+        <Button variant="primary" size="md" onClick={onDeploy} icon={<Plus size={16} />}>
+          Deploy server
+        </Button>
+      }
+    />
   );
 }

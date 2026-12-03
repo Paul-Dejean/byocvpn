@@ -6,107 +6,117 @@ import "./App.css";
 import {
   ServersPage,
   MobileServersPage,
-  OnboardingPage,
   SettingsPage,
-  PricingPage,
+  ExpensesPage,
   AddAccountPage,
 } from "./pages";
 import { AppFrame } from "./components/common/AppFrame";
 import { ErrorBoundary } from "./components/common/ErrorBoundary";
+import { LoadingPanel } from "./components/common/LoadingPanel";
 import { MainLayout } from "./components/common/MainLayout";
+import { ConnectAccountPanel } from "./components/servers/ConnectAccountPanel";
 import { VpnConnectionProvider } from "./contexts/VpnConnectionContext";
 import { DeploymentsProvider } from "./contexts/DeploymentsContext";
 import { useAutoTerminatedInstanceListener } from "./hooks/useAutoTerminatedInstanceListener";
 import { useIsMobileLayout } from "./hooks/useIsMobileLayout";
 import { configuredProvidersQueryOptions } from "./queries/configuredProviders";
 import { CloudProviderName } from "./types";
-import { OnboardingStep } from "./types/onboarding";
 import { Page } from "./types/pages";
 export { Page };
 
-interface OnboardingState {
-  step: OnboardingStep;
-  provider: CloudProviderName | null;
-}
-
-const INITIAL_ONBOARDING_STATE: OnboardingState = {
-  step: OnboardingStep.WELCOME,
-  provider: null,
-};
-
 function App() {
-  const [selectedPage, setSelectedPage] = useState<Page | null>(null);
+  const [selectedPage, setSelectedPage] = useState<Page>(Page.SERVERS);
   const [addAccountProvider, setAddAccountProvider] = useState<CloudProviderName | null>(null);
-  const [isAddingAccountFromOnboarding, setIsAddingAccountFromOnboarding] = useState(false);
-  const [onboardingState, setOnboardingState] = useState<OnboardingState>(INITIAL_ONBOARDING_STATE);
+  const [isAddingFirstAccount, setIsAddingFirstAccount] = useState(false);
+  const [firstConnectedProvider, setFirstConnectedProvider] = useState<CloudProviderName | null>(
+    null,
+  );
   const { data: configuredProviders, isError: isConfiguredProvidersError } = useQuery(
     configuredProvidersQueryOptions,
   );
   useAutoTerminatedInstanceListener();
   const isMobileLayout = useIsMobileLayout();
 
-  if (configuredProviders === undefined && !isConfiguredProvidersError) {
-    return <AppFrame>{null}</AppFrame>;
-  }
-
+  const isCheckingAccounts = configuredProviders === undefined && !isConfiguredProvidersError;
   const hasConfiguredProvider = configuredProviders !== undefined && configuredProviders.length > 0;
-  const page = selectedPage ?? (hasConfiguredProvider ? Page.SERVERS : Page.ONBOARDING);
-  const setPage = setSelectedPage;
+  const page = selectedPage;
 
-  function openAddAccount(provider: CloudProviderName | null, fromOnboarding: boolean) {
+  function openAddAccount(provider: CloudProviderName | null, isFirstAccount: boolean) {
     setAddAccountProvider(provider);
-    setIsAddingAccountFromOnboarding(fromOnboarding);
-    setPage(Page.ADD_ACCOUNT);
+    setIsAddingFirstAccount(isFirstAccount);
+    setSelectedPage(Page.ADD_ACCOUNT);
   }
 
   function handleAccountAdded() {
-    if (isAddingAccountFromOnboarding && addAccountProvider) {
-      setOnboardingState({
-        step: OnboardingStep.DEPLOY_SERVER,
-        provider: addAccountProvider,
-      });
-      setPage(Page.ONBOARDING);
+    if (isAddingFirstAccount) {
+      setFirstConnectedProvider(addAccountProvider);
+      setSelectedPage(Page.SERVERS);
       return;
     }
-    setPage(Page.SETTINGS);
+    setSelectedPage(Page.SETTINGS);
   }
 
   function handleAddAccountBack() {
-    if (isAddingAccountFromOnboarding) {
-      setOnboardingState({
-        step: OnboardingStep.CONNECT_ACCOUNT,
-        provider: null,
-      });
-      setPage(Page.ONBOARDING);
-      return;
+    setSelectedPage(isAddingFirstAccount ? Page.SERVERS : Page.SETTINGS);
+  }
+
+  function renderPage() {
+    if (isCheckingAccounts) {
+      return <LoadingPanel message="Checking your cloud accounts…" />;
     }
-    setPage(Page.SETTINGS);
+    if (page === Page.ADD_ACCOUNT) {
+      return (
+        <AddAccountPage
+          key={addAccountProvider ?? "select"}
+          initialProvider={addAccountProvider}
+          onNavigateBack={handleAddAccountBack}
+          onAccountAdded={handleAccountAdded}
+        />
+      );
+    }
+    if (page === Page.SERVERS && !hasConfiguredProvider) {
+      return (
+        <ConnectAccountPanel onConnectProvider={(provider) => openAddAccount(provider, true)} />
+      );
+    }
+    if (page === Page.SERVERS) {
+      return isMobileLayout ? (
+        <MobileServersPage />
+      ) : (
+        <ServersPage firstConnectedProvider={firstConnectedProvider} />
+      );
+    }
+    if (page === Page.PRICING) {
+      return <ExpensesPage />;
+    }
+    return <SettingsPage onNavigateToAddAccount={(provider) => openAddAccount(provider, false)} />;
   }
 
   return (
     <AppFrame>
       <Toaster
-        position="top-right"
+        position="bottom-center"
         toastOptions={{
           duration: 4000,
           style: {
             background: "var(--color-bg-medium)",
             color: "var(--color-fg-lighter)",
+            border: "1px solid var(--color-bd-medium)",
             fontFamily: "var(--font-sans)",
             fontSize: "14px",
             lineHeight: "20px",
-            borderRadius: "12px",
-            padding: "12px 16px",
+            borderRadius: "8px",
+            padding: "12px",
           },
           success: {
             iconTheme: {
-              primary: "var(--color-fg-success-moderate)",
+              primary: "var(--color-icon-success-medium)",
               secondary: "var(--color-bg-medium)",
             },
           },
           error: {
             iconTheme: {
-              primary: "var(--color-fg-danger-moderate)",
+              primary: "var(--color-icon-danger-medium)",
               secondary: "var(--color-bg-medium)",
             },
           },
@@ -115,39 +125,11 @@ function App() {
 
       <ErrorBoundary>
         <DeploymentsProvider>
-          {page === Page.ONBOARDING && (
-            <VpnConnectionProvider>
-              <OnboardingPage
-                key={`${onboardingState.step}-${onboardingState.provider}`}
-                initialStep={onboardingState.step}
-                provider={onboardingState.provider}
-                onSkip={() => setPage(Page.SERVERS)}
-                onProviderSelected={(provider) => openAddAccount(provider, true)}
-                onFinished={() => setPage(Page.SERVERS)}
-              />
-            </VpnConnectionProvider>
-          )}
-          {page === Page.ADD_ACCOUNT && (
-            <AddAccountPage
-              key={addAccountProvider ?? "select"}
-              initialProvider={addAccountProvider}
-              onNavigateBack={handleAddAccountBack}
-              onAccountAdded={handleAccountAdded}
-            />
-          )}
-
-          {(page === Page.SERVERS || page === Page.PRICING || page === Page.SETTINGS) && (
-            <VpnConnectionProvider>
-              <MainLayout currentPage={page} onNavigate={setPage}>
-                {page === Page.SERVERS &&
-                  (isMobileLayout ? <MobileServersPage /> : <ServersPage />)}
-                {page === Page.PRICING && <PricingPage />}
-                {page === Page.SETTINGS && (
-                  <SettingsPage onNavigateToAddAccount={() => openAddAccount(null, false)} />
-                )}
-              </MainLayout>
-            </VpnConnectionProvider>
-          )}
+          <VpnConnectionProvider>
+            <MainLayout currentPage={page} onNavigate={setSelectedPage}>
+              {renderPage()}
+            </MainLayout>
+          </VpnConnectionProvider>
         </DeploymentsProvider>
       </ErrorBoundary>
     </AppFrame>

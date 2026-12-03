@@ -19,7 +19,7 @@ export function CollapsibleSection({
   children,
 }: CollapsibleSectionProps) {
   return (
-    <section className="overflow-hidden rounded-xl border border-bd-moderate bg-bg-bolder">
+    <section className="overflow-hidden rounded-xl border border-bd-moderate bg-bg-moderate">
       <button
         type="button"
         onClick={onToggle}
@@ -36,7 +36,7 @@ export function CollapsibleSection({
           className={`shrink-0 text-fg-medium transition-transform ${isOpen ? "rotate-180" : ""}`}
         />
       </button>
-      <div hidden={!isOpen} className="border-t border-bd-faint p-4">
+      <div hidden={!isOpen} className="border-t border-bd-medium p-4">
         {children}
       </div>
     </section>

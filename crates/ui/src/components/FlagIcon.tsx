@@ -1,4 +1,4 @@
-export type FlagSize = 16 | 20 | 24;
+export type FlagSize = 16 | 20 | 24 | 28 | 32;
 
 interface FlagIconProps {
   countryCode: string;
@@ -21,12 +21,16 @@ const RECTANGULAR_SIZE_CLASSES: Record<FlagSize, string> = {
   16: "h-4",
   20: "h-5",
   24: "h-6",
+  28: "h-7",
+  32: "h-8",
 };
 
 const ROUND_SIZE_CLASSES: Record<FlagSize, string> = {
   16: "size-4",
   20: "size-5",
   24: "size-6",
+  28: "size-7",
+  32: "size-8",
 };
 
 export function FlagIcon({ countryCode, round = false, size = 20, className = "" }: FlagIconProps) {

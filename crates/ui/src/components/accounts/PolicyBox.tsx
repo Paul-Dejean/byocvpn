@@ -15,13 +15,13 @@ interface PolicyBoxProps {
 export function PolicyBox({ policy }: PolicyBoxProps) {
   const [copied, setCopied] = useState(false);
 
-  const handleCopy = async () => {
+  async function handleCopy() {
     await navigator.clipboard.writeText(policy.content);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
-  };
+  }
 
-  const handleDownload = async () => {
+  async function handleDownload() {
     const dialogResult = await fromPromise(save({ defaultPath: policy.filename }));
     if (dialogResult.status === "error") {
       toast.error(dialogResult.error);
@@ -35,36 +35,34 @@ export function PolicyBox({ policy }: PolicyBoxProps) {
     if (saveResult.status === "error") {
       toast.error(summarizeError(saveResult.error));
     }
-  };
+  }
 
   return (
-    <div className="flex max-h-80 flex-col overflow-hidden rounded-lg border border-bd-moderate bg-bg-medium">
-      <div className="flex items-center justify-between gap-3 border-b border-bd-faint px-4 py-2">
-        <span className="text-caption text-fg-medium">
-          Paste this when the console asks for a policy
-        </span>
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-3">
+        <span className="font-mono text-caption text-fg-medium">{policy.filename}</span>
         <div className="flex items-center gap-2">
           <Button
             variant="secondary"
-            size="md"
+            size="sm"
             onClick={handleCopy}
             icon={
-              copied ? <Check size={14} className="text-fg-success-moderate" /> : <Copy size={14} />
+              copied ? <Check size={12} className="text-fg-success-moderate" /> : <Copy size={12} />
             }
           >
             {copied ? "Copied" : "Copy"}
           </Button>
           <Button
             variant="secondary"
-            size="md"
+            size="sm"
             onClick={handleDownload}
-            icon={<Download size={14} />}
+            icon={<Download size={12} />}
           >
             Download
           </Button>
         </div>
       </div>
-      <pre className="flex-1 overflow-auto p-4 font-mono text-caption leading-relaxed text-fg-medium">
+      <pre className="max-h-64 overflow-auto rounded-lg bg-bg-strong p-3 font-mono text-caption leading-relaxed text-fg-medium">
         {policy.content}
       </pre>
     </div>

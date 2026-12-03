@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { commands } from "../bindings";
 import { configuredProvidersQueryOptions } from "../queries/configuredProviders";
 import { providerRegionsQueryOptions } from "../queries/providerRegions";
+import { PROVIDER_CREDENTIALS_QUERY_KEY } from "./useProviderCredentials";
 import { toast } from "react-hot-toast";
 import { AppError, CloudProviderName } from "../types";
 import { summarizeError } from "../lib/describeError";
@@ -23,6 +24,7 @@ export function useCredentials() {
     void queryClient.invalidateQueries({
       queryKey: configuredProvidersQueryOptions.queryKey,
     });
+    void queryClient.invalidateQueries({ queryKey: [PROVIDER_CREDENTIALS_QUERY_KEY] });
   };
 
   const preloadProviderRegions = (provider: CloudProviderName) => {
@@ -71,7 +73,7 @@ export function useCredentials() {
   };
 }
 
-async function loadCredentials<T extends CloudProviderName>(
+export async function loadCredentials<T extends CloudProviderName>(
   provider: T,
 ): Promise<ProviderCredentialsFor<T> | null> {
   const result = await commands.getCredentials(provider);

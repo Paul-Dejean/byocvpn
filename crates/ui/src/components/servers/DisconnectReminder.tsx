@@ -26,12 +26,12 @@ export function DisconnectReminder({ instanceId }: DisconnectReminderProps) {
   }
 
   return (
-    <Banner variant="info" onDismiss={onDismissReminder}>
+    <Banner variant="brand" onDismiss={onDismissReminder}>
       Disconnecting VPN doesn't stop this server. Terminate it when done to stop charges.{" "}
       <button
         type="button"
         onClick={onMuteReminder}
-        className="text-fg-brand underline transition-colors hover:text-fg-lighter"
+        className="text-fg-brand-moderate underline transition-colors hover:text-fg-lighter"
       >
         Don't show again
       </button>

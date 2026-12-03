@@ -41,7 +41,7 @@ export default defineConfig([
       ...compilerBailoutRules,
       "tailwindcss/no-custom-classname": [
         "warn",
-        { whitelist: ["scroll-fade", "input"] },
+        { whitelist: ["scroll-fade", "text-numeric", "bg-grid"] },
       ],
     },
   },

@@ -1,7 +1,9 @@
 import { ShieldAlert } from "lucide-react";
 import { ConnectedInstance } from "../../bindings";
+import { describeServerLocation } from "../../lib/serverLocation";
+import { FlagIcon } from "../FlagIcon";
 import { Button } from "../primitives/Button";
-import { ServerLocation } from "../servers/ServerLocation";
+import { StatusCard } from "./StatusCard";
 import { StatusHero } from "./StatusHero";
 
 interface BlockedPanelProps {
@@ -19,34 +21,25 @@ export function BlockedPanel({
   onReconnect,
   onDisconnect,
 }: BlockedPanelProps) {
-  return (
-    <div className="flex h-full flex-col gap-3">
-      <div className="flex min-h-0 flex-1 flex-col gap-3">
-        <StatusHero
-          tone="blocked"
-          icon={<ShieldAlert size={48} strokeWidth={1.5} className="text-fg-warning-moderate" />}
-          title="Traffic blocked"
-        >
-          {droppedInstance && (
-            <ServerLocation
-              provider={droppedInstance.provider}
-              region={droppedInstance.region}
-              layout="stacked"
-            />
-          )}
-        </StatusHero>
+  const location = droppedInstance
+    ? describeServerLocation(droppedInstance.provider, droppedInstance.region)
+    : null;
 
-        <section className="flex flex-col gap-2 rounded-lg bg-bg-medium p-4">
-          <h3 className="text-body-sm text-fg-lighter">The VPN tunnel is down</h3>
-          <p className="text-caption text-fg-medium">
-            The kill switch is blocking all other traffic so your real IP address is not exposed.
-            ByocVPN can still reach your cloud accounts to start, connect to or terminate servers.
+  return (
+    <div className="flex h-full flex-col gap-4">
+      <StatusHero
+        tone="blocked"
+        icon={<ShieldAlert size={40} strokeWidth={1.5} className="text-fg-warning-medium" />}
+        title="Traffic blocked"
+      >
+        {location && (
+          <p className="flex items-center gap-1.5 text-body-sm text-fg-moderate">
+            Dropped from:
+            <FlagIcon countryCode={location.countryCode} round size={16} />
+            <span className="text-fg-lighter">{location.label}</span>
           </p>
-          <p className="text-caption text-fg-medium">
-            Disconnecting ends the session and restores your normal connection.
-          </p>
-        </section>
-      </div>
+        )}
+      </StatusHero>
 
       <div className="flex flex-col gap-2">
         {droppedInstance && (
@@ -62,17 +55,26 @@ export function BlockedPanel({
           </Button>
         )}
         <Button
-          variant="danger"
+          variant="danger-outline"
           size="lg"
           loading={isDisconnecting}
           disabled={isReconnecting}
-          disabledStyle="dim"
           onClick={onDisconnect}
           className="w-full"
         >
           Disconnect
         </Button>
       </div>
+
+      <StatusCard title="The VPN tunnel is down">
+        <p className="text-body-sm text-fg-moderate">
+          The kill switch is blocking all other traffic so your real IP address is not exposed.
+          ByocVPN can still reach your cloud accounts to start, connect to or terminate servers.
+        </p>
+        <p className="text-body-sm text-fg-moderate">
+          Disconnecting ends the session and restores your normal connection.
+        </p>
+      </StatusCard>
     </div>
   );
 }

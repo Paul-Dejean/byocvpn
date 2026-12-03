@@ -57,7 +57,7 @@ export function MobileServersPage() {
 
       {isLoading && !hasServers ? (
         <div className="flex justify-center py-10">
-          <Spinner size="w-6 h-6" color="border-bd-strong" />
+          <Spinner size="md" />
         </div>
       ) : hasServers ? (
         <section className="flex flex-col gap-3">

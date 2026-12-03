@@ -7,6 +7,13 @@ interface ProviderMetadata {
   supportsSpot: boolean;
 }
 
+export const PROVIDER_ORDER: CloudProviderName[] = [
+  CloudProviderName.Aws,
+  CloudProviderName.Gcp,
+  CloudProviderName.Azure,
+  CloudProviderName.Oracle,
+];
+
 export const PROVIDER_METADATA: Record<CloudProviderName, ProviderMetadata> = {
   [CloudProviderName.Aws]: {
     label: "Amazon Web Services",

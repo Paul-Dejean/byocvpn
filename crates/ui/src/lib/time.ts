@@ -10,6 +10,15 @@ export function formatUptime(hours: number): string {
   return `${(hours / 24).toFixed(1)}d`;
 }
 
+export function formatCompactUptime(hours: number): string {
+  const totalMinutes = Math.max(0, Math.round(hours * 60));
+  if (totalMinutes < 60) return `${totalMinutes}m`;
+  const totalHours = Math.floor(totalMinutes / 60);
+  if (totalHours < 24) return `${totalHours}h ${totalMinutes % 60}m`;
+  const days = Math.floor(totalHours / 24);
+  return `${days}d ${totalHours % 24}h`;
+}
+
 export function formatDuration(seconds: number): string {
   const h = Math.floor(seconds / 3600);
   const m = Math.floor((seconds % 3600) / 60);
@@ -26,4 +35,15 @@ export function formatCompactDate(dateString: string): string {
     minute: "2-digit",
     hour12: false,
   });
+}
+
+export function formatMonthLabel(year: number, month: number): string {
+  return new Date(year, month - 1, 1).toLocaleString("en-US", { month: "short", year: "numeric" });
+}
+
+export function formatMonthRange(year: number, month: number): string {
+  const firstDay = new Date(year, month - 1, 1);
+  const lastDay = new Date(year, month, 0);
+  const monthName = firstDay.toLocaleString("en-US", { month: "short" });
+  return `${monthName} 1 – ${monthName} ${lastDay.getDate()}`;
 }

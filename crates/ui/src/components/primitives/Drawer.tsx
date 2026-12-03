@@ -61,7 +61,7 @@ interface DrawerContentProps {
 function DrawerContent({ title, subtitle, footer, onClose, children }: DrawerContentProps) {
   return (
     <>
-      <div className="flex shrink-0 items-start justify-between gap-4 border-b border-bd-faint px-4 py-3">
+      <div className="flex shrink-0 items-start justify-between gap-4 border-b border-bd-medium px-4 py-3">
         <div className="flex min-w-0 flex-col gap-0.5">
           <h2 className="text-body-sm font-medium text-fg-lighter">{title}</h2>
           {subtitle && <p className="text-caption text-fg-medium">{subtitle}</p>}
@@ -73,7 +73,7 @@ function DrawerContent({ title, subtitle, footer, onClose, children }: DrawerCon
 
       <div className="flex-1 overflow-y-auto p-4">{children}</div>
 
-      {footer && <div className="shrink-0 border-t border-bd-faint p-4">{footer}</div>}
+      {footer && <div className="shrink-0 border-t border-bd-medium p-4">{footer}</div>}
     </>
   );
 }

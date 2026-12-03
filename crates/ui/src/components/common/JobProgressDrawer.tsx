@@ -1,9 +1,9 @@
 import { Check, Circle, Sparkles, X } from "lucide-react";
 import { AppError, CloudProviderName, JobStepState, JobStepStatus } from "../../types";
-import { PROVIDER_METADATA } from "../../constants/providers";
-import { Drawer } from "../primitives/Drawer";
-import { Button } from "../primitives/Button";
+import { PROVIDER_SETUP_GUIDES } from "../../constants/providerSetup";
 import { Banner } from "../primitives/Banner";
+import { Button } from "../primitives/Button";
+import { Drawer } from "../primitives/Drawer";
 import { ErrorBanner } from "./ErrorBanner";
 
 interface JobProgressDrawerProps {
@@ -17,6 +17,13 @@ interface JobProgressDrawerProps {
   successMessage?: string;
   error: AppError | null;
 }
+
+const STEP_LABEL_CLASSES: Record<JobStepStatus, string> = {
+  [JobStepStatus.Pending]: "text-fg-moderate",
+  [JobStepStatus.Running]: "text-fg-lighter",
+  [JobStepStatus.Completed]: "text-fg-medium",
+  [JobStepStatus.Failed]: "text-fg-danger-medium",
+};
 
 export function JobProgressDrawer({
   isOpen,
@@ -33,61 +40,42 @@ export function JobProgressDrawer({
     <Drawer
       isOpen={isOpen}
       onClose={onClose}
-      title={title ?? `Provisioning ${PROVIDER_METADATA[provider].shortLabel}`}
-      subtitle={subtitle ?? "Setting up your account infrastructure"}
+      title={title ?? `Setting up ${PROVIDER_SETUP_GUIDES[provider].displayName}`}
+      subtitle={subtitle ?? "Preparing the network ByocVPN deploys servers into"}
       footer={
-        <Button variant="secondary" size="lg" onClick={onClose} className="w-full">
+        <Button variant="secondary" size="md" onClick={onClose} className="w-full">
           Close
         </Button>
       }
     >
-      <div className="flex flex-col gap-6">
-        <ProvisionSteps steps={steps} />
+      <div className="flex flex-col gap-4">
+        <ol className="flex flex-col gap-1 rounded-lg bg-bg-light p-3">
+          {steps.map((step) => (
+            <li key={step.id} className="flex h-8 items-center gap-3 text-body-sm">
+              <StepStatusIcon status={step.status} />
+              <span className={STEP_LABEL_CLASSES[step.status]}>{step.label}</span>
+            </li>
+          ))}
+        </ol>
 
-        {isComplete && (
-          <Banner
-            variant="success"
-            icon={<Check size={16} className="text-fg-success-moderate" />}
-            title={successMessage ?? "Account provisioned successfully"}
-          />
-        )}
+        {isComplete && <Banner variant="success" title={successMessage ?? "Account connected"} />}
 
-        {error && <ErrorBanner title="Provisioning failed" error={error} />}
+        {error && <ErrorBanner title="Setup failed" error={error} />}
       </div>
     </Drawer>
   );
 }
 
-function ProvisionSteps({ steps }: { steps: JobStepState[] }) {
-  return (
-    <ol className="flex flex-col gap-4">
-      {steps.map((step) => (
-        <li key={step.id} className="flex items-center gap-3 text-body-sm">
-          <StepStatusIcon status={step.status} />
-          <span className={STEP_LABEL_CLASSES[step.status]}>{step.label}</span>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-const STEP_LABEL_CLASSES: Record<JobStepStatus, string> = {
-  [JobStepStatus.Pending]: "text-fg-medium",
-  [JobStepStatus.Running]: "text-fg-lighter",
-  [JobStepStatus.Completed]: "text-fg-medium",
-  [JobStepStatus.Failed]: "text-fg-danger-moderate",
-};
-
 function StepStatusIcon({ status }: { status: JobStepStatus }) {
   switch (status) {
     case JobStepStatus.Running:
-      return <Sparkles size={16} className="animate-pulse text-fg-brand" />;
+      return <Sparkles size={16} className="animate-pulse text-fg-brand-moderate" />;
     case JobStepStatus.Completed:
       return <Check size={16} className="text-fg-success-moderate" />;
     case JobStepStatus.Failed:
-      return <X size={16} className="text-fg-danger-moderate" />;
+      return <X size={16} className="text-fg-danger-medium" />;
     case JobStepStatus.Pending:
-      return <Circle size={16} className="text-fg-brand" />;
+      return <Circle size={16} className="text-fg-moderate" />;
     default:
       return null;
   }

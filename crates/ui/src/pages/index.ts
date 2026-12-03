@@ -1,6 +1,5 @@
 export { ServersPage } from "./ServersPage";
-export { SettingsPage } from "./SettingsPage";
-export { OnboardingPage } from "./OnboardingPage";
-export { PricingPage } from "./PricingPage";
-export { AddAccountPage } from "./AddAccountPage";
 export { MobileServersPage } from "./MobileServersPage";
+export { ExpensesPage } from "./ExpensesPage";
+export { SettingsPage } from "./SettingsPage";
+export { AddAccountPage } from "./AddAccountPage";

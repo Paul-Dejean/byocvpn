@@ -24,7 +24,7 @@ export function AppFrame({ children }: AppFrameProps) {
   return (
     <main className="h-screen w-screen overflow-hidden bg-bg-strong">
       <div
-        className="relative shrink-0 overflow-hidden bg-bg-strong bg-grid px-4 py-3 text-fg-lighter"
+        className="relative shrink-0 overflow-hidden bg-bg-strong p-1 text-fg-lighter"
         style={{ width: APP_FRAME_WIDTH, height: APP_FRAME_HEIGHT }}
       >
         {children}

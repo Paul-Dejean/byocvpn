@@ -1,12 +1,15 @@
 import { ShieldCheck } from "lucide-react";
 import { ConnectedInstance, TunnelMetrics } from "../../bindings";
+import { PROVIDER_METADATA } from "../../constants/providers";
 import { useSessionSeconds } from "../../hooks/useSessionSeconds";
 import { formatBytes } from "../../lib/bytes";
+import { describeServerLocation } from "../../lib/serverLocation";
 import { formatDuration } from "../../lib/time";
+import { FlagIcon } from "../FlagIcon";
 import { Button } from "../primitives/Button";
-import { ServerLocation } from "../servers/ServerLocation";
 import { IpAddressesCard } from "./IpAddressesCard";
 import { PanelField } from "./PanelField";
+import { StatusCard } from "./StatusCard";
 import { StatusHero } from "./StatusHero";
 
 interface ProtectedPanelProps {
@@ -27,40 +30,27 @@ export function ProtectedPanel({
   onDisconnect,
 }: ProtectedPanelProps) {
   const sessionSeconds = useSessionSeconds(connectedAt);
+  const location = describeServerLocation(connectedInstance.provider, connectedInstance.region);
 
   return (
-    <div className="flex h-full flex-col gap-3">
-      <div className="flex min-h-0 flex-1 flex-col gap-3">
-        <StatusHero
-          tone="protected"
-          icon={<ShieldCheck size={48} strokeWidth={1.5} className="text-fg-success-moderate" />}
-          title="You're protected"
-        >
-          <ServerLocation
-            provider={connectedInstance.provider}
-            region={connectedInstance.region}
-            layout="stacked"
-          />
-        </StatusHero>
-
-        <section className="flex flex-col gap-3 rounded-lg bg-bg-medium p-4">
-          <h3 className="text-body-sm text-fg-lighter">Session</h3>
-          <div className="flex flex-col gap-3">
-            <PanelField label="Downloaded" value={formatBytes(metrics?.bytesReceived ?? 0)} />
-            <PanelField label="Uploaded" value={formatBytes(metrics?.bytesSent ?? 0)} />
-            <PanelField label="Duration" value={formatDuration(sessionSeconds)} />
-          </div>
-        </section>
-
-        <IpAddressesCard ipV4={connectedInstance.publicIpV4} ipV6={connectedInstance.publicIpV6} />
-      </div>
+    <div className="flex h-full flex-col gap-4">
+      <StatusHero
+        tone="protected"
+        icon={<ShieldCheck size={40} strokeWidth={1.5} className="text-fg-success-moderate" />}
+        title="You're protected"
+      >
+        <p className="flex items-center gap-1.5 text-body-sm text-fg-moderate">
+          Connected to:
+          <FlagIcon countryCode={location.countryCode} round size={16} />
+          <span className="text-fg-lighter">{location.label}</span>
+        </p>
+      </StatusHero>
 
       <Button
-        variant="danger"
+        variant="danger-outline"
         size="lg"
         loading={isDisconnecting}
         disabled={!isDaemonRunning}
-        disabledStyle="dim"
         onClick={onDisconnect}
         title={
           isDaemonRunning
@@ -69,8 +59,20 @@ export function ProtectedPanel({
         }
         className="w-full"
       >
-        Disconnect from server
+        Disconnect
       </Button>
+
+      <StatusCard title="Session" columns={2}>
+        <PanelField label="Downloaded" value={formatBytes(metrics?.bytesReceived ?? 0)} />
+        <PanelField label="Uploaded" value={formatBytes(metrics?.bytesSent ?? 0)} />
+        <PanelField label="Duration" value={formatDuration(sessionSeconds)} />
+        <PanelField
+          label="Cloud"
+          value={PROVIDER_METADATA[connectedInstance.provider].shortLabel}
+        />
+      </StatusCard>
+
+      <IpAddressesCard ipV4={connectedInstance.publicIpV4} ipV6={connectedInstance.publicIpV6} />
     </div>
   );
 }

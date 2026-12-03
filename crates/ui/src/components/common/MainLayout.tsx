@@ -25,7 +25,7 @@ export function MainLayout({ currentPage, onNavigate, children }: MainLayoutProp
   }
 
   return (
-    <div className="flex h-full gap-4">
+    <div className="flex h-full gap-1">
       <Sidebar currentPage={currentPage} onNavigate={onNavigate} />
       <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
         <UpdateBanner />

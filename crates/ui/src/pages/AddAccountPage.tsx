@@ -1,40 +1,42 @@
 import { useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { toast } from "react-hot-toast";
-import { IconButton } from "../components/primitives/IconButton";
 import { JobProgressDrawer } from "../components/common/JobProgressDrawer";
-import { ProviderSelector } from "../components/providers/ProviderSelector";
-import { CredentialsStep } from "../components/accounts/CredentialsStep";
-import { PROVIDER_METADATA } from "../constants/providers";
+import { ConnectAccountForm } from "../components/accounts/ConnectAccountForm";
+import { ProviderChooser } from "../components/accounts/ProviderChooser";
+import {
+  buildEmptyFormValues,
+  buildProviderCredentialsFromForm,
+  CredentialFormValues,
+  isCredentialFormValid,
+} from "../components/accounts/credentialFields";
+import { Button } from "../components/primitives/Button";
+import { IconButton } from "../components/primitives/IconButton";
+import { ProviderLogo } from "../components/providers/ProviderLogo";
+import { PROVIDER_SETUP_GUIDES } from "../constants/providerSetup";
 import { useAccounts } from "../hooks/useAccounts";
 import { useCredentials } from "../hooks/useCredentials";
 import { summarizeError } from "../lib/describeError";
-import {
-  CloudProviderName,
-  VerifiableCredentialsRequest,
-  buildProviderCredentials,
-} from "../types";
+import { CloudProviderName } from "../types";
 
 interface AddAccountPageProps {
   initialProvider?: CloudProviderName | null;
   onNavigateBack: () => void;
-  onAccountAdded: () => void;
+  onAccountAdded: (provider: CloudProviderName) => void;
 }
-
-type AddAccountStep = "selecting-provider" | "entering-credentials";
 
 export function AddAccountPage({
   initialProvider = null,
   onNavigateBack,
   onAccountAdded,
 }: AddAccountPageProps) {
-  const [step, setStep] = useState<AddAccountStep>(
-    initialProvider ? "entering-credentials" : "selecting-provider",
-  );
   const [selectedProvider, setSelectedProvider] = useState<CloudProviderName | null>(
     initialProvider,
   );
-
+  const [formValues, setFormValues] = useState<CredentialFormValues>(() =>
+    initialProvider ? buildEmptyFormValues(initialProvider) : {},
+  );
+  const { isSaving, saveCredentials } = useCredentials();
   const {
     activeProvisionJob,
     isProvisionComplete,
@@ -45,85 +47,93 @@ export function AddAccountPage({
     onFailed: (error) => toast.error(`Account setup failed: ${summarizeError(error)}`),
   });
 
-  const { saveCredentials } = useCredentials();
-  const [isSavingCredentials, setIsSavingCredentials] = useState(false);
-
-  const handleProviderSelected = (providerName: CloudProviderName) => {
-    setSelectedProvider(providerName);
-    setStep("entering-credentials");
-  };
-
-  const handleBackToProviderSelection = () => {
-    setSelectedProvider(null);
-    setStep("selecting-provider");
-  };
-
-  const handleCredentialsSaved = (provider: CloudProviderName) => {
-    void provisionAccount(provider);
-  };
-
-  const saveAndProvision = async (request: VerifiableCredentialsRequest) => {
-    setIsSavingCredentials(true);
-    const saved = await saveCredentials(buildProviderCredentials(request));
-    setIsSavingCredentials(false);
-    if (saved) {
-      void provisionAccount(request.provider);
-    }
-  };
-
-  const handleCloseProvisionDrawer = () => {
-    const provisioningStarted = activeProvisionJob !== null;
-    const hasNoSteps = (activeProvisionJob?.steps ?? []).length === 0;
-    resetProvisionState();
-    if (provisioningStarted && (isProvisionComplete || hasNoSteps)) {
-      onAccountAdded();
-    }
-  };
-
-  if (step === "selecting-provider") {
-    return (
-      <ProviderSelector
-        filter="unconfigured"
-        title="Connect a cloud account"
-        subtitle="Your credentials stay on your device. We never store them."
-        onSelectProvider={handleProviderSelected}
-        onClose={onNavigateBack}
-      />
-    );
+  function handleSelectProvider(provider: CloudProviderName) {
+    setSelectedProvider(provider);
+    setFormValues(buildEmptyFormValues(provider));
   }
 
+  function handleBack() {
+    if (selectedProvider && initialProvider === null) {
+      setSelectedProvider(null);
+      return;
+    }
+    onNavigateBack();
+  }
+
+  async function handleConnect() {
+    if (!selectedProvider) {
+      return;
+    }
+    const saved = await saveCredentials(
+      buildProviderCredentialsFromForm(selectedProvider, formValues, null),
+    );
+    if (saved) {
+      void provisionAccount(selectedProvider);
+    }
+  }
+
+  function handleCloseProvisionDrawer() {
+    const provisioningStarted = activeProvisionJob !== null;
+    const hasNoSteps = (activeProvisionJob?.steps ?? []).length === 0;
+    const provider = activeProvisionJob?.provider ?? selectedProvider;
+    resetProvisionState();
+    if (provisioningStarted && (isProvisionComplete || hasNoSteps) && provider) {
+      onAccountAdded(provider);
+    }
+  }
+
+  const isFormValid =
+    selectedProvider !== null && isCredentialFormValid(selectedProvider, formValues, []);
+
   return (
-    <div className="flex h-full flex-col gap-4">
-      <header className="flex items-center gap-3">
-        <IconButton
-          accent="neutral"
-          size="sm"
-          onClick={handleBackToProviderSelection}
-          aria-label="Back"
-        >
+    <div className="flex h-full min-h-0 flex-col rounded-xl bg-bg-moderate">
+      <header className="flex shrink-0 items-center gap-3 p-4 pb-3 md:p-6 md:pb-4">
+        <IconButton size="md" onClick={handleBack} aria-label="Back">
           <ArrowLeft size={16} />
         </IconButton>
-        <div className="flex flex-col gap-0.5">
-          <h1 className="text-body-sm font-medium text-fg-lighter">
-            {selectedProvider ? `Connect ${PROVIDER_METADATA[selectedProvider].label}` : ""}
+        {selectedProvider && <ProviderLogo provider={selectedProvider} />}
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h1 className="text-body font-medium text-fg-lighter">
+            {selectedProvider
+              ? `Connect ${PROVIDER_SETUP_GUIDES[selectedProvider].displayName}`
+              : "Connect a cloud account"}
           </h1>
-          <p className="text-caption text-fg-medium">
-            Your credentials stay on your device. We never store them.
+          <p className="text-caption text-fg-moderate">
+            Your credentials stay on this device. We never store them.
           </p>
         </div>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-        {selectedProvider && (
-          <CredentialsStep
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 md:px-6 md:pb-6">
+        {selectedProvider ? (
+          <ConnectAccountForm
             provider={selectedProvider}
-            onCredentialsSaved={handleCredentialsSaved}
-            onCredentialsSubmit={saveAndProvision}
-            isSubmitting={isSavingCredentials}
-            onCancel={handleBackToProviderSelection}
+            values={formValues}
+            onChange={setFormValues}
           />
+        ) : (
+          <div className="w-full max-w-180">
+            <ProviderChooser onSelectProvider={handleSelectProvider} />
+          </div>
         )}
       </div>
+
+      {selectedProvider && (
+        <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-bd-medium px-4 py-3 md:px-6 md:py-4">
+          <Button variant="ghost" size="md" onClick={onNavigateBack}>
+            Cancel
+          </Button>
+          <Button
+            variant="primary"
+            size="md"
+            onClick={handleConnect}
+            loading={isSaving}
+            disabled={!isFormValid}
+          >
+            {isSaving ? "Verifying…" : "Connect"}
+          </Button>
+        </footer>
+      )}
 
       <JobProgressDrawer
         isOpen={activeProvisionJob !== null}

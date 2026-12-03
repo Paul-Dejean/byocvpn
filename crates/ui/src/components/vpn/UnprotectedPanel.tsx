@@ -1,34 +1,62 @@
 import { ShieldOff } from "lucide-react";
 import { useLockdown } from "../../hooks/useLockdown";
 import { useNetworkLocation } from "../../hooks/useNetworkLocation";
+import { describeServerLocation } from "../../lib/serverLocation";
+import { Instance } from "../../types";
 import { FlagIcon } from "../FlagIcon";
 import { Banner } from "../primitives/Banner";
+import { Button } from "../primitives/Button";
 import { Spinner } from "../primitives/Spinner";
-import { IpAddressesCard } from "./IpAddressesCard";
+import { PanelField } from "./PanelField";
+import { StatusCard } from "./StatusCard";
 import { StatusHero } from "./StatusHero";
 
 interface UnprotectedPanelProps {
   hasServers: boolean;
+  isDeploying: boolean;
+  runningInstance: Instance | null;
+  isConnecting: boolean;
+  onConnect: (instance: Instance) => void;
 }
 
-export function UnprotectedPanel({ hasServers }: UnprotectedPanelProps) {
+export function UnprotectedPanel({
+  hasServers,
+  isDeploying,
+  runningInstance,
+  isConnecting,
+  onConnect,
+}: UnprotectedPanelProps) {
   const { location, isLoading } = useNetworkLocation(false);
   const { lockdownStatus } = useLockdown();
   const hasLocation = location !== null && (location.country || location.city);
+  const isStarting = runningInstance === null && isDeploying;
 
   return (
-    <div className="flex h-full flex-col gap-3">
+    <div className="flex h-full flex-col gap-4">
       <StatusHero
         tone="unprotected"
-        icon={<ShieldOff size={48} strokeWidth={1.5} className="text-fg-danger-moderate" />}
+        icon={<ShieldOff size={40} strokeWidth={1.5} className="text-fg-danger-medium" />}
         title="Unprotected"
       >
-        <p className="max-w-65 text-body-sm text-fg-medium">
-          {hasServers
-            ? "Anyone can see what you browse. Connect to a server to go private."
-            : "Your connection is exposed. Add a server to stay private."}
+        <p className="max-w-65 text-body-sm text-fg-moderate">
+          {describeState(hasServers, isStarting)}
         </p>
       </StatusHero>
+
+      {(runningInstance || isStarting) && (
+        <Button
+          variant="primary"
+          size="lg"
+          loading={isConnecting}
+          disabled={runningInstance === null}
+          onClick={() => runningInstance && onConnect(runningInstance)}
+          className="w-full"
+        >
+          {runningInstance
+            ? `Connect to ${describeServerLocation(runningInstance.provider, runningInstance.region).label}`
+            : "Connect"}
+        </Button>
+      )}
 
       {lockdownStatus?.enabled && (
         <Banner variant="warning" title="Lockdown is on">
@@ -36,22 +64,36 @@ export function UnprotectedPanel({ hasServers }: UnprotectedPanelProps) {
         </Banner>
       )}
 
-      <section className="flex flex-col gap-1 rounded-lg bg-bg-medium p-4">
-        <span className="text-caption text-fg-medium">Current location</span>
-        {isLoading ? (
-          <Spinner size="w-4 h-4" color="border-bd-strong" />
-        ) : hasLocation && location ? (
-          <span className="flex items-center gap-2 text-body-sm text-fg-lighter">
-            <FlagIcon countryCode={location.countryCode} />
-            {location.country}
-            {location.city ? `, ${location.city}` : ""}
-          </span>
-        ) : (
-          <span className="text-body-sm text-fg-moderate">Unavailable</span>
-        )}
-      </section>
-
-      <IpAddressesCard ipV4={location?.publicIpV4 ?? null} ipV6={location?.publicIpV6 ?? null} />
+      <StatusCard>
+        <div className="flex flex-col gap-0.5">
+          <span className="text-caption text-fg-moderate">Current location</span>
+          {isLoading ? (
+            <Spinner size="sm" />
+          ) : hasLocation && location ? (
+            <span className="flex items-center gap-2 text-body-sm text-fg-lighter">
+              <FlagIcon countryCode={location.countryCode} size={16} />
+              {location.country}
+              {location.city ? `, ${location.city}` : ""}
+            </span>
+          ) : (
+            <span className="text-body-sm text-fg-moderate">Unavailable</span>
+          )}
+        </div>
+        <PanelField
+          label="Current IP"
+          value={location?.publicIpV6 || location?.publicIpV4 || "—"}
+          wrap
+        />
+      </StatusCard>
     </div>
   );
+}
+
+function describeState(hasServers: boolean, isStarting: boolean): string {
+  if (isStarting) {
+    return "Your server is starting. You can connect in about a minute.";
+  }
+  return hasServers
+    ? "Anyone can see what you browse. Connect to a server to go private."
+    : "Anyone can see what you browse. Deploy a server to go private.";
 }

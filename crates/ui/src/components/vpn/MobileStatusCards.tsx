@@ -32,7 +32,7 @@ export function ProtectedStatusCard({
   const sessionSeconds = useSessionSeconds(connectedAt);
 
   return (
-    <section className="flex flex-col gap-4 rounded-xl border border-bd-success bg-bg-bolder p-4">
+    <section className="flex flex-col gap-4 rounded-xl border border-bd-success bg-bg-moderate p-4">
       <div className="flex items-center gap-3">
         <StatusIcon isProtected />
         <div className="flex min-w-0 flex-col gap-1">
@@ -54,7 +54,6 @@ export function ProtectedStatusCard({
         size="lg"
         loading={isDisconnecting}
         disabled={!isDaemonRunning}
-        disabledStyle="dim"
         onClick={onDisconnect}
         className="w-full"
       >
@@ -74,7 +73,7 @@ export function UnprotectedStatusCard({ hasServers }: UnprotectedStatusCardProps
   const hasLocation = location !== null && (location.country || location.city);
 
   return (
-    <section className="flex flex-col gap-4 rounded-xl border border-bd-danger bg-bg-bolder p-4">
+    <section className="flex flex-col gap-4 rounded-xl border border-bd-danger-faint bg-bg-moderate p-4">
       <div className="flex items-center gap-3">
         <StatusIcon isProtected={false} />
         <div className="flex min-w-0 flex-col gap-1">
@@ -95,7 +94,7 @@ export function UnprotectedStatusCard({ hasServers }: UnprotectedStatusCardProps
         <div className="flex min-w-0 flex-col gap-1">
           <span className="text-caption text-fg-medium">Current location</span>
           {isLoading ? (
-            <Spinner size="w-4 h-4" color="border-bd-strong" />
+            <Spinner size="sm" />
           ) : hasLocation && location ? (
             <span className="flex min-w-0 items-center gap-2 text-body-sm text-fg-lighter">
               <FlagIcon countryCode={location.countryCode} />
@@ -125,7 +124,7 @@ function StatusIcon({ isProtected }: StatusIconProps) {
       {isProtected ? (
         <ShieldCheck size={24} strokeWidth={1.5} className="text-fg-success-moderate" />
       ) : (
-        <ShieldOff size={24} strokeWidth={1.5} className="text-fg-danger-moderate" />
+        <ShieldOff size={24} strokeWidth={1.5} className="text-fg-danger-medium" />
       )}
     </div>
   );

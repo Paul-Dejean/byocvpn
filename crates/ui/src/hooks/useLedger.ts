@@ -4,11 +4,12 @@ import { summarizeError } from "../lib/describeError";
 import { ledgerQueryOptions } from "../queries/ledger";
 
 export function useLedger() {
-  const { data, isLoading, error, refetch } = useQuery(ledgerQueryOptions);
+  const { data, isLoading, isFetching, error, refetch } = useQuery(ledgerQueryOptions);
 
   return {
     entries: data ?? [],
     isLoading,
+    isFetching,
     error: error ? summarizeError(toAppError(error)) : null,
     refetch: () => {
       void refetch();

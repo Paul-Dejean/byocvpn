@@ -1,0 +1,29 @@
+import { PROVIDER_METADATA } from "../../constants/providers";
+import { useSpotPreference } from "../../hooks/useSpotPreference";
+import { CloudProviderName } from "../../types";
+import { Toggle } from "../primitives/Toggle";
+import { SettingsRow } from "./SettingsRow";
+
+const PROVIDERS_WITHOUT_SPOT = Object.values(CloudProviderName)
+  .filter((provider) => !PROVIDER_METADATA[provider].supportsSpot)
+  .map((provider) => PROVIDER_METADATA[provider].shortLabel)
+  .join(", ");
+
+export function SpotServersRow() {
+  const { isSpotPreferred, toggleSpotPreferred } = useSpotPreference();
+
+  return (
+    <SettingsRow
+      title="Prefer spot servers"
+      description="Try cheaper spare capacity first, with a regular server as fallback"
+      tooltip={`The provider can take a spot server back at any time, which ends the VPN session and deletes the server. If no spot server can be launched, a regular one is deployed instead. Not used on ${PROVIDERS_WITHOUT_SPOT}, where servers are always regular.`}
+      control={
+        <Toggle
+          checked={isSpotPreferred}
+          onChange={() => void toggleSpotPreferred()}
+          ariaLabel="Toggle spot servers"
+        />
+      }
+    />
+  );
+}

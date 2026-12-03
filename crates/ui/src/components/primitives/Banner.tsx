@@ -1,37 +1,40 @@
 import { ReactNode } from "react";
-import { AlertTriangle, Check, Info, X } from "lucide-react";
+import { AlertTriangle, CircleAlert, CircleCheck, Info, Sparkles, X } from "lucide-react";
+import { IconButton } from "./IconButton";
 
-export type BannerVariant = "info" | "neutral" | "success" | "warning" | "danger";
+export type BannerVariant = "brand" | "neutral" | "success" | "warning" | "danger";
 
 interface BannerProps {
   variant?: BannerVariant;
   title?: ReactNode;
   icon?: ReactNode;
+  action?: ReactNode;
   onDismiss?: (() => void) | undefined;
   children?: ReactNode;
   className?: string | undefined;
 }
 
 const VARIANT_CLASSES: Record<BannerVariant, string> = {
-  info: "bg-bg-brand-faint text-fg-lighter",
-  neutral: "bg-bg-medium text-fg-lighter",
-  success: "bg-bg-success-faint text-fg-lighter",
-  warning: "bg-bg-warning-faint text-fg-lighter",
-  danger: "bg-bg-danger-faint text-fg-lighter",
+  brand: "bg-bg-brand-strongest text-fg-brand-strong",
+  neutral: "bg-bg-moderate text-fg-medium",
+  success: "bg-bg-success-strong text-fg-success-bolder",
+  warning: "bg-bg-warning-strongest text-fg-warning-bolder",
+  danger: "bg-bg-danger-strongest text-fg-danger-bolder",
 };
 
 const ICON_CLASSES: Record<BannerVariant, string> = {
-  info: "text-fg-brand",
-  neutral: "text-fg-medium",
-  success: "text-fg-success-moderate",
-  warning: "text-fg-warning-moderate",
-  danger: "text-fg-danger-moderate",
+  brand: "text-icon-brand-strong",
+  neutral: "text-icon-lighter",
+  success: "text-icon-success-bolder",
+  warning: "text-icon-warning-bolder",
+  danger: "text-icon-danger-bolder",
 };
 
 export function Banner({
   variant = "neutral",
   title,
   icon,
+  action,
   onDismiss,
   children,
   className = "",
@@ -39,44 +42,37 @@ export function Banner({
   return (
     <div
       role={variant === "danger" ? "alert" : "status"}
-      className={`flex items-start gap-3 rounded-xl px-4 py-3 text-body-sm ${VARIANT_CLASSES[variant]} ${className}`}
+      className={`flex items-start gap-2 rounded-lg p-3 text-body-sm ${VARIANT_CLASSES[variant]} ${className}`}
     >
-      <span className={`shrink-0 ${ICON_CLASSES[variant]}`}>
+      <span className={`flex h-5 shrink-0 items-center ${ICON_CLASSES[variant]}`}>
         {icon ?? <DefaultIcon variant={variant} />}
       </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5 py-0 leading-5">
         {title && <p className="font-medium">{title}</p>}
-        {children && (
-          <div className={`wrap-break-word ${title ? "text-caption text-fg-medium" : ""}`}>
-            {children}
-          </div>
-        )}
+        {children && <div className="wrap-break-word">{children}</div>}
       </div>
+      {action}
       {onDismiss && (
-        <button
-          type="button"
-          onClick={onDismiss}
-          aria-label="Dismiss"
-          className="shrink-0 text-fg-medium transition-colors hover:text-fg-lighter"
-        >
+        <IconButton size="sm" onClick={onDismiss} aria-label="Dismiss" className="-my-0.5 -mr-1">
           <X size={16} />
-        </button>
+        </IconButton>
       )}
     </div>
   );
 }
 
 function DefaultIcon({ variant }: { variant: BannerVariant }) {
-  switch (variant) {
-    case "success":
-      return <Check size={20} />;
-    case "warning":
-    case "danger":
-      return <AlertTriangle size={20} />;
-    case "info":
-    case "neutral":
-      return <Info size={20} />;
-    default:
-      return null;
+  if (variant === "brand") {
+    return <Sparkles size={16} />;
   }
+  if (variant === "success") {
+    return <CircleCheck size={16} />;
+  }
+  if (variant === "warning") {
+    return <AlertTriangle size={16} />;
+  }
+  if (variant === "danger") {
+    return <CircleAlert size={16} />;
+  }
+  return <Info size={16} />;
 }

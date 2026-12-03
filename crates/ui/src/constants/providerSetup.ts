@@ -1,22 +1,25 @@
 import { CloudProviderName } from "../types";
 
-export interface SetupStep {
-  number: number;
-  text: string;
-}
-
-export interface ProviderSetupInstructions {
-  title: string;
-  steps: SetupStep[];
-}
-
 export interface ProviderPolicy {
   filename: string;
   language: string;
   content: string;
 }
 
-export const PROVIDER_POLICIES: Record<string, ProviderPolicy> = {
+export interface ProviderSetupGuide {
+  displayName: string;
+  connectDescription: string;
+  consoleUrl: string;
+  consoleLabel: string;
+  createKeyTitle: string;
+  createKeyDescription: string;
+  createKeySteps: string[];
+  detailsTitle: string;
+  detailsDescription: string;
+  policyLocation: string;
+}
+
+export const PROVIDER_POLICIES: Record<CloudProviderName, ProviderPolicy> = {
   [CloudProviderName.Aws]: {
     filename: "byocvpn-aws-policy.json",
     language: "json",
@@ -190,112 +193,73 @@ export const PROVIDER_POLICIES: Record<string, ProviderPolicy> = {
   },
 };
 
-export const PROVIDER_SETUP_INSTRUCTIONS: Record<string, ProviderSetupInstructions> = {
+export const PROVIDER_SETUP_GUIDES: Record<CloudProviderName, ProviderSetupGuide> = {
   [CloudProviderName.Aws]: {
-    title: "Set up AWS credentials",
-    steps: [
-      {
-        number: 1,
-        text: "Sign in to the AWS Console and navigate to IAM → Users.",
-      },
-      {
-        number: 2,
-        text: "Click Create user and give it a name (e.g. byocvpn), then proceed to permissions.",
-      },
-      {
-        number: 3,
-        text: "For a quick setup, attach the AmazonEC2FullAccess and AmazonSSMReadOnlyAccess managed policies. For fine-grained access, choose Attach policies directly → Create policy, paste the JSON policy below into the JSON editor, save it, and attach it to the user. The JSON policy also lets ByocVPN verify its permissions from Settings.",
-      },
-      {
-        number: 4,
-        text: "After the user is created, open it and go to the Security credentials tab.",
-      },
-      {
-        number: 5,
-        text: "Click Create access key, select Application running outside AWS, then copy the Access Key ID and Secret Access Key.",
-      },
-      { number: 6, text: "Paste both values into the form and click Connect." },
+    displayName: "AWS",
+    connectDescription: "Deploy servers on your AWS account",
+    consoleUrl: "https://console.aws.amazon.com/iam/home#/users",
+    consoleLabel: "Open AWS Console",
+    createKeyTitle: "Create an access key in AWS",
+    createKeyDescription: "You'll need it to let ByocVPN deploy servers in your account.",
+    createKeySteps: [
+      "Open the AWS Console, then IAM → Users → Create user (e.g. byocvpn).",
+      "Attach the AmazonEC2FullAccess and AmazonSSMReadOnlyAccess policies, or create a policy from the JSON below for least privilege.",
+      "Open the user, go to Security credentials → Create access key → Application running outside AWS.",
+      "Copy the Access key ID and the Secret access key. The secret is only shown once.",
     ],
+    detailsTitle: "Enter your access key",
+    detailsDescription: "Paste both values from the AWS Console.",
+    policyLocation: "IAM → Policies",
   },
   [CloudProviderName.Oracle]: {
-    title: "Set up Oracle Cloud credentials",
-    steps: [
-      { number: 1, text: "Sign in to the OCI Console at cloud.oracle.com." },
-      {
-        number: 2,
-        text: "Click your profile icon → Tenancy to find your Tenancy OCID and home region (e.g. us-ashburn-1).",
-      },
-      {
-        number: 3,
-        text: "Click your profile icon → My profile to find your User OCID.",
-      },
-      {
-        number: 4,
-        text: "Still in My profile, open the API keys section and click Add API key. Choose Generate API key pair, download the private key (.pem file), and copy the fingerprint shown after upload.",
-      },
-      {
-        number: 5,
-        text: "If your user has administrator privileges, skip to the next step — no policies are needed. Otherwise, go to Identity & Domains → Policies, create a policy in the root compartment, and paste the policy statements below.",
-      },
-      {
-        number: 6,
-        text: "Paste your credentials and private key below, then click Connect.",
-      },
+    displayName: "Oracle Cloud",
+    connectDescription: "Deploy servers on your Oracle Cloud tenancy",
+    consoleUrl: "https://cloud.oracle.com/identity/domains/my-profile/api-keys",
+    consoleLabel: "Open OCI Console",
+    createKeyTitle: "Create an API key in OCI",
+    createKeyDescription: "You'll need it to let ByocVPN deploy servers in your tenancy.",
+    createKeySteps: [
+      "Open the OCI Console, then Profile → My profile → API keys.",
+      "Click Add API key, choose Generate API key pair and download the private key (.pem).",
+      "Click Add. Keep the Configuration file preview open for the next step.",
     ],
+    detailsTitle: "Enter your API key details",
+    detailsDescription: "Copy each value from the Configuration file preview in OCI.",
+    policyLocation: "Identity & Domains → Policies",
   },
   [CloudProviderName.Gcp]: {
-    title: "Set up Google Cloud credentials",
-    steps: [
-      {
-        number: 1,
-        text: "Sign in to the Google Cloud Console and select or create a project. Note the Project ID shown in the header.",
-      },
-      {
-        number: 2,
-        text: "Go to IAM & Admin → Service Accounts → Create service account and give it a name (e.g. byocvpn).",
-      },
-      {
-        number: 3,
-        text: "Assign permissions to the service account. Quick setup: attach the built-in roles Compute Admin and Service Usage Admin. Least-privilege setup: go to IAM & Admin → Roles → Create role, add each permission listed in the YAML below, then assign that custom role to the service account.",
-      },
-      {
-        number: 4,
-        text: "Open the service account, go to the Keys tab → Add key → Create new key → JSON. A key file will download automatically.",
-      },
-      { number: 5, text: "Upload the JSON key file below and click Connect." },
+    displayName: "Google Cloud",
+    connectDescription: "Connect a Google Cloud project to deploy servers",
+    consoleUrl: "https://console.cloud.google.com/iam-admin/serviceaccounts",
+    consoleLabel: "Open Google Cloud Console",
+    createKeyTitle: "Create a service account in Google Cloud",
+    createKeyDescription: "You'll need its key to let ByocVPN deploy servers in your project.",
+    createKeySteps: [
+      "Open the Google Cloud Console, select a project and note its Project ID.",
+      "Go to IAM & Admin → Service Accounts → Create service account (e.g. byocvpn).",
+      "Grant it the Compute Admin and Service Usage Admin roles, or a custom role built from the YAML below.",
+      "Open the service account, then Keys → Add key → Create new key → JSON. The key file downloads automatically.",
     ],
+    detailsTitle: "Add your service account key",
+    detailsDescription: "Upload the JSON key file. The project ID is read from it.",
+    policyLocation: "IAM & Admin → Roles",
   },
   [CloudProviderName.Azure]: {
-    title: "Set up Azure credentials",
-    steps: [
-      {
-        number: 1,
-        text: "Sign in to the Azure Portal and go to Microsoft Entra ID → App registrations → New registration.",
-      },
-      {
-        number: 2,
-        text: "Register the app with any name. Note the Application (client) ID and Directory (tenant) ID shown on the overview page.",
-      },
-      {
-        number: 3,
-        text: "In the app, go to Certificates & secrets → New client secret. Copy the secret Value immediately — it won't be shown again.",
-      },
-      {
-        number: 4,
-        text: "Find your Subscription ID in the Azure Portal by searching for Subscriptions — note it down as you will need it in the next steps.",
-      },
-      {
-        number: 5,
-        text: "Create a role: quick setup — skip this step and use the built-in Contributor role in step 6. Least-privilege setup: download the JSON definition below, replace YOUR_SUBSCRIPTION_ID with your actual Subscription ID, then go to Subscriptions → your subscription → Access control (IAM) → Add → Add custom role → Start from JSON, upload the file and create the role.",
-      },
-      {
-        number: 6,
-        text: "Assign the role to your app: go to Subscriptions → your subscription → Access control (IAM) → Add → Add role assignment. Search for Contributor (quick setup) or your newly created ByocVPN role (least-privilege). Click Next, select User, group, or service principal, click Select members, search for your app registration by name, select it, then click Review + assign.",
-      },
-      {
-        number: 7,
-        text: "Enter your Subscription ID, Tenant ID, Client ID, and Client Secret in the form and click Connect.",
-      },
+    displayName: "Microsoft Azure",
+    connectDescription: "Deploy servers on your Azure subscription",
+    consoleUrl: "https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade",
+    consoleLabel: "Open Azure Portal",
+    createKeyTitle: "Register an app in Azure",
+    createKeyDescription:
+      "You'll need its credentials to let ByocVPN deploy servers in your subscription.",
+    createKeySteps: [
+      "Open the Azure Portal, then Microsoft Entra ID → App registrations → New registration.",
+      "Note the Application (client) ID and the Directory (tenant) ID on the overview page.",
+      "Go to Certificates & secrets → New client secret and copy the secret value right away.",
+      "Open Subscriptions → your subscription → Access control (IAM) and assign the Contributor role, or the custom ByocVPN role from the JSON below, to the app.",
     ],
+    detailsTitle: "Enter your app registration details",
+    detailsDescription: "Copy each value from the Azure Portal.",
+    policyLocation: "Subscriptions → Access control (IAM)",
   },
 };

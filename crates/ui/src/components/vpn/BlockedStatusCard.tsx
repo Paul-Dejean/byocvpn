@@ -19,10 +19,10 @@ export function BlockedStatusCard({
   onDisconnect,
 }: BlockedStatusCardProps) {
   return (
-    <section className="flex flex-col gap-4 rounded-xl border border-bd-warning bg-bg-bolder p-4">
+    <section className="flex flex-col gap-4 rounded-xl border border-bd-warning bg-bg-moderate p-4">
       <div className="flex items-center gap-3">
         <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-bg-warning-faint">
-          <ShieldAlert size={24} strokeWidth={1.5} className="text-fg-warning-moderate" />
+          <ShieldAlert size={24} strokeWidth={1.5} className="text-fg-warning-medium" />
         </div>
         <div className="flex min-w-0 flex-col gap-1">
           <h2 className="text-feature font-semibold text-fg-lighter">Traffic blocked</h2>
@@ -55,7 +55,6 @@ export function BlockedStatusCard({
           size="lg"
           loading={isDisconnecting}
           disabled={isReconnecting}
-          disabledStyle="dim"
           onClick={onDisconnect}
           className="w-full"
         >

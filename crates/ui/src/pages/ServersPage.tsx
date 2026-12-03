@@ -1,5 +1,5 @@
-import { Plus } from "lucide-react";
 import { useServersPage } from "../hooks/useServersPage";
+import { CloudProviderName } from "../types";
 import { ServerList } from "../components/servers/ServerList";
 import { EmptyServers } from "../components/servers/EmptyServers";
 import { DeployServerModal } from "../components/deploy/DeployServerModal";
@@ -7,79 +7,86 @@ import { UnprotectedPanel } from "../components/vpn/UnprotectedPanel";
 import { ProtectedPanel } from "../components/vpn/ProtectedPanel";
 import { BlockedPanel } from "../components/vpn/BlockedPanel";
 import { ErrorBanner } from "../components/common/ErrorBanner";
+import { Panel, PanelHeader } from "../components/common/Panel";
 import { Button } from "../components/primitives/Button";
+import { SearchInput } from "../components/primitives/Input";
 import { Spinner } from "../components/primitives/Spinner";
 
-const SERVERS_PANEL_WIDTH = 464;
-const STATUS_PANEL_WIDTH = 358;
+const STATUS_PANEL_WIDTH = 320;
 
-export function ServersPage() {
+interface ServersPageProps {
+  firstConnectedProvider?: CloudProviderName | null;
+}
+
+export function ServersPage({ firstConnectedProvider = null }: ServersPageProps) {
   const serversPage = useServersPage();
   const {
     configuredProviders,
     isDeployModalOpen,
     openDeployModal,
     closeDeployModal,
-    instanceCount,
+    searchQuery,
+    setSearchQuery,
     connectedInstance,
+    firstRunningInstance,
     isBlocked,
     hasServers,
+    isDeploying,
     isLoading,
     vpnStatus,
     vpnError,
     isConnecting,
     isDisconnecting,
     isDaemonRunning,
+    onConnect,
     onReconnect,
     onDisconnect,
   } = serversPage;
 
   return (
-    <div className="flex h-full min-h-0 gap-3">
-      <section
-        className="flex min-h-0 shrink-0 flex-col gap-3 rounded-lg bg-bg-bolder p-3"
-        style={{ width: SERVERS_PANEL_WIDTH }}
-      >
-        {hasServers && (
-          <header className="flex flex-col gap-1">
-            <h1 className="text-body-sm font-medium text-fg-lighter">
-              Active servers <span className="font-normal text-fg-medium">[{instanceCount}]</span>
-            </h1>
-            <p className="text-caption text-fg-medium">Terminate unused servers to stop charges.</p>
-          </header>
-        )}
+    <div className="flex h-full min-h-0 gap-1">
+      <Panel className="min-w-0 flex-1 gap-4">
+        <PanelHeader
+          title="Servers"
+          description={
+            hasServers
+              ? "Servers running in your own cloud accounts."
+              : "Servers you deploy will appear here."
+          }
+          action={
+            hasServers ? (
+              <Button variant="secondary" size="md" onClick={openDeployModal}>
+                Deploy server
+              </Button>
+            ) : undefined
+          }
+        />
+
+        <SearchInput
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder="Search servers"
+          aria-label="Search servers"
+        />
 
         {vpnError && <ErrorBanner error={vpnError} />}
 
         {isLoading && !hasServers ? (
           <div className="flex flex-1 items-center justify-center">
-            <Spinner size="w-6 h-6" color="border-bd-strong" />
+            <Spinner size="md" />
           </div>
         ) : hasServers ? (
-          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
             <ServerList serversPage={serversPage} />
           </div>
         ) : (
-          <EmptyServers onDeploy={openDeployModal} />
+          <div className="flex flex-1 items-center justify-center">
+            <EmptyServers onDeploy={openDeployModal} connectedProvider={firstConnectedProvider} />
+          </div>
         )}
+      </Panel>
 
-        {hasServers && (
-          <Button
-            variant="secondary"
-            size="lg"
-            onClick={openDeployModal}
-            icon={<Plus size={14} />}
-            className="w-full"
-          >
-            Add server
-          </Button>
-        )}
-      </section>
-
-      <aside
-        className="min-h-0 shrink-0 rounded-lg bg-bg-bolder px-4 py-3"
-        style={{ width: STATUS_PANEL_WIDTH }}
-      >
+      <Panel className="shrink-0 overflow-y-auto" style={{ width: STATUS_PANEL_WIDTH }}>
         {isBlocked ? (
           <BlockedPanel
             droppedInstance={vpnStatus.instance}
@@ -95,12 +102,18 @@ export function ServersPage() {
             connectedAt={vpnStatus.connectedAt}
             isDisconnecting={isDisconnecting}
             isDaemonRunning={isDaemonRunning}
-            onDisconnect={onDisconnect}
+            onDisconnect={() => void onDisconnect()}
           />
         ) : (
-          <UnprotectedPanel hasServers={hasServers} />
+          <UnprotectedPanel
+            hasServers={hasServers}
+            isDeploying={isDeploying}
+            runningInstance={firstRunningInstance}
+            isConnecting={isConnecting}
+            onConnect={(instance) => void onConnect(instance)}
+          />
         )}
-      </aside>
+      </Panel>
 
       <DeployServerModal
         isOpen={isDeployModalOpen}

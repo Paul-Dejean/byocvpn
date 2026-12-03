@@ -73,7 +73,7 @@ export function MobileSheet({ isOpen, onClose, isFullHeight = false, children }:
         aria-hidden={!isOpen}
         onTransitionEnd={onSheetTransitionEnd}
         style={{ transform: sheetTransform }}
-        className={`absolute inset-x-0 bottom-0 z-50 flex flex-col rounded-t-2xl border-t border-bd-moderate bg-bg-bolder shadow-2xl ${
+        className={`absolute inset-x-0 bottom-0 z-50 flex flex-col rounded-t-2xl border-t border-bd-moderate bg-bg-moderate shadow-2xl ${
           isFullHeight ? "h-[92%]" : "max-h-[85%]"
         } ${isDragging ? "" : "transition-transform duration-300 ease-out"}`}
       >
@@ -84,7 +84,7 @@ export function MobileSheet({ isOpen, onClose, isFullHeight = false, children }:
           onPointerCancel={onDragEnd}
           className="flex shrink-0 cursor-grab touch-none justify-center pt-2.5 pb-1.5"
         >
-          <div className="h-1 w-10 rounded-full bg-bd-strong" />
+          <div className="h-1 w-10 rounded-full bg-bd-bolder" />
         </div>
         {shouldRenderContent && (
           <div className="flex min-h-0 flex-1 flex-col safe-area-bottom">{children}</div>

@@ -1,13 +1,16 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Instance } from "../types";
+import { Instance, InstanceState, SpawnJobStatus } from "../types";
 import { useInstances } from "./useInstances";
 import { useVpnConnectionContext } from "../contexts/VpnConnectionContext";
 import { DeploymentStatus, useDeployments } from "../contexts/DeploymentsContext";
+import { describeServerLocation } from "../lib/serverLocation";
+import { PROVIDER_METADATA } from "../constants/providers";
 import { configuredProvidersQueryOptions } from "../queries/configuredProviders";
 
 export function useServersPage() {
   const [isDeployModalOpen, setIsDeployModalOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
   const { data: configuredProviders = [] } = useQuery(configuredProvidersQueryOptions);
   const {
@@ -46,11 +49,19 @@ export function useServersPage() {
   const visibleInstances = instances.filter(
     (instance) => instance.spawnId === null || !trackedJobIds.has(instance.spawnId),
   );
+  const filteredInstances = visibleInstances.filter((instance) =>
+    matchesSearch(instance, searchQuery),
+  );
 
   const connectedInstance = vpnStatus.state === "connected" ? vpnStatus.instance : null;
   const isBlocked = vpnStatus.state === "blocked";
   const hasServers =
     visibleInstances.length > 0 || untrackedSpawnJobs.length > 0 || activeDeployments.length > 0;
+  const isDeploying =
+    untrackedSpawnJobs.some((spawnJob) => spawnJob.status !== SpawnJobStatus.Failed) ||
+    activeDeployments.some((deployment) => deployment.status !== DeploymentStatus.FAILED);
+  const firstRunningInstance =
+    visibleInstances.find((instance) => instance.state === InstanceState.Running) ?? null;
 
   async function onConnect(instance: Instance) {
     clearError();
@@ -80,13 +91,18 @@ export function useServersPage() {
     isDeployModalOpen,
     openDeployModal: () => setIsDeployModalOpen(true),
     closeDeployModal: () => setIsDeployModalOpen(false),
+    searchQuery,
+    setSearchQuery,
     instanceCount: instances.length,
     activeDeployments,
     untrackedSpawnJobs,
     visibleInstances,
+    filteredInstances,
     connectedInstance,
+    firstRunningInstance,
     isBlocked,
     hasServers,
+    isDeploying,
     isLoading,
     terminatingInstanceId,
     vpnStatus,
@@ -104,3 +120,19 @@ export function useServersPage() {
 }
 
 export type ServersPageState = ReturnType<typeof useServersPage>;
+
+function matchesSearch(instance: Instance, searchQuery: string): boolean {
+  const query = searchQuery.trim().toLowerCase();
+  if (query.length === 0) {
+    return true;
+  }
+  const location = describeServerLocation(instance.provider, instance.region);
+  const haystack = [
+    location.countryName,
+    location.city,
+    instance.region,
+    PROVIDER_METADATA[instance.provider].shortLabel,
+    PROVIDER_METADATA[instance.provider].label,
+  ];
+  return haystack.some((candidate) => candidate.toLowerCase().includes(query));
+}

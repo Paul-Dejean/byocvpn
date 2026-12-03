@@ -9,7 +9,7 @@ interface MobileTabBarProps {
 
 export function MobileTabBar({ currentPage, onNavigate }: MobileTabBarProps) {
   return (
-    <nav className="-mx-4 flex shrink-0 items-stretch border-t border-bd-moderate bg-bg-bolder safe-area-bottom">
+    <nav className="-mx-4 flex shrink-0 items-stretch border-t border-bd-moderate bg-bg-moderate safe-area-bottom">
       <MobileTab
         icon={<Server size={20} />}
         label="Servers"
@@ -51,7 +51,7 @@ function MobileTab({ icon, label, isActive, onClick }: MobileTabProps) {
     >
       <span
         className={`flex h-8 w-14 items-center justify-center rounded-full transition-colors ${
-          isActive ? "bg-bg-lighter" : ""
+          isActive ? "bg-bg-faint" : ""
         }`}
       >
         {icon}
