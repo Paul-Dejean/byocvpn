@@ -47,3 +47,15 @@ export function formatMonthRange(year: number, month: number): string {
   const monthName = firstDay.toLocaleString("en-US", { month: "short" });
   return `${monthName} 1 – ${monthName} ${lastDay.getDate()}`;
 }
+
+export function formatRelativeTime(dateString: string, now: number = Date.now()): string {
+  const elapsedSeconds = Math.max(0, Math.round((now - new Date(dateString).getTime()) / 1000));
+  if (elapsedSeconds < 60) return "just now";
+  const elapsedMinutes = Math.floor(elapsedSeconds / 60);
+  if (elapsedMinutes < 60) return `${elapsedMinutes} min ago`;
+  const elapsedHours = Math.floor(elapsedMinutes / 60);
+  if (elapsedHours < 24) return `${elapsedHours} h ago`;
+  const elapsedDays = Math.floor(elapsedHours / 24);
+  if (elapsedDays < 7) return `${elapsedDays} d ago`;
+  return formatCompactDate(dateString);
+}

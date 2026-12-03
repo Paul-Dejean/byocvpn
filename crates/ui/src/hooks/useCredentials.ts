@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { commands } from "../bindings";
 import { configuredProvidersQueryOptions } from "../queries/configuredProviders";
+import { PROVIDER_IDENTITY_QUERY_KEY } from "../queries/providerIdentity";
 import { providerRegionsQueryOptions } from "../queries/providerRegions";
 import { PROVIDER_CREDENTIALS_QUERY_KEY } from "./useProviderCredentials";
 import { toast } from "react-hot-toast";
@@ -25,6 +26,7 @@ export function useCredentials() {
       queryKey: configuredProvidersQueryOptions.queryKey,
     });
     void queryClient.invalidateQueries({ queryKey: [PROVIDER_CREDENTIALS_QUERY_KEY] });
+    void queryClient.invalidateQueries({ queryKey: [PROVIDER_IDENTITY_QUERY_KEY] });
   };
 
   const preloadProviderRegions = (provider: CloudProviderName) => {

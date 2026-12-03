@@ -58,7 +58,7 @@ impl ProviderFactory for StoredCredentialsProviderFactory {
     }
 }
 
-async fn ensure_cloud_relay_is_reachable() -> Result<()> {
+pub(crate) async fn ensure_cloud_relay_is_reachable() -> Result<()> {
     if !is_traffic_relayed() {
         return Ok(());
     }

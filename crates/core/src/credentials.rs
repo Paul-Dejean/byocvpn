@@ -1,6 +1,8 @@
 use std::path::PathBuf;
 
 use ini::{Error as IniError, Ini};
+use jiff::Timestamp;
+use serde::{Deserialize, Serialize};
 use tokio::fs::{create_dir_all, try_exists};
 use tracing::debug;
 
@@ -8,6 +10,41 @@ use crate::{
     config::get_data_directory,
     error::{CredentialsError, Result},
 };
+
+const ACCOUNT_ID_FIELD: &str = "account_id";
+const VERIFIED_AT_FIELD: &str = "verified_at";
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct ProviderIdentity {
+    pub account_id: String,
+    #[cfg_attr(feature = "specta", specta(type = String))]
+    pub verified_at: Timestamp,
+}
+
+impl ProviderIdentity {
+    pub fn new(account_id: String) -> Self {
+        Self {
+            account_id,
+            verified_at: Timestamp::now(),
+        }
+    }
+
+    pub fn read_from_store(store: &CredentialStore, section: &str) -> Option<Self> {
+        let account_id = store.get(section, ACCOUNT_ID_FIELD)?;
+        let verified_at = store.get(section, VERIFIED_AT_FIELD)?.parse().ok()?;
+        Some(Self {
+            account_id: account_id.to_string(),
+            verified_at,
+        })
+    }
+
+    pub fn write_to_store(&self, store: &mut CredentialStore, section: &str) {
+        store.set(section, ACCOUNT_ID_FIELD, &self.account_id);
+        store.set(section, VERIFIED_AT_FIELD, &self.verified_at.to_string());
+    }
+}
 
 async fn get_credentials_path() -> Result<PathBuf> {
     let dir = get_data_directory()?;

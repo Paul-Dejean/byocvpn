@@ -56,6 +56,7 @@ fn build_specta_commands() -> Commands<tauri::Wry> {
     collect_commands![
         commands::get_credentials,
         commands::save_credentials,
+        commands::get_provider_identity,
         commands::delete_credentials,
         commands::verify_permissions,
         commands::spawn_instance,

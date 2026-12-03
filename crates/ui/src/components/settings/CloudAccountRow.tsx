@@ -1,7 +1,9 @@
 import { MoreHorizontal, Pencil, RefreshCw, Trash2 } from "lucide-react";
-import { CloudProviderName, ProviderCredentials } from "../../types";
+import { useQuery } from "@tanstack/react-query";
+import { CloudProviderName } from "../../types";
 import { PROVIDER_SETUP_GUIDES } from "../../constants/providerSetup";
-import { useProviderCredentials } from "../../hooks/useProviderCredentials";
+import { describeAccountIdentity } from "../../lib/accountIdentity";
+import { providerIdentityQueryOptions } from "../../queries/providerIdentity";
 import { ProviderListRow } from "../accounts/ProviderListRow";
 import { Button } from "../primitives/Button";
 import { IconButton } from "../primitives/IconButton";
@@ -28,8 +30,11 @@ export function CloudAccountRow({
   onEdit,
   onDelete,
 }: CloudAccountRowProps) {
-  const { credentials } = useProviderCredentials(provider, isConnected);
-  const identity = credentials ? describeIdentity(credentials) : null;
+  const { data: identity } = useQuery({
+    ...providerIdentityQueryOptions(provider),
+    enabled: isConnected,
+  });
+  const description = identity ? describeAccountIdentity(provider, identity) : "Connected";
 
   if (!isConnected) {
     return (
@@ -48,7 +53,7 @@ export function CloudAccountRow({
   return (
     <ProviderListRow
       provider={provider}
-      description={identity ?? "Connected"}
+      description={description}
       badge={
         <Tag tone="success" dot>
           Connected
@@ -105,26 +110,4 @@ export function CloudAccountRow({
       }
     />
   );
-}
-
-function describeIdentity(credentials: ProviderCredentials): string {
-  switch (credentials.provider) {
-    case CloudProviderName.Aws:
-      return `Access key ${maskMiddle(credentials.accessKeyId)}`;
-    case CloudProviderName.Oracle:
-      return `Tenancy in ${credentials.region}`;
-    case CloudProviderName.Gcp:
-      return `Project ${credentials.projectId}`;
-    case CloudProviderName.Azure:
-      return `Subscription ${maskMiddle(credentials.subscriptionId)}`;
-    default:
-      return "Connected";
-  }
-}
-
-function maskMiddle(value: string): string {
-  if (value.length <= 8) {
-    return value;
-  }
-  return `${value.slice(0, 4)}…${value.slice(-4)}`;
 }

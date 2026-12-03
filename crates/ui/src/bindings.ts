@@ -14,7 +14,11 @@ export const commands = {
 } & GcpCredentials | {
 	provider: "AZURE",
 } & AzureCredentials | null, ErrorPayload>(__TAURI_INVOKE("get_credentials", { provider })),
-	saveCredentials: (credentials: ProviderCredentials) => typedError<null, ErrorPayload>(__TAURI_INVOKE("save_credentials", { credentials })),
+	saveCredentials: (credentials: ProviderCredentials) => typedError<ProviderIdentity, ErrorPayload>(__TAURI_INVOKE("save_credentials", { credentials })),
+	getProviderIdentity: (provider: CloudProviderName) => typedError<{
+	accountId: string,
+	verifiedAt: string,
+} | null, ErrorPayload>(__TAURI_INVOKE("get_provider_identity", { provider })),
 	deleteCredentials: (provider: CloudProviderName) => typedError<null, ErrorPayload>(__TAURI_INVOKE("delete_credentials", { provider })),
 	verifyPermissions: (provider: CloudProviderName) => typedError<PermissionStatus[], ErrorPayload>(__TAURI_INVOKE("verify_permissions", { provider })),
 	spawnInstance: (region: string, provider: CloudProviderName, capacityMode: CapacityMode, onEvent: Channel<SpawnInstanceEvent>) => typedError<null, ErrorPayload>(__TAURI_INVOKE("spawn_instance", { region, provider, capacityMode, onEvent })),
@@ -187,6 +191,11 @@ export type ProviderCredentials = {
 } & GcpCredentials | {
 	provider: "AZURE",
 } & AzureCredentials;
+
+export type ProviderIdentity = {
+	accountId: string,
+	verifiedAt: string,
+};
 
 export type ProvisionAccountEvent = { kind: "STARTED"; jobId: string; steps: JobStep[] } | { kind: "PROGRESS"; stepId: string; status: JobStepStatus; error: ErrorPayload | null } | { kind: "COMPLETE"; provider: CloudProviderName } | { kind: "FAILED"; error: ErrorPayload };
 

@@ -7,6 +7,7 @@ import {
   ConnectedInstance,
   InstanceInfo,
   ProviderCredentials,
+  ProviderIdentity,
   SpawnInstanceEvent,
   SpawnJobState,
   UiPreferences,
@@ -60,6 +61,8 @@ function handlePreviewCommand(command: string, args?: InvokeArgs): unknown {
   switch (command) {
     case "get_credentials":
       return buildPreviewCredentials(readProviderArgument(commandArgs));
+    case "get_provider_identity":
+      return buildPreviewIdentity(readProviderArgument(commandArgs));
     case "has_profile":
       return true;
     case "list_instances":
@@ -145,6 +148,19 @@ function buildPreviewCredentials(provider: CloudProviderName): ProviderCredentia
     fingerprint: "12:34:56:78:90:ab:cd:ef",
     privateKeyPem: "-----BEGIN PRIVATE KEY-----",
     region: "us-ashburn-1",
+  };
+}
+
+function buildPreviewIdentity(provider: CloudProviderName): ProviderIdentity | null {
+  if (!PREVIEW_CONFIGURED_PROVIDERS.includes(provider)) {
+    return null;
+  }
+  return {
+    accountId:
+      provider === "AWS"
+        ? "123456789012"
+        : "ocid1.tenancy.oc1..aaaaaaaabwqv3z7h4xk2mnp5r6s8t9u0v1w2x3y4z5a6b7c8d9e0f1g2h3",
+    verifiedAt: new Date(Date.now() - 2 * 60 * 1000).toISOString(),
   };
 }
 

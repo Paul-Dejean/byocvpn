@@ -1,15 +1,18 @@
 use std::fmt::{Debug, Formatter, Result as FmtResult};
 
-use byocvpn_aws::AwsCredentials;
+use byocvpn_aws::{AwsCredentials, resolve_account_id};
 use byocvpn_azure::AzureCredentials;
 use byocvpn_core::{
     cloud_provider::CloudProviderName,
-    credentials::{CredentialStore, StoredCredentials},
+    credentials::{CredentialStore, ProviderIdentity, StoredCredentials},
     error::Result,
 };
 use byocvpn_gcp::GcpCredentials;
 use byocvpn_oracle::OracleCredentials;
 use serde::{Deserialize, Serialize};
+use tracing::info;
+
+use crate::stored_credentials_factory::ensure_cloud_relay_is_reachable;
 
 #[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
@@ -23,13 +26,7 @@ pub enum ProviderCredentials {
 
 impl Debug for ProviderCredentials {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> FmtResult {
-        let provider = match self {
-            Self::Aws(_) => CloudProviderName::Aws,
-            Self::Oracle(_) => CloudProviderName::Oracle,
-            Self::Gcp(_) => CloudProviderName::Gcp,
-            Self::Azure(_) => CloudProviderName::Azure,
-        };
-        write!(formatter, "ProviderCredentials({provider})")
+        write!(formatter, "ProviderCredentials({})", self.provider())
     }
 }
 
@@ -44,7 +41,8 @@ impl ProviderCredentials {
         }
     }
 
-    pub async fn save(&self) -> Result<()> {
+    pub async fn save(&self) -> Result<ProviderIdentity> {
+        let identity = self.resolve_identity().await?;
         let mut store = CredentialStore::load().await?;
         match self {
             Self::Aws(credentials) => credentials.write_to_store(&mut store),
@@ -52,18 +50,58 @@ impl ProviderCredentials {
             Self::Gcp(credentials) => credentials.write_to_store(&mut store),
             Self::Azure(credentials) => credentials.write_to_store(&mut store),
         }
-        store.save()
+        identity.write_to_store(&mut store, self.section());
+        store.save()?;
+        info!(provider = %self.provider(), account_id = %identity.account_id, "credentials saved");
+        Ok(identity)
+    }
+
+    pub async fn load_identity(provider: CloudProviderName) -> Result<Option<ProviderIdentity>> {
+        let store = CredentialStore::load().await?;
+        Ok(ProviderIdentity::read_from_store(
+            &store,
+            get_credentials_section(provider),
+        ))
     }
 
     pub async fn delete(provider: CloudProviderName) -> Result<()> {
         let mut store = CredentialStore::load().await?;
-        let section = match provider {
-            CloudProviderName::Aws => AwsCredentials::CREDENTIALS_SECTION,
-            CloudProviderName::Oracle => OracleCredentials::CREDENTIALS_SECTION,
-            CloudProviderName::Gcp => GcpCredentials::CREDENTIALS_SECTION,
-            CloudProviderName::Azure => AzureCredentials::CREDENTIALS_SECTION,
-        };
-        store.delete_section(section);
+        store.delete_section(get_credentials_section(provider));
         store.save()
+    }
+
+    pub const fn provider(&self) -> CloudProviderName {
+        match self {
+            Self::Aws(_) => CloudProviderName::Aws,
+            Self::Oracle(_) => CloudProviderName::Oracle,
+            Self::Gcp(_) => CloudProviderName::Gcp,
+            Self::Azure(_) => CloudProviderName::Azure,
+        }
+    }
+
+    const fn section(&self) -> &'static str {
+        get_credentials_section(self.provider())
+    }
+
+    async fn resolve_identity(&self) -> Result<ProviderIdentity> {
+        let account_id = match self {
+            Self::Aws(credentials) => {
+                ensure_cloud_relay_is_reachable().await?;
+                resolve_account_id(credentials).await?
+            }
+            Self::Oracle(credentials) => credentials.tenancy_ocid.clone(),
+            Self::Gcp(credentials) => credentials.project_id.clone(),
+            Self::Azure(credentials) => credentials.subscription_id.clone(),
+        };
+        Ok(ProviderIdentity::new(account_id))
+    }
+}
+
+const fn get_credentials_section(provider: CloudProviderName) -> &'static str {
+    match provider {
+        CloudProviderName::Aws => AwsCredentials::CREDENTIALS_SECTION,
+        CloudProviderName::Oracle => OracleCredentials::CREDENTIALS_SECTION,
+        CloudProviderName::Gcp => GcpCredentials::CREDENTIALS_SECTION,
+        CloudProviderName::Azure => AzureCredentials::CREDENTIALS_SECTION,
     }
 }

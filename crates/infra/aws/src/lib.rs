@@ -4,6 +4,7 @@ mod auth;
 mod client;
 mod credentials;
 mod error;
+mod identity;
 mod image;
 mod instance;
 mod network;
@@ -15,4 +16,5 @@ mod state;
 mod steps;
 
 pub use credentials::AwsCredentials;
+pub use identity::resolve_account_id;
 pub use provider::AwsProvider;

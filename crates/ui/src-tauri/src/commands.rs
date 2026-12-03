@@ -11,6 +11,7 @@ use byocvpn_core::{
     cloud_provider::{
         CapacityMode, CloudProviderName, InstanceInfo, PermissionStatus, PricingInfo, Region,
     },
+    credentials::ProviderIdentity,
     daemon_client,
     error::{ConfigurationError, CredentialsError, Error, Result},
     instances,
@@ -78,8 +79,16 @@ pub async fn get_credentials(provider: CloudProviderName) -> Result<Option<Provi
 
 #[tauri::command]
 #[specta::specta]
-pub async fn save_credentials(credentials: ProviderCredentials) -> Result<()> {
+pub async fn save_credentials(credentials: ProviderCredentials) -> Result<ProviderIdentity> {
     credentials.save().await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_provider_identity(
+    provider: CloudProviderName,
+) -> Result<Option<ProviderIdentity>> {
+    ProviderCredentials::load_identity(provider).await
 }
 
 #[tauri::command]
