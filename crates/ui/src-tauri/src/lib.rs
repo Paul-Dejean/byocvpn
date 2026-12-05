@@ -214,12 +214,4 @@ fn configure_certificate_directory() {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn export_bindings() -> Result<(), specta_typescript::Error> {
-        let specta_builder = build_specta_builder();
-        export_typescript_bindings(&specta_builder)
-    }
-}
+mod tests;

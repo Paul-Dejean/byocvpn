@@ -4,9 +4,6 @@ use std::{
     sync::Arc,
 };
 
-#[cfg(test)]
-use mockall::automock;
-
 #[derive(Debug, Clone)]
 pub struct CommandOutput {
     pub status: ExitStatus,
@@ -14,7 +11,6 @@ pub struct CommandOutput {
     pub stderr: String,
 }
 
-#[cfg_attr(test, automock)]
 pub trait CommandRunner: Send + Sync {
     fn run(&self, program: &str, arguments: &[String]) -> IoResult<CommandOutput>;
 }

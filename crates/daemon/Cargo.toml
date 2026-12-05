@@ -34,7 +34,8 @@ windows-sys = { workspace = true, features = [
 ] }
 
 [dev-dependencies]
-mockall = { workspace = true }
+boringtun = "0.7.1"
+pretty_assertions = { workspace = true }
 
 [lints]
 workspace = true

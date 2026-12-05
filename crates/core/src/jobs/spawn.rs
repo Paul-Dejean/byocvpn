@@ -329,26 +329,4 @@ impl KeyPair {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn spot_is_attempted_only_where_the_provider_offers_it() {
-        assert_eq!(
-            resolve_capacity_mode(CapacityMode::Spot, true),
-            CapacityMode::Spot
-        );
-        assert_eq!(
-            resolve_capacity_mode(CapacityMode::Spot, false),
-            CapacityMode::OnDemand
-        );
-    }
-
-    #[test]
-    fn a_regular_request_never_becomes_spot() {
-        assert_eq!(
-            resolve_capacity_mode(CapacityMode::OnDemand, true),
-            CapacityMode::OnDemand
-        );
-    }
-}
+mod tests;

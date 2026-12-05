@@ -1,0 +1,106 @@
+name: Test
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  HUSKY: 0
+
+jobs:
+  unit:
+    name: Unit tests on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            xdg-utils
+
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          cache: false
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+
+      - name: Create placeholder frontend build
+        run: mkdir -p crates/ui/dist
+
+      - name: Run the unit tests
+        run: cargo test --workspace --locked
+
+  daemon-integration:
+    name: Daemon integration tests on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          cache: false
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+
+      - name: Build the daemon and its integration tests
+        run: cargo test -p byocvpn_daemon --test integration --locked --no-run
+
+      - name: Run the integration tests against the real daemon
+        run: cargo test -p byocvpn_daemon --test integration --locked -- --ignored --test-threads=1
+
+      - name: Stop the daemon and reopen the firewall
+        if: always()
+        run: |
+          case "$RUNNER_OS" in
+            Windows)
+              taskkill //F //IM byocvpn_daemon.exe || true
+              ;;
+            macOS)
+              sudo pkill -x byocvpn_daemon || true
+              sudo pfctl -a byocvpn -F all || true
+              ;;
+            Linux)
+              sudo pkill -x byocvpn_daemon || true
+              for firewall_command in iptables ip6tables; do
+                sudo "$firewall_command" -D OUTPUT -j BYOCVPN_OUT || true
+                sudo "$firewall_command" -D INPUT -j BYOCVPN_IN || true
+                sudo "$firewall_command" -F BYOCVPN_OUT || true
+                sudo "$firewall_command" -X BYOCVPN_OUT || true
+                sudo "$firewall_command" -F BYOCVPN_IN || true
+                sudo "$firewall_command" -X BYOCVPN_IN || true
+              done
+              ;;
+          esac

@@ -3,13 +3,13 @@ use std::process::id as process_id;
 #[cfg(unix)]
 use byocvpn_core::error::DaemonError;
 use byocvpn_core::{
+    config::get_data_directory,
     daemon_client::{DaemonCommand, DaemonResponse},
     error::{Error, Result},
     ipc::{IpcSocket, socket_path},
     logging::{LoggingFormat, initialize_logging},
 };
 use serde_json::Value;
-#[cfg(unix)]
 use tokio::fs::create_dir_all;
 #[cfg(unix)]
 use tracing::debug;
@@ -39,6 +39,7 @@ pub async fn run_daemon() -> Result<()> {
             .map_err(DaemonError::Socket)?;
     }
 
+    ensure_data_directory_exists().await;
     restore_lockdown();
     let mut listener = IpcSocket::bind(socket_path.clone()).await?;
     drop(tokio::spawn(run_cloud_relay()));
@@ -119,75 +120,18 @@ async fn handle_command(command: DaemonCommand) -> Result<Value> {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use std::{error::Error as StdError, result::Result as StdResult};
-
-    use byocvpn_core::tunnel::{TunnelState, VpnStatus};
-
-    use super::*;
-
-    #[tokio::test]
-    async fn a_health_check_answers_ok_with_no_payload() -> StdResult<(), Box<dyn StdError>> {
-        let response = respond_to_line(r#"{"type":"health_check"}"#).await;
-
-        let DaemonResponse::Ok(payload) = response else {
-            return Err(format!("expected an ok response, got {response:?}").into());
-        };
-        assert_eq!(payload, Value::Null);
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn status_without_a_tunnel_reports_disconnected() -> StdResult<(), Box<dyn StdError>> {
-        let response = respond_to_line(r#"{"type":"status"}"#).await;
-
-        let DaemonResponse::Ok(payload) = response else {
-            return Err(format!("expected an ok response, got {response:?}").into());
-        };
-        let status: VpnStatus = serde_json::from_value(payload)?;
-        assert_eq!(status.state, TunnelState::Disconnected);
-        assert_eq!(status.instance, None);
-        assert_eq!(status.connected_at, None);
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn get_lockdown_reports_the_flag_held_in_memory() -> StdResult<(), Box<dyn StdError>> {
-        let response = respond_to_line(r#"{"type":"get_lockdown"}"#).await;
-
-        let DaemonResponse::Ok(payload) = response else {
-            return Err(format!("expected an ok response, got {response:?}").into());
-        };
-        assert_eq!(payload, Value::Bool(false));
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn an_unparsable_line_answers_an_error_instead_of_closing_the_stream()
-    -> StdResult<(), Box<dyn StdError>> {
-        let response = respond_to_line("not json at all").await;
-
-        let DaemonResponse::Err(payload) = response else {
-            return Err(format!("expected an error response, got {response:?}").into());
-        };
-        assert_ne!(payload.message, "");
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn an_unknown_command_answers_an_error() {
-        let response = respond_to_line(r#"{"type":"reboot"}"#).await;
-
-        assert!(matches!(response, DaemonResponse::Err(_)), "{response:?}");
-    }
-
-    #[test]
-    fn command_kinds_name_the_span() {
-        assert_eq!(describe_command(&DaemonCommand::Status), "status");
-        assert_eq!(
-            describe_command(&DaemonCommand::HealthCheck),
-            "health_check"
-        );
+async fn ensure_data_directory_exists() {
+    let data_directory = match get_data_directory() {
+        Ok(data_directory) => data_directory,
+        Err(error) => {
+            warn!(%error, "data directory not resolved");
+            return;
+        }
+    };
+    if let Err(error) = create_dir_all(&data_directory).await {
+        warn!(%error, path = %data_directory.display(), "failed to create the data directory");
     }
 }
+
+#[cfg(test)]
+mod tests;
