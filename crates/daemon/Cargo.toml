@@ -34,7 +34,7 @@ windows-sys = { workspace = true, features = [
 ] }
 
 [dev-dependencies]
-mockall = { workspace = true }
+pretty_assertions = { workspace = true }
 
 [lints]
 workspace = true

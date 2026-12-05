@@ -2,8 +2,6 @@ use std::{io::Result as IoResult, net::IpAddr};
 
 use async_trait::async_trait;
 use ipnet::IpNet;
-#[cfg(test)]
-use mockall::automock;
 use net_route::{Handle, Route};
 
 pub type SystemRouteTable = NetRouteTable;
@@ -20,7 +18,6 @@ pub struct RouteEntry {
     pub target: RouteTarget,
 }
 
-#[cfg_attr(test, automock)]
 #[async_trait]
 pub trait RouteTable: Send + Sync {
     async fn default_gateway(&self) -> IoResult<Option<IpAddr>>;
