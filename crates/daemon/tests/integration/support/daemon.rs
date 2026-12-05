@@ -1,0 +1,203 @@
+use std::{
+    env::temp_dir,
+    error::Error as StdError,
+    fs::{create_dir_all, remove_dir_all, remove_file},
+    io::Result as IoResult,
+    path::{Path, PathBuf},
+    process::{Child, Command, Stdio, id as process_id},
+    result::Result as StdResult,
+    sync::atomic::{AtomicU32, Ordering},
+    thread,
+    time::{Duration, Instant},
+};
+
+use byocvpn_core::{
+    config::get_data_directory,
+    daemon_client::{DaemonClient, DaemonCommand, IpcDaemonClient},
+};
+use serde_json::Value;
+use tokio::{
+    runtime::Builder as RuntimeBuilder,
+    sync::{Mutex, MutexGuard},
+    time::{sleep, timeout},
+};
+
+const DAEMON_BINARY: &str = env!("CARGO_BIN_EXE_byocvpn_daemon");
+const DAEMON_PROCESS_NAME: &str = "byocvpn_daemon";
+const STARTUP_TIMEOUT: Duration = Duration::from_secs(30);
+const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(10);
+const RESTORE_COMMAND_TIMEOUT: Duration = Duration::from_secs(15);
+const POLL_INTERVAL: Duration = Duration::from_millis(100);
+const LINUX_FIREWALL_TEARDOWN: [&[&str]; 6] = [
+    &["-D", "OUTPUT", "-j", "BYOCVPN_OUT"],
+    &["-D", "INPUT", "-j", "BYOCVPN_IN"],
+    &["-F", "BYOCVPN_OUT"],
+    &["-X", "BYOCVPN_OUT"],
+    &["-F", "BYOCVPN_IN"],
+    &["-X", "BYOCVPN_IN"],
+];
+
+static SINGLE_DAEMON: Mutex<()> = Mutex::const_new(());
+static NEXT_HOME_NUMBER: AtomicU32 = AtomicU32::new(0);
+
+pub struct RunningDaemon {
+    process: Child,
+    home_directory: PathBuf,
+    _single_daemon: MutexGuard<'static, ()>,
+}
+
+impl RunningDaemon {
+    pub async fn start() -> StdResult<Self, Box<dyn StdError>> {
+        let single_daemon = SINGLE_DAEMON.lock().await;
+        let home_directory = temp_dir().join(format!(
+            "byocvpn-integration-{}-{}",
+            process_id(),
+            NEXT_HOME_NUMBER.fetch_add(1, Ordering::SeqCst)
+        ));
+        create_dir_all(&home_directory)?;
+        stop_stale_daemon();
+        remove_state_left_in_the_real_home();
+
+        let mut daemon = Self {
+            process: spawn_daemon(&home_directory)?,
+            home_directory,
+            _single_daemon: single_daemon,
+        };
+        daemon.wait_until_listening().await?;
+        Ok(daemon)
+    }
+
+    pub async fn send(&self, command: DaemonCommand) -> StdResult<Value, Box<dyn StdError>> {
+        Ok(IpcDaemonClient.send_command(command).await?)
+    }
+
+    pub async fn restart_with_the_firewall_opened_by_hand(
+        &mut self,
+    ) -> StdResult<(), Box<dyn StdError>> {
+        stop_daemon_process(&mut self.process);
+        open_firewall_by_hand();
+        self.process = spawn_daemon(&self.home_directory)?;
+        self.wait_until_listening().await
+    }
+
+    async fn wait_until_listening(&mut self) -> StdResult<(), Box<dyn StdError>> {
+        let deadline = Instant::now() + STARTUP_TIMEOUT;
+        while Instant::now() < deadline {
+            if let Some(status) = self.process.try_wait()? {
+                return Err(format!("the daemon exited during startup with {status}").into());
+            }
+            if IpcDaemonClient.is_daemon_running().await {
+                return Ok(());
+            }
+            sleep(POLL_INTERVAL).await;
+        }
+        Err("the daemon did not start listening in time".into())
+    }
+}
+
+impl Drop for RunningDaemon {
+    fn drop(&mut self) {
+        ask_daemon_to_restore_the_machine();
+        stop_daemon_process(&mut self.process);
+        open_firewall_by_hand();
+        drop(remove_dir_all(&self.home_directory));
+    }
+}
+
+fn spawn_daemon(home_directory: &Path) -> IoResult<Child> {
+    let mut command = if cfg!(windows) {
+        Command::new(DAEMON_BINARY)
+    } else {
+        let mut command = Command::new("sudo");
+        command
+            .arg("-n")
+            .arg("env")
+            .arg(format!("HOME={}", home_directory.display()))
+            .arg("RUST_LOG=info")
+            .arg(DAEMON_BINARY);
+        command
+    };
+    command.env("RUST_LOG", "info").stdin(Stdio::null()).spawn()
+}
+
+fn stop_stale_daemon() {
+    if cfg!(unix) {
+        run_ignoring_failure("sudo", &["-n", "pkill", "-x", DAEMON_PROCESS_NAME]);
+    }
+}
+
+fn remove_state_left_in_the_real_home() {
+    if !cfg!(windows) {
+        return;
+    }
+    if let Ok(data_directory) = get_data_directory() {
+        drop(remove_file(data_directory.join("lockdown.json")));
+        drop(remove_file(data_directory.join("session.json")));
+    }
+}
+
+fn ask_daemon_to_restore_the_machine() {
+    let restoration = thread::spawn(|| {
+        let Ok(runtime) = RuntimeBuilder::new_current_thread().enable_all().build() else {
+            return;
+        };
+        runtime.block_on(async {
+            drop(
+                timeout(
+                    RESTORE_COMMAND_TIMEOUT,
+                    IpcDaemonClient.send_command(DaemonCommand::Disconnect),
+                )
+                .await,
+            );
+            drop(
+                timeout(
+                    RESTORE_COMMAND_TIMEOUT,
+                    IpcDaemonClient.send_command(DaemonCommand::SetLockdown { enabled: false }),
+                )
+                .await,
+            );
+        });
+    });
+    drop(restoration.join());
+}
+
+fn stop_daemon_process(process: &mut Child) {
+    if cfg!(windows) {
+        drop(process.kill());
+    } else {
+        run_ignoring_failure("sudo", &["-n", "pkill", "-x", DAEMON_PROCESS_NAME]);
+    }
+    let deadline = Instant::now() + SHUTDOWN_TIMEOUT;
+    while Instant::now() < deadline {
+        if !matches!(process.try_wait(), Ok(None)) {
+            return;
+        }
+        thread::sleep(POLL_INTERVAL);
+    }
+}
+
+fn open_firewall_by_hand() {
+    if cfg!(target_os = "macos") {
+        run_ignoring_failure("sudo", &["-n", "pfctl", "-a", "byocvpn", "-F", "all"]);
+    }
+    if cfg!(target_os = "linux") {
+        for firewall_command in ["iptables", "ip6tables"] {
+            for teardown_step in LINUX_FIREWALL_TEARDOWN {
+                let mut arguments = vec!["-n", firewall_command];
+                arguments.extend_from_slice(teardown_step);
+                run_ignoring_failure("sudo", &arguments);
+            }
+        }
+    }
+}
+
+fn run_ignoring_failure(program: &str, arguments: &[&str]) {
+    drop(
+        Command::new(program)
+            .args(arguments)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status(),
+    );
+}

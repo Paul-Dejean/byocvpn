@@ -1117,6 +1117,7 @@ version = "0.1.33"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
+ "boringtun",
  "byocvpn_core",
  "futures",
  "hickory-resolver",

@@ -3,13 +3,13 @@ use std::process::id as process_id;
 #[cfg(unix)]
 use byocvpn_core::error::DaemonError;
 use byocvpn_core::{
+    config::get_data_directory,
     daemon_client::{DaemonCommand, DaemonResponse},
     error::{Error, Result},
     ipc::{IpcSocket, socket_path},
     logging::{LoggingFormat, initialize_logging},
 };
 use serde_json::Value;
-#[cfg(unix)]
 use tokio::fs::create_dir_all;
 #[cfg(unix)]
 use tracing::debug;
@@ -39,6 +39,7 @@ pub async fn run_daemon() -> Result<()> {
             .map_err(DaemonError::Socket)?;
     }
 
+    ensure_data_directory_exists().await;
     restore_lockdown();
     let mut listener = IpcSocket::bind(socket_path.clone()).await?;
     drop(tokio::spawn(run_cloud_relay()));
@@ -116,6 +117,19 @@ async fn handle_command(command: DaemonCommand) -> Result<Value> {
             Ok(Value::Null)
         }
         DaemonCommand::GetLockdown => Ok(Value::Bool(is_lockdown_enabled())),
+    }
+}
+
+async fn ensure_data_directory_exists() {
+    let data_directory = match get_data_directory() {
+        Ok(data_directory) => data_directory,
+        Err(error) => {
+            warn!(%error, "data directory not resolved");
+            return;
+        }
+    };
+    if let Err(error) = create_dir_all(&data_directory).await {
+        warn!(%error, path = %data_directory.display(), "failed to create the data directory");
     }
 }
 
