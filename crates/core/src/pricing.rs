@@ -166,39 +166,4 @@ const fn select_cache_max_age(capacity_mode: CapacityMode) -> SignedDuration {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn on_demand_entries_keep_the_key_they_had_before_spot_existed() {
-        assert_eq!(
-            build_cache_key(
-                CloudProviderName::Aws,
-                "eu-west-3",
-                "t3.micro",
-                CapacityMode::OnDemand
-            ),
-            "aws/eu-west-3/t3.micro"
-        );
-    }
-
-    #[test]
-    fn spot_prices_are_cached_apart_from_on_demand_prices() {
-        assert_eq!(
-            build_cache_key(
-                CloudProviderName::Gcp,
-                "europe-west9",
-                "e2-micro",
-                CapacityMode::Spot
-            ),
-            "gcp/europe-west9/e2-micro/spot"
-        );
-    }
-
-    #[test]
-    fn spot_prices_expire_sooner_than_on_demand_prices() {
-        assert!(
-            select_cache_max_age(CapacityMode::Spot) < select_cache_max_age(CapacityMode::OnDemand)
-        );
-    }
-}
+mod tests;
