@@ -1,5 +1,5 @@
 use std::{
-    io::Result as IoResult,
+    io::{Error as IoError, ErrorKind, Result as IoResult},
     net::{IpAddr, Ipv4Addr, UdpSocket as StdUdpSocket},
     time::Duration,
 };
@@ -11,11 +11,14 @@ use tokio::{
     time::timeout,
 };
 
+use super::commands::{run_as_root, run_ignoring_failure};
+
 const INTERNET_PROBE_ADDRESS: &str = "1.1.1.1:443";
 const INTERNET_PROBE_TIMEOUT: Duration = Duration::from_secs(4);
 const NAME_RESOLUTION_TIMEOUT: Duration = Duration::from_secs(8);
 const RELAY_TIMEOUT: Duration = Duration::from_secs(20);
 const HTTPS_PORT: u16 = 443;
+const MACOS_SERVER_ADDRESS: &str = "10.99.99.1";
 const RELAY_STATUS_LINE_LENGTH: usize = 12;
 
 pub async fn can_reach_the_internet() -> bool {
@@ -52,7 +55,28 @@ pub async fn request_relay_tunnel(target: &str) -> IoResult<String> {
     timeout(RELAY_TIMEOUT, exchange).await?
 }
 
-pub fn find_primary_address() -> IoResult<IpAddr> {
+pub fn prepare_wireguard_server_address() -> IoResult<IpAddr> {
+    if !cfg!(target_os = "macos") {
+        return find_primary_address();
+    }
+    run_ignoring_failure(
+        "sudo",
+        &["-n", "ifconfig", "lo0", "-alias", MACOS_SERVER_ADDRESS],
+    );
+    run_as_root(&[
+        "ifconfig",
+        "lo0",
+        "alias",
+        MACOS_SERVER_ADDRESS,
+        "netmask",
+        "255.255.255.255",
+    ])?;
+    MACOS_SERVER_ADDRESS
+        .parse()
+        .map_err(|error| IoError::new(ErrorKind::InvalidInput, error))
+}
+
+fn find_primary_address() -> IoResult<IpAddr> {
     let socket = StdUdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0))?;
     socket.connect(INTERNET_PROBE_ADDRESS)?;
     Ok(socket.local_addr()?.ip())

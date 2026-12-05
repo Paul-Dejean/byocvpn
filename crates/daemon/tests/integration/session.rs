@@ -15,7 +15,13 @@ use crate::support::{
 };
 
 fn build_connect_command(peer: &WireguardPeer) -> StdResult<DaemonCommand, Box<dyn StdError>> {
-    Ok(DaemonCommand::Connect(Box::new(VpnConnectParams {
+    Ok(DaemonCommand::Connect(Box::new(build_connect_params(
+        peer,
+    )?)))
+}
+
+fn build_connect_params(peer: &WireguardPeer) -> StdResult<VpnConnectParams, Box<dyn StdError>> {
+    Ok(VpnConnectParams {
         instance_id: "i-0123456789abcdef0".to_string(),
         private_key: WireguardPeer::client_private_key(),
         public_key: WireguardPeer::public_key(),
@@ -27,7 +33,7 @@ fn build_connect_command(peer: &WireguardPeer) -> StdResult<DaemonCommand, Box<d
         provider: CloudProviderName::Aws,
         public_ip_v4: Some("203.0.113.10".to_string()),
         public_ip_v6: None,
-    })))
+    })
 }
 
 #[tokio::test]
@@ -231,5 +237,130 @@ async fn keeps_other_programs_off_the_internet_when_disconnected_under_lockdown(
 
     // Then
     assert!(!can_reach_the_internet().await);
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "starts the real daemon as root and changes the machine's firewall, routes and DNS"]
+async fn keeps_other_programs_off_the_internet_when_the_server_forwards_nothing()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let daemon = RunningDaemon::start().await?;
+    let peer = WireguardPeer::start().await?;
+
+    // When
+    daemon.send(build_connect_command(&peer)?).await?;
+
+    // Then
+    assert!(!can_reach_the_internet().await);
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "starts the real daemon as root and changes the machine's firewall, routes and DNS"]
+async fn rejects_the_connect_when_the_private_key_is_too_short() -> StdResult<(), Box<dyn StdError>>
+{
+    // Given
+    let daemon = RunningDaemon::start().await?;
+    let peer = WireguardPeer::start().await?;
+    let connect_with_a_short_key = DaemonCommand::Connect(Box::new(VpnConnectParams {
+        private_key: vec![0x11; 31],
+        ..build_connect_params(&peer)?
+    }));
+
+    // When
+    let message = daemon
+        .send(connect_with_a_short_key)
+        .await
+        .err()
+        .map_or_else(String::new, |error| error.to_string());
+
+    // Then
+    assert_eq!(
+        message,
+        "invalid value for private_key: key must be exactly 32 bytes"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "starts the real daemon as root and changes the machine's firewall, routes and DNS"]
+async fn is_blocked_when_connect_fails_after_the_firewall_closed()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let daemon = RunningDaemon::start().await?;
+    let peer = WireguardPeer::start().await?;
+    let connect_with_a_short_key = DaemonCommand::Connect(Box::new(VpnConnectParams {
+        private_key: vec![0x11; 31],
+        ..build_connect_params(&peer)?
+    }));
+
+    // When
+    drop(daemon.send(connect_with_a_short_key).await);
+
+    // Then
+    assert_eq!(daemon.read_state().await?, TunnelState::Blocked);
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "starts the real daemon as root and changes the machine's firewall, routes and DNS"]
+async fn keeps_other_programs_off_the_internet_when_connect_fails_after_the_firewall_closed()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let daemon = RunningDaemon::start().await?;
+    let peer = WireguardPeer::start().await?;
+    let connect_with_a_short_key = DaemonCommand::Connect(Box::new(VpnConnectParams {
+        private_key: vec![0x11; 31],
+        ..build_connect_params(&peer)?
+    }));
+
+    // When
+    drop(daemon.send(connect_with_a_short_key).await);
+
+    // Then
+    assert!(!can_reach_the_internet().await);
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "starts the real daemon as root and changes the machine's firewall, routes and DNS"]
+async fn lets_other_programs_reach_the_internet_again_when_a_blocked_session_is_disconnected()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let daemon = RunningDaemon::start().await?;
+    let peer = WireguardPeer::start().await?;
+    let connect_with_a_short_key = DaemonCommand::Connect(Box::new(VpnConnectParams {
+        private_key: vec![0x11; 31],
+        ..build_connect_params(&peer)?
+    }));
+    drop(daemon.send(connect_with_a_short_key).await);
+
+    // When
+    daemon.send(DaemonCommand::Disconnect).await?;
+
+    // Then
+    assert!(can_reach_the_internet().await);
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "starts the real daemon as root and changes the machine's firewall, routes and DNS"]
+async fn is_connected_when_connect_is_sent_again_after_a_failed_connect()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let daemon = RunningDaemon::start().await?;
+    let peer = WireguardPeer::start().await?;
+    let connect_with_a_short_key = DaemonCommand::Connect(Box::new(VpnConnectParams {
+        private_key: vec![0x11; 31],
+        ..build_connect_params(&peer)?
+    }));
+    drop(daemon.send(connect_with_a_short_key).await);
+
+    // When
+    daemon.send(build_connect_command(&peer)?).await?;
+
+    // Then
+    assert_eq!(daemon.read_state().await?, TunnelState::Connected);
     Ok(())
 }

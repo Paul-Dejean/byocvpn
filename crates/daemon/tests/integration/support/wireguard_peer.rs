@@ -5,6 +5,7 @@ use std::{
     time::Duration,
 };
 
+use base64::{Engine, engine::general_purpose::STANDARD};
 use boringtun::{
     noise::{Tunn, TunnResult},
     x25519::{PublicKey, StaticSecret},
@@ -16,7 +17,7 @@ use tokio::{
     time::{Instant, sleep},
 };
 
-use super::network::find_primary_address;
+use super::network::prepare_wireguard_server_address;
 
 const CLIENT_PRIVATE_KEY: [u8; 32] = [0x11; 32];
 const SERVER_PRIVATE_KEY: [u8; 32] = [0x22; 32];
@@ -43,7 +44,7 @@ pub struct WireguardPeer {
 
 impl WireguardPeer {
     pub async fn start() -> IoResult<Self> {
-        let endpoint = SocketAddr::new(find_primary_address()?, WIREGUARD_PORT);
+        let endpoint = SocketAddr::new(prepare_wireguard_server_address()?, WIREGUARD_PORT);
         let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, WIREGUARD_PORT)).await?;
         let observations = Arc::new(Mutex::new(Observations::default()));
         let serving = tokio::spawn(serve(socket, Arc::clone(&observations)));
@@ -66,6 +67,15 @@ impl WireguardPeer {
         PublicKey::from(&StaticSecret::from(SERVER_PRIVATE_KEY))
             .as_bytes()
             .to_vec()
+    }
+
+    pub fn build_client_config(&self) -> String {
+        format!(
+            "[Interface]\nPrivateKey = {}\nAddress = 10.66.66.2/24, fd42:42:42::2/64\nDNS = 10.66.66.1\n\n[Peer]\nPublicKey = {}\nEndpoint = {}\n",
+            STANDARD.encode(CLIENT_PRIVATE_KEY),
+            STANDARD.encode(Self::public_key()),
+            self.endpoint
+        )
     }
 
     pub async fn establishes_a_session(&self) -> bool {

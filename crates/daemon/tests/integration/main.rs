@@ -7,7 +7,12 @@
     reason = "the daemon must keep running until the assertions have looked at the machine"
 )]
 
+#[cfg(target_os = "linux")]
+mod leaks;
 mod lockdown;
 mod session;
+mod session_restore;
 mod startup;
 mod support;
+#[cfg(target_os = "linux")]
+mod tunnel_drop;

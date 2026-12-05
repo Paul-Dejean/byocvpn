@@ -1,8 +1,8 @@
 use std::{
     env::temp_dir,
     error::Error as StdError,
-    fs::{create_dir_all, remove_dir_all, remove_file},
-    io::Result as IoResult,
+    fs::{create_dir_all, remove_dir_all, remove_file, write},
+    io::{Error as IoError, Result as IoResult},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio, id as process_id},
     result::Result as StdResult,
@@ -14,19 +14,24 @@ use std::{
 use byocvpn_core::{
     config::get_data_directory,
     daemon_client::{DaemonClient, DaemonCommand, IpcDaemonClient},
+    tunnel::{TunnelState, VpnStatus},
 };
-use serde_json::Value;
+use serde_json::{Value, from_value};
 use tokio::{
     runtime::Builder as RuntimeBuilder,
     sync::{Mutex, MutexGuard},
     time::{sleep, timeout},
 };
 
+use super::commands::{run_as_root, run_ignoring_failure};
+
 const DAEMON_BINARY: &str = env!("CARGO_BIN_EXE_byocvpn_daemon");
 const DAEMON_PROCESS_NAME: &str = "byocvpn_daemon";
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(30);
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(10);
 const RESTORE_COMMAND_TIMEOUT: Duration = Duration::from_secs(15);
+#[cfg(target_os = "linux")]
+const STATE_TIMEOUT: Duration = Duration::from_secs(15);
 const POLL_INTERVAL: Duration = Duration::from_millis(100);
 const LINUX_FIREWALL_TEARDOWN: [&[&str]; 6] = [
     &["-D", "OUTPUT", "-j", "BYOCVPN_OUT"],
@@ -69,6 +74,56 @@ impl RunningDaemon {
 
     pub async fn send(&self, command: DaemonCommand) -> StdResult<Value, Box<dyn StdError>> {
         Ok(IpcDaemonClient.send_command(command).await?)
+    }
+
+    pub async fn read_state(&self) -> StdResult<TunnelState, Box<dyn StdError>> {
+        let status: VpnStatus = from_value(self.send(DaemonCommand::Status).await?)?;
+        Ok(status.state)
+    }
+
+    #[cfg(target_os = "linux")]
+    pub async fn read_state_once_it_leaves(
+        &self,
+        previous_state: TunnelState,
+    ) -> StdResult<TunnelState, Box<dyn StdError>> {
+        let deadline = Instant::now() + STATE_TIMEOUT;
+        while Instant::now() < deadline {
+            let state = self.read_state().await?;
+            if state != previous_state {
+                return Ok(state);
+            }
+            sleep(POLL_INTERVAL).await;
+        }
+        Ok(previous_state)
+    }
+
+    pub fn save_wireguard_config(&self, file_name: &str, content: &str) -> IoResult<()> {
+        if cfg!(windows) {
+            let configs_directory = get_data_directory()
+                .map_err(IoError::other)?
+                .join("configs");
+            create_dir_all(&configs_directory)?;
+            return write(configs_directory.join(file_name), content);
+        }
+        let staged_config = self.home_directory.join(file_name);
+        write(&staged_config, content)?;
+        let configs_directory = self.home_directory.join(".byocvpn").join("configs");
+        run_as_root(&["mkdir", "-p", &configs_directory.to_string_lossy()])?;
+        run_as_root(&[
+            "cp",
+            &staged_config.to_string_lossy(),
+            &configs_directory.join(file_name).to_string_lossy(),
+        ])
+    }
+
+    pub fn crash(&mut self) {
+        stop_daemon_process(&mut self.process);
+    }
+
+    pub async fn restart_after_a_crash(&mut self) -> StdResult<(), Box<dyn StdError>> {
+        stop_daemon_process(&mut self.process);
+        self.process = spawn_daemon(&self.home_directory)?;
+        self.wait_until_listening().await
     }
 
     pub async fn restart_with_the_firewall_opened_by_hand(
@@ -122,7 +177,7 @@ fn spawn_daemon(home_directory: &Path) -> IoResult<Child> {
 
 fn stop_stale_daemon() {
     if cfg!(unix) {
-        run_ignoring_failure("sudo", &["-n", "pkill", "-x", DAEMON_PROCESS_NAME]);
+        run_ignoring_failure("sudo", &["-n", "pkill", "-KILL", "-x", DAEMON_PROCESS_NAME]);
     }
 }
 
@@ -133,6 +188,7 @@ fn remove_state_left_in_the_real_home() {
     if let Ok(data_directory) = get_data_directory() {
         drop(remove_file(data_directory.join("lockdown.json")));
         drop(remove_file(data_directory.join("session.json")));
+        drop(remove_dir_all(data_directory.join("configs")));
     }
 }
 
@@ -165,7 +221,7 @@ fn stop_daemon_process(process: &mut Child) {
     if cfg!(windows) {
         drop(process.kill());
     } else {
-        run_ignoring_failure("sudo", &["-n", "pkill", "-x", DAEMON_PROCESS_NAME]);
+        run_ignoring_failure("sudo", &["-n", "pkill", "-KILL", "-x", DAEMON_PROCESS_NAME]);
     }
     let deadline = Instant::now() + SHUTDOWN_TIMEOUT;
     while Instant::now() < deadline {
@@ -189,15 +245,4 @@ fn open_firewall_by_hand() {
             }
         }
     }
-}
-
-fn run_ignoring_failure(program: &str, arguments: &[&str]) {
-    drop(
-        Command::new(program)
-            .args(arguments)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status(),
-    );
 }
