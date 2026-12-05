@@ -1,11 +1,12 @@
 use std::{error::Error as StdError, result::Result as StdResult};
 
 use byocvpn_core::daemon_client::DaemonCommand;
-use pretty_assertions::assert_eq;
+use pretty_assertions::{assert_eq, assert_ne};
 use serde_json::json;
 
 use crate::support::{
     daemon::RunningDaemon,
+    machine::read_kill_switch_rules,
     network::{can_reach_the_internet, request_relay_tunnel},
 };
 
@@ -128,5 +129,41 @@ async fn is_still_reported_as_enabled_when_the_daemon_restarts() -> StdResult<()
 
     // Then
     assert_eq!(lockdown, json!(true));
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "starts the real daemon as root and changes the machine's firewall, routes and DNS"]
+async fn installs_kill_switch_rules_when_lockdown_is_enabled() -> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let daemon = RunningDaemon::start().await?;
+
+    // When
+    daemon
+        .send(DaemonCommand::SetLockdown { enabled: true })
+        .await?;
+
+    // Then
+    assert_ne!(read_kill_switch_rules()?, Vec::<String>::new());
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "starts the real daemon as root and changes the machine's firewall, routes and DNS"]
+async fn removes_every_kill_switch_rule_when_lockdown_is_disabled()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let daemon = RunningDaemon::start().await?;
+    daemon
+        .send(DaemonCommand::SetLockdown { enabled: true })
+        .await?;
+
+    // When
+    daemon
+        .send(DaemonCommand::SetLockdown { enabled: false })
+        .await?;
+
+    // Then
+    assert_eq!(read_kill_switch_rules()?, Vec::<String>::new());
     Ok(())
 }

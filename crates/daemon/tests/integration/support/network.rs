@@ -18,7 +18,7 @@ const INTERNET_PROBE_TIMEOUT: Duration = Duration::from_secs(4);
 const NAME_RESOLUTION_TIMEOUT: Duration = Duration::from_secs(8);
 const RELAY_TIMEOUT: Duration = Duration::from_secs(20);
 const HTTPS_PORT: u16 = 443;
-const MACOS_SERVER_ADDRESS: &str = "10.99.99.1";
+pub const MACOS_SERVER_ADDRESS: &str = "10.99.99.1";
 const RELAY_STATUS_LINE_LENGTH: usize = 12;
 
 pub async fn can_reach_the_internet() -> bool {

@@ -1,7 +1,7 @@
 use std::{
     env::temp_dir,
     error::Error as StdError,
-    fs::{create_dir_all, remove_dir_all, remove_file, write},
+    fs::{copy, create_dir_all, remove_dir_all, remove_file, write},
     io::{Error as IoError, Result as IoResult},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio, id as process_id},
@@ -27,6 +27,10 @@ use super::commands::{run_as_root, run_ignoring_failure};
 
 const DAEMON_BINARY: &str = env!("CARGO_BIN_EXE_byocvpn_daemon");
 const DAEMON_PROCESS_NAME: &str = "byocvpn_daemon";
+const VENDORED_WINTUN: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../vendor/wintun/wintun.dll"
+);
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(30);
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(10);
 const RESTORE_COMMAND_TIMEOUT: Duration = Duration::from_secs(15);
@@ -61,6 +65,7 @@ impl RunningDaemon {
         ));
         create_dir_all(&home_directory)?;
         stop_stale_daemon();
+        place_wintun_next_to_the_daemon();
         remove_state_left_in_the_real_home();
 
         let mut daemon = Self {
@@ -173,6 +178,15 @@ fn spawn_daemon(home_directory: &Path) -> IoResult<Child> {
         command
     };
     command.env("RUST_LOG", "info").stdin(Stdio::null()).spawn()
+}
+
+fn place_wintun_next_to_the_daemon() {
+    if !cfg!(windows) {
+        return;
+    }
+    if let Some(daemon_directory) = Path::new(DAEMON_BINARY).parent() {
+        drop(copy(VENDORED_WINTUN, daemon_directory.join("wintun.dll")));
+    }
 }
 
 fn stop_stale_daemon() {

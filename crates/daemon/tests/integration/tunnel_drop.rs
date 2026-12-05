@@ -1,32 +1,13 @@
 use std::{error::Error as StdError, result::Result as StdResult};
 
-use byocvpn_core::{
-    cloud_provider::CloudProviderName,
-    daemon_client::{DaemonCommand, VpnConnectParams},
-    tunnel::TunnelState,
-};
+use byocvpn_core::{daemon_client::DaemonCommand, tunnel::TunnelState};
 use pretty_assertions::assert_eq;
 
 use crate::support::{
-    daemon::RunningDaemon, linux_network::delete_interface_with_address,
-    network::can_reach_the_internet, wireguard_peer::WireguardPeer,
+    connect_command::build_connect_command, daemon::RunningDaemon,
+    linux_network::delete_interface_with_address, network::can_reach_the_internet,
+    wireguard_peer::WireguardPeer,
 };
-
-fn build_connect_command(peer: &WireguardPeer) -> StdResult<DaemonCommand, Box<dyn StdError>> {
-    Ok(DaemonCommand::Connect(Box::new(VpnConnectParams {
-        instance_id: "i-0123456789abcdef0".to_string(),
-        private_key: WireguardPeer::client_private_key(),
-        public_key: WireguardPeer::public_key(),
-        server_endpoint: peer.endpoint(),
-        private_ipv4: "10.66.66.2/24".parse()?,
-        private_ipv6: "fd42:42:42::2/64".parse()?,
-        dns_servers: vec!["10.66.66.1".to_string()],
-        region: "eu-west-3".to_string(),
-        provider: CloudProviderName::Aws,
-        public_ip_v4: Some("203.0.113.10".to_string()),
-        public_ip_v6: None,
-    })))
-}
 
 #[tokio::test]
 #[ignore = "starts the real daemon as root and changes the machine's firewall, routes and DNS"]

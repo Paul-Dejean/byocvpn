@@ -4,7 +4,9 @@ use byocvpn_core::daemon_client::DaemonCommand;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 
-use crate::support::{daemon::RunningDaemon, network::can_reach_the_internet};
+use crate::support::{
+    daemon::RunningDaemon, machine::read_kill_switch_rules, network::can_reach_the_internet,
+};
 
 #[tokio::test]
 #[ignore = "starts the real daemon as root and changes the machine's firewall"]
@@ -70,5 +72,20 @@ async fn leaves_the_internet_reachable_when_the_daemon_has_just_started()
 
     // Then
     assert!(is_reachable);
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "starts the real daemon as root and changes the machine's firewall, routes and DNS"]
+async fn no_kill_switch_rule_is_installed_when_the_daemon_has_just_started()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let _daemon = RunningDaemon::start().await?;
+
+    // When
+    let rules = read_kill_switch_rules()?;
+
+    // Then
+    assert_eq!(rules, Vec::<String>::new());
     Ok(())
 }

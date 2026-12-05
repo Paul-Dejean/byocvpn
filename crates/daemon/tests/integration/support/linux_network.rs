@@ -7,12 +7,14 @@ use std::{
 
 use tokio::{net::TcpSocket, time::timeout};
 
+use super::commands::read_output;
+
 const INTERNET_PROBE_ADDRESS: SocketAddr =
     SocketAddr::new(IpAddr::V4(Ipv4Addr::new(1, 1, 1, 1)), 443);
 const INTERNET_PROBE_TIMEOUT: Duration = Duration::from_secs(4);
 
 pub fn find_physical_interface() -> IoResult<String> {
-    let route = read_command_output("ip", &["-o", "route", "get", "1.1.1.1"])?;
+    let route = read_output("ip", &["-o", "route", "get", "1.1.1.1"])?;
     let mut words = route.split_whitespace();
     words
         .find(|word| *word == "dev")
@@ -37,7 +39,7 @@ pub async fn can_reach_the_internet_through(interface_name: &str) -> IoResult<bo
 }
 
 pub fn delete_interface_with_address(address: &str) -> IoResult<()> {
-    let addresses = read_command_output("ip", &["-o", "-4", "addr", "show"])?;
+    let addresses = read_output("ip", &["-o", "-4", "addr", "show"])?;
     let address_prefix = format!("{address}/");
     let interface_name = addresses
         .lines()
@@ -58,12 +60,4 @@ pub fn delete_interface_with_address(address: &str) -> IoResult<()> {
             "ip link delete {interface_name} exited with {status}"
         )))
     }
-}
-
-fn read_command_output(program: &str, arguments: &[&str]) -> IoResult<String> {
-    let output = Command::new(program)
-        .args(arguments)
-        .stdin(Stdio::null())
-        .output()?;
-    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }

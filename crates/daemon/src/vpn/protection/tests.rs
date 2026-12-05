@@ -205,6 +205,10 @@ fn rejects_the_lockdown_change_when_it_cannot_be_persisted() {
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "the exit status text differs on Windows, where no firewall command is run"
+)]
 fn reports_the_failure_when_the_firewall_rejects_a_lockdown_change() {
     // Given
     let firewall = InMemoryFirewall::new();
@@ -248,6 +252,10 @@ fn closes_the_firewall_around_the_tunnel_when_a_session_is_protected()
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "the exit status text differs on Windows, where no firewall command is run"
+)]
 fn refuses_to_start_the_session_when_the_firewall_cannot_protect_it() {
     // Given
     let firewall = InMemoryFirewall::new();

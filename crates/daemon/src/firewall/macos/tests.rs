@@ -210,6 +210,10 @@ fn closes_the_firewall_when_pf_is_already_enabled() -> StdResult<(), Box<dyn Std
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "the exit status text differs on Windows, where no firewall command is run"
+)]
 fn fails_to_close_when_pfctl_rejects_the_anchor() {
     // Given
     let runner = ScriptedCommandRunner::new().with_rejection(
@@ -296,6 +300,10 @@ fn leaves_pf_conf_alone_when_opening_a_firewall_that_was_never_closed()
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "the exit status text differs on Windows, where no firewall command is run"
+)]
 fn fails_to_open_and_keeps_pf_conf_when_pfctl_cannot_flush_the_anchor() {
     // Given
     let runner =

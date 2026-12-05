@@ -1,40 +1,19 @@
 use std::{error::Error as StdError, result::Result as StdResult};
 
 use byocvpn_core::{
-    cloud_provider::CloudProviderName,
     daemon_client::{DaemonCommand, VpnConnectParams},
     tunnel::{TunnelMetrics, TunnelState, VpnStatus},
 };
-use pretty_assertions::assert_eq;
+use pretty_assertions::{assert_eq, assert_ne};
 use serde_json::{from_value, json};
 
 use crate::support::{
+    connect_command::{build_connect_command, build_connect_params},
     daemon::RunningDaemon,
+    machine::{is_routed_through_the_tunnel, read_dns_configuration, read_kill_switch_rules},
     network::{can_reach_the_internet, can_resolve, send_datagram},
     wireguard_peer::WireguardPeer,
 };
-
-fn build_connect_command(peer: &WireguardPeer) -> StdResult<DaemonCommand, Box<dyn StdError>> {
-    Ok(DaemonCommand::Connect(Box::new(build_connect_params(
-        peer,
-    )?)))
-}
-
-fn build_connect_params(peer: &WireguardPeer) -> StdResult<VpnConnectParams, Box<dyn StdError>> {
-    Ok(VpnConnectParams {
-        instance_id: "i-0123456789abcdef0".to_string(),
-        private_key: WireguardPeer::client_private_key(),
-        public_key: WireguardPeer::public_key(),
-        server_endpoint: peer.endpoint(),
-        private_ipv4: "10.66.66.2/24".parse()?,
-        private_ipv6: "fd42:42:42::2/64".parse()?,
-        dns_servers: vec!["10.66.66.1".to_string()],
-        region: "eu-west-3".to_string(),
-        provider: CloudProviderName::Aws,
-        public_ip_v4: Some("203.0.113.10".to_string()),
-        public_ip_v6: None,
-    })
-}
 
 #[tokio::test]
 #[ignore = "starts the real daemon as root and changes the machine's firewall, routes and DNS"]
@@ -171,77 +150,6 @@ async fn rejects_a_second_connect_when_a_tunnel_is_already_running()
 
 #[tokio::test]
 #[ignore = "starts the real daemon as root and changes the machine's firewall, routes and DNS"]
-async fn is_disconnected_when_disconnect_succeeds() -> StdResult<(), Box<dyn StdError>> {
-    // Given
-    let daemon = RunningDaemon::start().await?;
-    let peer = WireguardPeer::start().await?;
-    daemon.send(build_connect_command(&peer)?).await?;
-
-    // When
-    daemon.send(DaemonCommand::Disconnect).await?;
-
-    // Then
-    let status: VpnStatus = from_value(daemon.send(DaemonCommand::Status).await?)?;
-    assert_eq!(status.state, TunnelState::Disconnected);
-    Ok(())
-}
-
-#[tokio::test]
-#[ignore = "starts the real daemon as root and changes the machine's firewall, routes and DNS"]
-async fn lets_other_programs_reach_the_internet_directly_again_when_disconnected()
--> StdResult<(), Box<dyn StdError>> {
-    // Given
-    let daemon = RunningDaemon::start().await?;
-    let peer = WireguardPeer::start().await?;
-    daemon.send(build_connect_command(&peer)?).await?;
-
-    // When
-    daemon.send(DaemonCommand::Disconnect).await?;
-
-    // Then
-    assert!(can_reach_the_internet().await);
-    Ok(())
-}
-
-#[tokio::test]
-#[ignore = "starts the real daemon as root and changes the machine's firewall, routes and DNS"]
-async fn resolves_names_with_the_dns_of_the_machine_again_when_disconnected()
--> StdResult<(), Box<dyn StdError>> {
-    // Given
-    let daemon = RunningDaemon::start().await?;
-    let peer = WireguardPeer::start().await?;
-    daemon.send(build_connect_command(&peer)?).await?;
-
-    // When
-    daemon.send(DaemonCommand::Disconnect).await?;
-
-    // Then
-    assert!(can_resolve("github.com").await);
-    Ok(())
-}
-
-#[tokio::test]
-#[ignore = "starts the real daemon as root and changes the machine's firewall, routes and DNS"]
-async fn keeps_other_programs_off_the_internet_when_disconnected_under_lockdown()
--> StdResult<(), Box<dyn StdError>> {
-    // Given
-    let daemon = RunningDaemon::start().await?;
-    let peer = WireguardPeer::start().await?;
-    daemon
-        .send(DaemonCommand::SetLockdown { enabled: true })
-        .await?;
-    daemon.send(build_connect_command(&peer)?).await?;
-
-    // When
-    daemon.send(DaemonCommand::Disconnect).await?;
-
-    // Then
-    assert!(!can_reach_the_internet().await);
-    Ok(())
-}
-
-#[tokio::test]
-#[ignore = "starts the real daemon as root and changes the machine's firewall, routes and DNS"]
 async fn keeps_other_programs_off_the_internet_when_the_server_forwards_nothing()
 -> StdResult<(), Box<dyn StdError>> {
     // Given
@@ -325,27 +233,6 @@ async fn keeps_other_programs_off_the_internet_when_connect_fails_after_the_fire
 
 #[tokio::test]
 #[ignore = "starts the real daemon as root and changes the machine's firewall, routes and DNS"]
-async fn lets_other_programs_reach_the_internet_again_when_a_blocked_session_is_disconnected()
--> StdResult<(), Box<dyn StdError>> {
-    // Given
-    let daemon = RunningDaemon::start().await?;
-    let peer = WireguardPeer::start().await?;
-    let connect_with_a_short_key = DaemonCommand::Connect(Box::new(VpnConnectParams {
-        private_key: vec![0x11; 31],
-        ..build_connect_params(&peer)?
-    }));
-    drop(daemon.send(connect_with_a_short_key).await);
-
-    // When
-    daemon.send(DaemonCommand::Disconnect).await?;
-
-    // Then
-    assert!(can_reach_the_internet().await);
-    Ok(())
-}
-
-#[tokio::test]
-#[ignore = "starts the real daemon as root and changes the machine's firewall, routes and DNS"]
 async fn is_connected_when_connect_is_sent_again_after_a_failed_connect()
 -> StdResult<(), Box<dyn StdError>> {
     // Given
@@ -362,5 +249,84 @@ async fn is_connected_when_connect_is_sent_again_after_a_failed_connect()
 
     // Then
     assert_eq!(daemon.read_state().await?, TunnelState::Connected);
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "starts the real daemon as root and changes the machine's firewall, routes and DNS"]
+async fn installs_kill_switch_rules_when_connected() -> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let daemon = RunningDaemon::start().await?;
+    let peer = WireguardPeer::start().await?;
+
+    // When
+    daemon.send(build_connect_command(&peer)?).await?;
+
+    // Then
+    assert_ne!(read_kill_switch_rules()?, Vec::<String>::new());
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "starts the real daemon as root and changes the machine's firewall, routes and DNS"]
+async fn routes_the_lower_half_of_the_ipv4_addresses_through_the_tunnel_when_connected()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let daemon = RunningDaemon::start().await?;
+    let peer = WireguardPeer::start().await?;
+
+    // When
+    daemon.send(build_connect_command(&peer)?).await?;
+
+    // Then
+    assert!(is_routed_through_the_tunnel("192.0.2.55")?);
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "starts the real daemon as root and changes the machine's firewall, routes and DNS"]
+async fn routes_the_upper_half_of_the_ipv4_addresses_through_the_tunnel_when_connected()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let daemon = RunningDaemon::start().await?;
+    let peer = WireguardPeer::start().await?;
+
+    // When
+    daemon.send(build_connect_command(&peer)?).await?;
+
+    // Then
+    assert!(is_routed_through_the_tunnel("198.51.100.7")?);
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "starts the real daemon as root and changes the machine's firewall, routes and DNS"]
+async fn routes_ipv6_addresses_through_the_tunnel_when_connected()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let daemon = RunningDaemon::start().await?;
+    let peer = WireguardPeer::start().await?;
+
+    // When
+    daemon.send(build_connect_command(&peer)?).await?;
+
+    // Then
+    assert!(is_routed_through_the_tunnel("2001:db8::1")?);
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "starts the real daemon as root and changes the machine's firewall, routes and DNS"]
+async fn changes_the_dns_configuration_when_connected() -> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let daemon = RunningDaemon::start().await?;
+    let peer = WireguardPeer::start().await?;
+    let dns_before_connecting = read_dns_configuration()?;
+
+    // When
+    daemon.send(build_connect_command(&peer)?).await?;
+
+    // Then
+    assert_ne!(read_dns_configuration()?, dns_before_connecting);
     Ok(())
 }

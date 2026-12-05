@@ -253,6 +253,10 @@ fn builds_the_chains_when_closing_with_no_previous_chain() -> StdResult<(), Box<
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "the exit status text differs on Windows, where no firewall command is run"
+)]
 fn stops_at_the_first_rule_when_it_is_rejected() {
     // Given
     let runner = ScriptedCommandRunner::new()

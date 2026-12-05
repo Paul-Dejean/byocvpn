@@ -107,6 +107,10 @@ fn closes_the_firewall_around_the_passage_when_the_policy_is_closed()
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "the exit status text differs on Windows, where no firewall command is run"
+)]
 fn returns_the_failure_when_the_firewall_rejects_the_policy() {
     // Given
     let firewall = InMemoryFirewall::new();

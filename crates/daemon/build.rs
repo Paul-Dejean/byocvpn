@@ -13,8 +13,9 @@ fn copy_wintun() -> Result<(), Box<dyn Error>> {
     let out_dir = var("OUT_DIR")?;
     let target_dir = Path::new(&out_dir)
         .ancestors()
-        .nth(3)
-        .ok_or("OUT_DIR has fewer ancestors than expected")?
+        .find(|ancestor| ancestor.file_name().is_some_and(|name| name == "build"))
+        .and_then(Path::parent)
+        .ok_or("OUT_DIR is not inside a build directory")?
         .to_path_buf();
 
     let manifest_dir = var("CARGO_MANIFEST_DIR")?;
