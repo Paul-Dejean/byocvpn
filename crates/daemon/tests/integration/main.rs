@@ -9,11 +9,9 @@
 
 mod connect;
 mod disconnect;
-#[cfg(target_os = "linux")]
-mod leaks;
 mod lockdown;
-mod session_restore;
+#[cfg(target_os = "linux")]
+mod security;
+mod session;
 mod startup;
 mod support;
-#[cfg(target_os = "linux")]
-mod tunnel_drop;

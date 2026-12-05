@@ -23,7 +23,7 @@ use tokio::{
     time::{sleep, timeout},
 };
 
-use super::commands::{run_as_root, run_ignoring_failure};
+use super::commands::{read_output, run_as_root, run_ignoring_failure};
 
 const DAEMON_BINARY: &str = env!("CARGO_BIN_EXE_byocvpn_daemon");
 const DAEMON_PROCESS_NAME: &str = "byocvpn_daemon";
@@ -46,12 +46,15 @@ const LINUX_FIREWALL_TEARDOWN: [&[&str]; 6] = [
     &["-X", "BYOCVPN_IN"],
 ];
 
+const WINDOWS_DNS_OVERRIDE_KEY: &str = r"HKLM\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters\DnsPolicyConfig\{ByocVPN-DNS-Override}";
+
 static SINGLE_DAEMON: Mutex<()> = Mutex::const_new(());
 static NEXT_HOME_NUMBER: AtomicU32 = AtomicU32::new(0);
 
 pub struct RunningDaemon {
     process: Child,
     home_directory: PathBuf,
+    dns_servers_before: Vec<(String, Vec<String>)>,
     _single_daemon: MutexGuard<'static, ()>,
 }
 
@@ -71,6 +74,7 @@ impl RunningDaemon {
         let mut daemon = Self {
             process: spawn_daemon(&home_directory)?,
             home_directory,
+            dns_servers_before: read_macos_dns_servers(),
             _single_daemon: single_daemon,
         };
         daemon.wait_until_listening().await?;
@@ -160,6 +164,7 @@ impl Drop for RunningDaemon {
         ask_daemon_to_restore_the_machine();
         stop_daemon_process(&mut self.process);
         open_firewall_by_hand();
+        restore_dns_by_hand(&self.dns_servers_before);
         drop(remove_dir_all(&self.home_directory));
     }
 }
@@ -243,6 +248,40 @@ fn stop_daemon_process(process: &mut Child) {
             return;
         }
         thread::sleep(POLL_INTERVAL);
+    }
+}
+
+fn read_macos_dns_servers() -> Vec<(String, Vec<String>)> {
+    if !cfg!(target_os = "macos") {
+        return Vec::new();
+    }
+    let Ok(services) = read_output("networksetup", &["-listallnetworkservices"]) else {
+        return Vec::new();
+    };
+    services
+        .lines()
+        .skip(1)
+        .filter(|service| !service.starts_with('*'))
+        .filter_map(|service| {
+            let listing = read_output("networksetup", &["-getdnsservers", service]).ok()?;
+            let servers = if listing.contains("There aren't any DNS Servers") {
+                vec!["Empty".to_string()]
+            } else {
+                listing.lines().map(ToString::to_string).collect()
+            };
+            Some((service.to_string(), servers))
+        })
+        .collect()
+}
+
+fn restore_dns_by_hand(dns_servers_before: &[(String, Vec<String>)]) {
+    if cfg!(windows) {
+        run_ignoring_failure("reg", &["delete", WINDOWS_DNS_OVERRIDE_KEY, "/f"]);
+    }
+    for (service, servers) in dns_servers_before {
+        let mut arguments = vec!["-n", "networksetup", "-setdnsservers", service.as_str()];
+        arguments.extend(servers.iter().map(String::as_str));
+        run_ignoring_failure("sudo", &arguments);
     }
 }
 
