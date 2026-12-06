@@ -28,10 +28,6 @@ impl ProviderFlags {
         })
     }
 
-    pub fn is_persisted(&self) -> bool {
-        self.store.is_persisted()
-    }
-
     pub fn mark_provisioned(&self, provider: &CloudProviderName) {
         self.store.modify(|data| {
             data.provisioned.insert(*provider);
