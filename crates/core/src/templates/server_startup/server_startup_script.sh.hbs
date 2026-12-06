@@ -76,6 +76,9 @@ systemctl status wg-quick@wg0 --no-pager || true
 echo "[byocvpn] WireGuard interface:"
 wg show || true
 
+# Ready means WireGuard is running, not only that every command returned.
+systemctl is-active --quiet wg-quick@wg0
+
 echo '{"status":"ready"}' > /tmp/byocvpn-status
 echo "[byocvpn] Setup complete."
 
