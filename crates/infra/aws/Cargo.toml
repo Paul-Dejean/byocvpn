@@ -46,11 +46,13 @@ aws-smithy-http-client = { version = "1.5.3", default-features = false, features
 
 [features]
 specta = ["dep:specta"]
+test-util = []
 
 [lints]
 workspace = true
 
 [dev-dependencies]
+byocvpn_aws = { path = ".", features = ["test-util"] }
 byocvpn_infra_test_support = { path = "../test_support" }
 pretty_assertions = { workspace = true }
 url = "2.5.9"

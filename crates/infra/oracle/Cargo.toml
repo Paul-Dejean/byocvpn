@@ -28,11 +28,13 @@ strum = { workspace = true }
 specta = { workspace = true, optional = true }
 
 [dev-dependencies]
+byocvpn_oracle = { path = ".", features = ["test-util"] }
 byocvpn_infra_test_support = { path = "../test_support" }
 pretty_assertions = { workspace = true }
 
 [features]
 specta = ["dep:specta"]
+test-util = []
 
 [lints]
 workspace = true

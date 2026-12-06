@@ -8,6 +8,7 @@ pub struct AzureEndpoints {
 }
 
 impl AzureEndpoints {
+    #[cfg(any(test, feature = "test-util"))]
     pub fn rooted_at(base_url: &str) -> Self {
         Self {
             arm_base_url: base_url.to_string(),

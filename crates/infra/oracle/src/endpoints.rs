@@ -10,6 +10,7 @@ pub struct OracleEndpoints {
 }
 
 impl OracleEndpoints {
+    #[cfg(any(test, feature = "test-util"))]
     pub fn rooted_at(base_url: &str) -> Self {
         Self {
             service_url_template: format!("{base_url}/{SERVICE_PLACEHOLDER}.{REGION_PLACEHOLDER}"),

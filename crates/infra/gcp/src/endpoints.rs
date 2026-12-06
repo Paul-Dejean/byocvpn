@@ -11,6 +11,7 @@ pub struct GcpEndpoints {
 }
 
 impl GcpEndpoints {
+    #[cfg(any(test, feature = "test-util"))]
     pub fn rooted_at(base_url: &str) -> Self {
         Self {
             compute_url_override: Some(base_url.to_string()),

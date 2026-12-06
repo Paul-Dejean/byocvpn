@@ -4,6 +4,7 @@ pub struct AwsEndpoints {
 }
 
 impl AwsEndpoints {
+    #[cfg(any(test, feature = "test-util"))]
     pub fn rooted_at(base_url: &str) -> Self {
         Self {
             base_url: Some(base_url.to_string()),
