@@ -17,7 +17,7 @@ use crate::{
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(30);
 const HEALTH_CHECK_TIMEOUT: Duration = Duration::from_secs(5);
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct VpnConnectParams {
     pub instance_id: String,
     pub private_key: Vec<u8>,
@@ -32,7 +32,7 @@ pub struct VpnConnectParams {
     pub public_ip_v6: Option<String>,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum DaemonCommand {
     Connect(Box<VpnConnectParams>),

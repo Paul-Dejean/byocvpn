@@ -286,7 +286,7 @@ pub async fn connect(
 ) -> Result<String> {
     let context = app_handle.state::<AppContext>();
     session::connect(
-        context.daemon_client.as_ref(),
+        &context,
         ConnectTarget {
             provider,
             region,

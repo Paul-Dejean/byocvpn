@@ -26,6 +26,15 @@ pub async fn run_monitor_tick(
     daemon_client: &dyn DaemonClient,
     observer: &dyn ServerMonitorObserver,
 ) {
+    run_monitor_tick_at(context, daemon_client, observer, Timestamp::now()).await;
+}
+
+pub async fn run_monitor_tick_at(
+    context: &AppContext,
+    daemon_client: &dyn DaemonClient,
+    observer: &dyn ServerMonitorObserver,
+    now: Timestamp,
+) {
     let running_entries = context.ledger.running_entries();
     if running_entries.is_empty() {
         return;
@@ -38,19 +47,28 @@ pub async fn run_monitor_tick(
         for (entry, running_for) in
             context
                 .uptime_notices
-                .select_due(&running_entries, threshold, Timestamp::now())
+                .select_due(&running_entries, threshold, now)
         {
             observer.on_long_running(&entry, running_for);
         }
     }
 
-    run_auto_terminate_check(context, daemon_client, observer).await;
+    run_auto_terminate_check_at(context, daemon_client, observer, now).await;
 }
 
 pub async fn run_auto_terminate_check(
     context: &AppContext,
     daemon_client: &dyn DaemonClient,
     observer: &dyn ServerMonitorObserver,
+) {
+    run_auto_terminate_check_at(context, daemon_client, observer, Timestamp::now()).await;
+}
+
+pub async fn run_auto_terminate_check_at(
+    context: &AppContext,
+    daemon_client: &dyn DaemonClient,
+    observer: &dyn ServerMonitorObserver,
+    now: Timestamp,
 ) {
     let running_entries = context.ledger.running_entries();
     if running_entries.is_empty() {
@@ -62,7 +80,6 @@ pub async fn run_auto_terminate_check(
         ConnectionState::Disconnected => None,
         ConnectionState::Unknown => return,
     };
-    let now = Timestamp::now();
     let running_entries = refresh_idle_state(
         context,
         running_entries,
@@ -213,3 +230,6 @@ fn refresh_idle_state(
 fn elapsed_between(earlier: Timestamp, later: Timestamp) -> Duration {
     Duration::try_from(later.duration_since(earlier)).unwrap_or_default()
 }
+
+#[cfg(test)]
+mod tests;

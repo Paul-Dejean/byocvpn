@@ -30,6 +30,7 @@ specta = { workspace = true, optional = true }
 
 [features]
 specta = ["dep:specta"]
+fakes = []
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true, features = [
@@ -41,4 +42,6 @@ windows-sys = { workspace = true, features = [
 workspace = true
 
 [dev-dependencies]
+byocvpn_core = { path = ".", features = ["fakes"] }
 pretty_assertions = { workspace = true }
+tempfile = { workspace = true }

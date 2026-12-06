@@ -7,7 +7,7 @@ use tracing::debug;
 
 use crate::error::{ConfigurationError, Result};
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct WireguardConfig {
     pub instance_id: String,
     pub private_key: Vec<u8>,
@@ -125,3 +125,6 @@ fn parse_dns_servers_from_interface_section(interface_section: &Properties) -> V
         .map(ToString::to_string)
         .collect()
 }
+
+#[cfg(test)]
+mod tests;

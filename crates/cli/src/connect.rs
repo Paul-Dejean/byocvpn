@@ -28,7 +28,7 @@ pub async fn run_connect(context: &AppContext, instance_id: Option<String>) -> C
     with_step(
         &format!("Connecting to {} in {}", instance.id, instance.region),
         session::connect(
-            context.daemon_client.as_ref(),
+            context,
             ConnectTarget {
                 provider: instance.provider,
                 region: instance.region.clone(),

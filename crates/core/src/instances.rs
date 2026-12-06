@@ -9,8 +9,8 @@ use tracing::{info, warn};
 use crate::{
     app_context::AppContext,
     cloud_provider::{CloudProviderName, InstanceInfo, InstanceState, TerminateInstanceParams},
-    config::get_wireguard_config_file_path,
-    connectivity::{self, ProbeStatus},
+    config::locate_wireguard_config_file,
+    connectivity::ProbeStatus,
     daemon_client::fetch_vpn_status,
     error::{ConfigurationError, Error, InstanceError, Result},
     provider_factory::ProviderFactory,
@@ -129,7 +129,8 @@ pub async fn terminate_instance(
         .await?;
 
     let wireguard_file_path =
-        get_wireguard_config_file_path(&provider_name, region, instance_id).await?;
+        locate_wireguard_config_file(&context.data_directory, &provider_name, region, instance_id)
+            .await?;
     if fs::metadata(&wireguard_file_path).await.is_ok() {
         fs::remove_file(&wireguard_file_path)
             .await
@@ -177,8 +178,11 @@ async fn refresh_instance_states(context: &AppContext, instances: &mut [Instance
         }
         let instance_id = instance.id.clone();
         let public_ip_v4 = instance.public_ip_v4.clone();
-        probe_tasks
-            .spawn(async move { (instance_id, connectivity::probe_status(&public_ip_v4).await) });
+        let readiness_probe = Arc::clone(&context.readiness_probe);
+        probe_tasks.spawn(async move {
+            let status = readiness_probe.probe_status(&public_ip_v4).await;
+            (instance_id, status)
+        });
     }
 
     let mut probe_results = HashMap::new();
@@ -209,3 +213,6 @@ async fn refresh_instance_states(context: &AppContext, instances: &mut [Instance
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

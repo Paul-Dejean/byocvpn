@@ -1,4 +1,7 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+};
 
 use serde::{Deserialize, Serialize};
 
@@ -19,9 +22,9 @@ pub struct ProviderFlags {
 impl ProviderFlags {
     pub const FILE_NAME: &'static str = "provider-flags.json";
 
-    pub fn open() -> Result<Self> {
+    pub fn open_in(directory: &Path) -> Result<Self> {
         Ok(Self {
-            store: JsonFileStore::open(Self::FILE_NAME)?,
+            store: JsonFileStore::open_in(directory, Self::FILE_NAME)?,
         })
     }
 

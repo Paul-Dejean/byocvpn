@@ -1,5 +1,6 @@
 use std::{
     collections::{BTreeMap, HashMap},
+    path::Path,
     sync::{Mutex, MutexGuard, PoisonError},
     time::{Duration, Instant},
 };
@@ -100,9 +101,9 @@ struct CachedPricing {
 impl PricingCache {
     pub const FILE_NAME: &'static str = "pricing-cache.json";
 
-    pub fn open() -> Result<Self> {
+    pub fn open_in(directory: &Path) -> Result<Self> {
         Ok(Self {
-            store: JsonFileStore::open(Self::FILE_NAME)?,
+            store: JsonFileStore::open_in(directory, Self::FILE_NAME)?,
             failed_lookups: Mutex::new(HashMap::new()),
         })
     }
