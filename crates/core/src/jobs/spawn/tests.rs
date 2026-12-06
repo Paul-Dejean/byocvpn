@@ -30,9 +30,9 @@ fn stays_on_demand_when_on_demand_is_requested_and_the_provider_offers_spot() {
 }
 
 mod job {
+    use std::{error::Error as StdError, result::Result as StdResult, sync::Arc};
     #[cfg(unix)]
-    use std::os::unix::fs::PermissionsExt;
-    use std::{error::Error as StdError, fs::metadata, result::Result as StdResult, sync::Arc};
+    use std::{fs::metadata, os::unix::fs::PermissionsExt};
 
     use pretty_assertions::assert_eq;
     use tempfile::tempdir;
