@@ -2,7 +2,6 @@ use std::{
     collections::BTreeMap,
     io::{Error as IoError, ErrorKind, Result as IoResult},
     path::{Path, PathBuf},
-    time::Duration,
 };
 
 use byocvpn_core::error::{Result, TunnelError};
@@ -20,7 +19,6 @@ const GET_DNS_COMMAND: &str = "networksetup -getdnsservers";
 const SET_DNS_COMMAND: &str = "networksetup -setdnsservers";
 const NO_DNS_SERVERS_MARKER: &str = "aren't any DNS Servers set";
 const CLEAR_DNS_ARGUMENT: &str = "Empty";
-const OVERRIDE_CHECK_INTERVAL: Duration = Duration::from_secs(3);
 
 pub type DnsServersByService = BTreeMap<String, Option<Vec<String>>>;
 
@@ -115,8 +113,6 @@ impl<R: CommandRunner + Clone + 'static, F: FileSystem + Clone + 'static> DnsCon
 }
 
 impl<R: CommandRunner, F: FileSystem> DnsOverride for NetworksetupDnsOverride<R, F> {
-    const ENFORCEMENT_INTERVAL: Option<Duration> = Some(OVERRIDE_CHECK_INTERVAL);
-
     fn restore_previous_dns_configuration(&mut self) -> IoResult<()> {
         if !self.dns_override_active {
             return Ok(());

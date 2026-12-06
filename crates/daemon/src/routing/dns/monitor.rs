@@ -1,14 +1,15 @@
 use std::{
     io::Result as IoResult,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
-    time::Duration,
 };
 
 use byocvpn_core::error::Result;
 use tokio::{
-    sync::watch::{Receiver, Sender, channel},
+    sync::{
+        mpsc::UnboundedReceiver,
+        watch::{Receiver, Sender, channel},
+    },
     task::spawn_blocking,
-    time::interval,
 };
 use tracing::warn;
 
@@ -21,13 +22,17 @@ pub struct MonitoredDnsOverride<O: DnsOverride + 'static> {
 }
 
 impl<O: DnsOverride + 'static> MonitoredDnsOverride<O> {
-    pub fn start(dns_override: O) -> Self {
+    pub fn start<S: Send + 'static>(
+        dns_override: O,
+        watched_settings: Option<(S, UnboundedReceiver<()>)>,
+    ) -> Self {
         let dns_override = Arc::new(Mutex::new(dns_override));
-        let monitor_shutdown = O::ENFORCEMENT_INTERVAL.map(|enforcement_interval| {
+        let monitor_shutdown = watched_settings.map(|(subscription, changes)| {
             let (monitor_shutdown, monitor_shutdown_receiver) = channel(());
             drop(tokio::spawn(run_enforcement_loop(
                 Arc::clone(&dns_override),
-                enforcement_interval,
+                subscription,
+                changes,
                 monitor_shutdown_receiver,
             )));
             monitor_shutdown
@@ -60,18 +65,23 @@ impl<O: DnsOverride + 'static> Drop for MonitoredDnsOverride<O> {
     }
 }
 
-async fn run_enforcement_loop<O: DnsOverride + 'static>(
+async fn run_enforcement_loop<O: DnsOverride + 'static, S: Send + 'static>(
     dns_override: Arc<Mutex<O>>,
-    enforcement_interval: Duration,
+    subscription: S,
+    mut changes: UnboundedReceiver<()>,
     mut monitor_shutdown: Receiver<()>,
 ) {
-    let mut ticker = interval(enforcement_interval);
-    ticker.tick().await;
     loop {
         tokio::select! {
-            _ = ticker.tick() => {}
+            change = changes.recv() => {
+                if change.is_none() {
+                    break;
+                }
+            }
             _ = monitor_shutdown.changed() => break,
         }
+        while changes.try_recv().is_ok() {}
+
         let shared_dns_override = Arc::clone(&dns_override);
         let enforcement =
             spawn_blocking(move || lock_dns_override(&shared_dns_override).enforce_override())
@@ -82,8 +92,12 @@ async fn run_enforcement_loop<O: DnsOverride + 'static>(
             Err(error) => warn!(%error, "dns enforcement task failed"),
         }
     }
+    drop(subscription);
 }
 
 fn lock_dns_override<O>(dns_override: &Mutex<O>) -> MutexGuard<'_, O> {
     dns_override.lock().unwrap_or_else(PoisonError::into_inner)
 }
+
+#[cfg(test)]
+mod tests;

@@ -1126,6 +1126,7 @@ dependencies = [
  "pretty_assertions",
  "serde",
  "serde_json",
+ "system-configuration",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
@@ -6296,6 +6297,17 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "system-configuration"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "501336eb7ba9e417300a6a0fa985721065467aa83a6dcf0422a8e43e4c0328fa"
+dependencies = [
+ "bitflags 2.13.2",
+ "core-foundation",
+ "system-configuration-sys",
 ]
 
 [[package]]
