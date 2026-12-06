@@ -6,6 +6,7 @@ use tempfile::tempdir;
 
 use crate::support::{CliOutcome, run_cli, write_aws_credentials};
 
+#[cfg(unix)]
 #[tokio::test]
 async fn prints_the_commands_when_help_is_asked() -> StdResult<(), Box<dyn StdError>> {
     // Given
@@ -27,6 +28,7 @@ async fn prints_the_commands_when_help_is_asked() -> StdResult<(), Box<dyn StdEr
     Ok(())
 }
 
+#[cfg(unix)]
 #[tokio::test]
 async fn rejects_a_command_it_does_not_know() -> StdResult<(), Box<dyn StdError>> {
     // Given

@@ -29,6 +29,7 @@ async fn reports_not_connected_when_the_daemon_is_not_running() -> StdResult<(),
     Ok(())
 }
 
+#[cfg(unix)]
 #[tokio::test]
 async fn fails_to_connect_when_no_config_was_saved_for_the_server()
 -> StdResult<(), Box<dyn StdError>> {

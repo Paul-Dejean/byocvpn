@@ -19,7 +19,11 @@ open('/tmp/byocvpn-status', 'w').write(json.dumps({'status': 'error', 'reason': 
 " "$1"
 }
 
-trap 'grep -qF "ready" /tmp/byocvpn-status || write_error_status "$(tail -5 /var/log/byocvpn-setup.log 2>/dev/null | tr "\n" " ")"' EXIT
+# The log is written through tee and can still be empty when the script
+# exits, so the failed command itself is recorded as the start of the reason.
+FAILED_COMMAND=""
+trap 'FAILED_COMMAND="$BASH_COMMAND"' ERR
+trap 'grep -qF "ready" /tmp/byocvpn-status || write_error_status "command failed: $FAILED_COMMAND. $(tail -5 /var/log/byocvpn-setup.log 2>/dev/null | tr "\n" " ")"' EXIT
 
 {{{install_packages_command}}}
 

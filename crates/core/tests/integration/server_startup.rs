@@ -114,7 +114,10 @@ mod ubuntu {
 
         // Then
         let status = server.read_status().await?;
-        assert!(status.contains("dnf: command not found"), "{status}");
+        assert!(
+            status.contains("command failed: dnf install -y wireguard-tools iptables."),
+            "{status}"
+        );
         Ok(())
     }
 }
