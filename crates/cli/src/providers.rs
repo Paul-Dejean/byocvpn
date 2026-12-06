@@ -79,6 +79,7 @@ pub async fn list_instances_across_providers(
 }
 
 pub async fn find_instance(context: &AppContext, instance_id: &str) -> CliResult<InstanceInfo> {
+    context.providers.require_configured().await?;
     Ok(with_spinner(
         "Fetching servers",
         instances::require_instance(context, instance_id),

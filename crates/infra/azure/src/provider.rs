@@ -26,6 +26,13 @@ pub struct AzureProvider {
 
 impl AzureProvider {
     pub fn new(credentials: AzureCredentials) -> Result<Self> {
+        Self::with_client_secret(credentials, AzureEndpoints::default())
+    }
+
+    pub fn with_client_secret(
+        credentials: AzureCredentials,
+        endpoints: AzureEndpoints,
+    ) -> Result<Self> {
         let token_source = ClientSecretTokenSource::new(
             &credentials.tenant_id,
             &credentials.application_id,
@@ -34,7 +41,7 @@ impl AzureProvider {
         Self::with_endpoints(
             credentials.subscription_id,
             Arc::new(token_source),
-            AzureEndpoints::default(),
+            endpoints,
         )
     }
 

@@ -1,6 +1,9 @@
-use std::fmt::{Debug, Formatter, Result as FmtResult};
+use std::{
+    fmt::{Debug, Formatter, Result as FmtResult},
+    path::Path,
+};
 
-use byocvpn_aws::{AwsCredentials, resolve_account_id};
+use byocvpn_aws::{AwsCredentials, resolve_account_id_with_endpoints};
 use byocvpn_azure::AzureCredentials;
 use byocvpn_core::{
     cloud_provider::CloudProviderName,
@@ -12,7 +15,9 @@ use byocvpn_oracle::OracleCredentials;
 use serde::{Deserialize, Serialize};
 use tracing::info;
 
-use crate::stored_credentials_factory::ensure_cloud_relay_is_reachable;
+use crate::{
+    cloud_endpoints::CloudEndpoints, stored_credentials_factory::ensure_cloud_relay_is_reachable,
+};
 
 #[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
@@ -31,8 +36,8 @@ impl Debug for ProviderCredentials {
 }
 
 impl ProviderCredentials {
-    pub async fn load(provider: CloudProviderName) -> Result<Self> {
-        let store = CredentialStore::load().await?;
+    pub async fn load(data_directory: &Path, provider: CloudProviderName) -> Result<Self> {
+        let store = CredentialStore::open_in(data_directory).await?;
         match provider {
             CloudProviderName::Aws => AwsCredentials::from_store(&store).map(Self::Aws),
             CloudProviderName::Oracle => OracleCredentials::from_store(&store).map(Self::Oracle),
@@ -41,9 +46,13 @@ impl ProviderCredentials {
         }
     }
 
-    pub async fn save(&self) -> Result<ProviderIdentity> {
-        let identity = self.resolve_identity().await?;
-        let mut store = CredentialStore::load().await?;
+    pub async fn save(
+        &self,
+        data_directory: &Path,
+        endpoints: &CloudEndpoints,
+    ) -> Result<ProviderIdentity> {
+        let identity = self.resolve_identity(endpoints).await?;
+        let mut store = CredentialStore::open_in(data_directory).await?;
         match self {
             Self::Aws(credentials) => credentials.write_to_store(&mut store),
             Self::Oracle(credentials) => credentials.write_to_store(&mut store),
@@ -56,16 +65,19 @@ impl ProviderCredentials {
         Ok(identity)
     }
 
-    pub async fn load_identity(provider: CloudProviderName) -> Result<Option<ProviderIdentity>> {
-        let store = CredentialStore::load().await?;
+    pub async fn load_identity(
+        data_directory: &Path,
+        provider: CloudProviderName,
+    ) -> Result<Option<ProviderIdentity>> {
+        let store = CredentialStore::open_in(data_directory).await?;
         Ok(ProviderIdentity::read_from_store(
             &store,
             get_credentials_section(provider),
         ))
     }
 
-    pub async fn delete(provider: CloudProviderName) -> Result<()> {
-        let mut store = CredentialStore::load().await?;
+    pub async fn delete(data_directory: &Path, provider: CloudProviderName) -> Result<()> {
+        let mut store = CredentialStore::open_in(data_directory).await?;
         store.delete_section(get_credentials_section(provider));
         store.save()
     }
@@ -83,11 +95,11 @@ impl ProviderCredentials {
         get_credentials_section(self.provider())
     }
 
-    async fn resolve_identity(&self) -> Result<ProviderIdentity> {
+    async fn resolve_identity(&self, endpoints: &CloudEndpoints) -> Result<ProviderIdentity> {
         let account_id = match self {
             Self::Aws(credentials) => {
                 ensure_cloud_relay_is_reachable().await?;
-                resolve_account_id(credentials).await?
+                resolve_account_id_with_endpoints(credentials, &endpoints.aws).await?
             }
             Self::Oracle(credentials) => credentials.tenancy_ocid.clone(),
             Self::Gcp(credentials) => credentials.project_id.clone(),

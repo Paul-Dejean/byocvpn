@@ -123,3 +123,44 @@ jobs:
               done
               ;;
           esac
+
+  server-startup:
+    name: Server startup script in containers
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          cache: false
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+
+      - name: Build the core integration tests
+        run: cargo test -p byocvpn_core --test integration --locked --no-run
+
+      - name: Check that the tests refuse to run without BYOCVPN_CONTAINER_TESTS
+        run: |
+          if output=$(cargo test -p byocvpn_core --test integration --locked -- --ignored --exact server_startup::ubuntu::reports_ready_when_the_script_has_run 2>&1); then
+            echo "$output"
+            echo "the test ran without BYOCVPN_CONTAINER_TESTS"
+            exit 1
+          fi
+          echo "$output"
+          echo "$output" | grep -q "refusing to start a container"
+
+      - name: Load the WireGuard kernel module
+        run: sudo modprobe wireguard
+
+      - name: Run the startup script in Ubuntu and Amazon Linux containers
+        timeout-minutes: 20
+        env:
+          BYOCVPN_CONTAINER_TESTS: "1"
+        run: cargo test -p byocvpn_core --test integration --locked -- --ignored server_startup
+
+      - name: Remove leftover containers
+        if: always()
+        run: docker ps --all --quiet --filter name=byocvpn-server-startup | xargs --no-run-if-empty docker rm --force

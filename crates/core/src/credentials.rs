@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use ini::{Error as IniError, Ini};
 use jiff::Timestamp;
@@ -46,8 +46,8 @@ impl ProviderIdentity {
     }
 }
 
-async fn get_credentials_path() -> Result<PathBuf> {
-    let dir = get_data_directory()?;
+async fn ensure_credentials_path(data_directory: &Path) -> Result<PathBuf> {
+    let dir = data_directory.to_path_buf();
     if !try_exists(&dir)
         .await
         .map_err(|source| CredentialsError::Directory {
@@ -76,7 +76,11 @@ pub struct CredentialStore {
 
 impl CredentialStore {
     pub async fn load() -> Result<Self> {
-        let path = get_credentials_path().await?;
+        Self::open_in(&get_data_directory()?).await
+    }
+
+    pub async fn open_in(data_directory: &Path) -> Result<Self> {
+        let path = ensure_credentials_path(data_directory).await?;
         debug!("loading credentials from: {}", path.display());
         let ini = if path.exists() {
             let loaded = Ini::load_from_file(&path).map_err(|error| match error {

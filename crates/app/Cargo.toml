@@ -18,7 +18,21 @@ tracing = { workspace = true }
 serde = { workspace = true }
 specta = { workspace = true, optional = true }
 
+[dev-dependencies]
+byocvpn_app = { path = ".", features = ["test-util"] }
+byocvpn_infra_test_support = { path = "../infra/test_support" }
+pretty_assertions = { workspace = true }
+serde_json = { workspace = true }
+tempfile = { workspace = true }
+
 [features]
+test-util = [
+    "byocvpn_core/test-util",
+    "byocvpn_aws/test-util",
+    "byocvpn_azure/test-util",
+    "byocvpn_gcp/test-util",
+    "byocvpn_oracle/test-util",
+]
 specta = [
     "dep:specta",
     "byocvpn_core/specta",
