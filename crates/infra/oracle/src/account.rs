@@ -22,20 +22,15 @@ pub async fn ensure_account_network(home_client: &OciClient) -> Result<()> {
 }
 
 pub async fn ensure_region_subscribed(home_client: &OciClient, region_name: &str) -> Result<()> {
-    if is_region_ready(home_client, region_name).await? {
-        return Ok(());
+    match read_subscription_status(home_client, region_name).await? {
+        Some(OciRegionSubscriptionStatus::Ready) => return Ok(()),
+        Some(OciRegionSubscriptionStatus::InProgress) => {
+            debug!(%region_name, "subscription already in progress, waiting for ready");
+        }
+        Some(OciRegionSubscriptionStatus::Other(_)) | None => {
+            subscribe_to_region(home_client, region_name).await?;
+        }
     }
-
-    let region_key = find_region_key(home_client, region_name).await?;
-    home_client
-        .post::<_, Value>(
-            &build_subscriptions_url(home_client),
-            &SubscribeRegionRequest {
-                region_key: region_key.clone(),
-            },
-        )
-        .await?;
-    info!(%region_name, %region_key, "subscribed to region, waiting for ready");
 
     retry(
         || async move {
@@ -53,14 +48,36 @@ pub async fn ensure_region_subscribed(home_client: &OciClient, region_name: &str
     .await
 }
 
+async fn subscribe_to_region(home_client: &OciClient, region_name: &str) -> Result<()> {
+    let region_key = find_region_key(home_client, region_name).await?;
+    home_client
+        .post::<_, Value>(
+            &build_subscriptions_url(home_client),
+            &SubscribeRegionRequest {
+                region_key: region_key.clone(),
+            },
+        )
+        .await?;
+    info!(%region_name, %region_key, "subscribed to region, waiting for ready");
+    Ok(())
+}
+
 async fn is_region_ready(home_client: &OciClient, region_name: &str) -> Result<bool> {
+    Ok(read_subscription_status(home_client, region_name).await?
+        == Some(OciRegionSubscriptionStatus::Ready))
+}
+
+async fn read_subscription_status(
+    home_client: &OciClient,
+    region_name: &str,
+) -> Result<Option<OciRegionSubscriptionStatus>> {
     let subscriptions: Vec<RegionSubscriptionResponse> = home_client
         .get(&build_subscriptions_url(home_client))
         .await?;
-    Ok(subscriptions.iter().any(|subscription| {
-        subscription.region_name == region_name
-            && subscription.status == OciRegionSubscriptionStatus::Ready
-    }))
+    Ok(subscriptions
+        .into_iter()
+        .find(|subscription| subscription.region_name == region_name)
+        .map(|subscription| subscription.status))
 }
 
 async fn find_region_key(home_client: &OciClient, region_name: &str) -> Result<String> {

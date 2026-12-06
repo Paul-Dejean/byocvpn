@@ -1,4 +1,4 @@
-use std::{collections::BTreeSet, error::Error as StdError, result::Result as StdResult};
+use std::{error::Error as StdError, result::Result as StdResult};
 
 use base64::{Engine, engine::general_purpose::STANDARD as BASE64};
 use byocvpn_core::cloud_provider::{
@@ -895,7 +895,7 @@ async fn skips_the_size_without_spot_support_when_every_size_is_refused_for_a_sp
 }
 
 #[tokio::test]
-async fn deletes_the_network_interface_and_the_addresses_when_no_size_could_be_created()
+async fn deletes_the_virtual_machine_the_network_interface_and_the_addresses_when_no_size_could_be_created()
 -> StdResult<(), Box<dyn StdError>> {
     // Given
     let server = ScriptedHttpServer::start().await?;
@@ -906,6 +906,11 @@ async fn deletes_the_network_interface_and_the_addresses_when_no_size_could_be_c
         "PUT /subscriptions/sub-1/resourceGroups/byocvpn-westeurope/providers/Microsoft.Compute/virtualMachines/byocvpn-*?api-version=2024-07-01",
         409,
         r#"{"error":{"code":"SkuNotAvailable","message":"The requested size is not available."}}"#,
+    );
+    server.respond(
+        "DELETE /subscriptions/sub-1/resourceGroups/byocvpn-westeurope/providers/Microsoft.Compute/virtualMachines/byocvpn-*?api-version=2024-07-01",
+        404,
+        r#"{"error":{"code":"ResourceNotFound","message":"Not found."}}"#,
     );
     script_network_clean_up(&server);
     let provider = build_provider(&server)?;
@@ -922,10 +927,14 @@ async fn deletes_the_network_interface_and_the_addresses_when_no_size_could_be_c
         server
             .requests_received_with_method("DELETE")
             .iter()
-            .filter_map(|request| request.path.split('?').next())
-            .filter_map(|resource| resource.rsplit('-').next())
-            .collect::<BTreeSet<&str>>(),
-        BTreeSet::from(["nic", "pip4", "pip6"])
+            .filter_map(|request| request.path.split('/').rev().nth(1))
+            .collect::<Vec<&str>>(),
+        [
+            "virtualMachines",
+            "networkInterfaces",
+            "publicIPAddresses",
+            "publicIPAddresses",
+        ]
     );
     Ok(())
 }
@@ -994,7 +1003,7 @@ async fn reports_the_code_of_the_cloud_when_the_virtual_machine_is_rejected()
 }
 
 #[tokio::test]
-async fn deletes_the_network_interface_and_the_addresses_when_the_virtual_machine_is_rejected()
+async fn deletes_the_virtual_machine_the_network_interface_and_the_addresses_when_the_virtual_machine_is_rejected()
 -> StdResult<(), Box<dyn StdError>> {
     // Given
     let server = ScriptedHttpServer::start().await?;
@@ -1005,6 +1014,11 @@ async fn deletes_the_network_interface_and_the_addresses_when_the_virtual_machin
         "PUT /subscriptions/sub-1/resourceGroups/byocvpn-westeurope/providers/Microsoft.Compute/virtualMachines/byocvpn-*?api-version=2024-07-01",
         400,
         r#"{"error":{"code":"InvalidParameter","message":"The password is too weak."}}"#,
+    );
+    server.respond(
+        "DELETE /subscriptions/sub-1/resourceGroups/byocvpn-westeurope/providers/Microsoft.Compute/virtualMachines/byocvpn-*?api-version=2024-07-01",
+        404,
+        r#"{"error":{"code":"ResourceNotFound","message":"Not found."}}"#,
     );
     script_network_clean_up(&server);
     let provider = build_provider(&server)?;
@@ -1021,10 +1035,14 @@ async fn deletes_the_network_interface_and_the_addresses_when_the_virtual_machin
         server
             .requests_received_with_method("DELETE")
             .iter()
-            .filter_map(|request| request.path.split('?').next())
-            .filter_map(|resource| resource.rsplit('-').next())
-            .collect::<BTreeSet<&str>>(),
-        BTreeSet::from(["nic", "pip4", "pip6"])
+            .filter_map(|request| request.path.split('/').rev().nth(1))
+            .collect::<Vec<&str>>(),
+        [
+            "virtualMachines",
+            "networkInterfaces",
+            "publicIPAddresses",
+            "publicIPAddresses",
+        ]
     );
     Ok(())
 }
@@ -1244,6 +1262,260 @@ async fn prepares_the_region_before_it_creates_the_server() -> StdResult<(), Box
             .first()
             .map(|request| request.path.as_str()),
         Some("/subscriptions/sub-1/resourceGroups/byocvpn-westeurope?api-version=2021-04-01")
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn fails_with_the_reason_of_the_cloud_when_creating_the_virtual_machine_failed()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let server = ScriptedHttpServer::start().await?;
+    script_ready_region(&server);
+    script_new_public_addresses(&server);
+    script_new_network_interface(&server);
+    server.respond_with_header(
+        "PUT /subscriptions/sub-1/resourceGroups/byocvpn-westeurope/providers/Microsoft.Compute/virtualMachines/byocvpn-*?api-version=2024-07-01",
+        201,
+        (
+            "Azure-AsyncOperation",
+            &format!("{}/operations/vm-1", server.get_url()),
+        ),
+        "{}",
+    );
+    server.respond(
+        "GET /operations/vm-1",
+        200,
+        r#"{"status":"Failed","error":{"message":"Allocation failed."}}"#,
+    );
+    server.respond(
+        "DELETE /subscriptions/sub-1/resourceGroups/byocvpn-westeurope/providers/Microsoft.Compute/virtualMachines/byocvpn-*?api-version=2024-07-01",
+        200,
+        "",
+    );
+    script_network_clean_up(&server);
+    let provider = build_provider(&server)?;
+
+    // When
+    let message = provider
+        .spawn_instance(&build_spawn_params(CapacityMode::OnDemand))
+        .await
+        .err()
+        .map_or_else(String::new, |error| error.to_string())
+        .replace(&server.get_url(), "http://cloud");
+
+    // Then
+    assert_eq!(
+        message,
+        "ARM operation rejected: Allocation failed. (http://cloud/operations/vm-1)"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn deletes_the_virtual_machine_before_its_network_interface_and_addresses_when_its_creation_failed()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let server = ScriptedHttpServer::start().await?;
+    script_ready_region(&server);
+    script_new_public_addresses(&server);
+    script_new_network_interface(&server);
+    server.respond_with_header(
+        "PUT /subscriptions/sub-1/resourceGroups/byocvpn-westeurope/providers/Microsoft.Compute/virtualMachines/byocvpn-*?api-version=2024-07-01",
+        201,
+        (
+            "Azure-AsyncOperation",
+            &format!("{}/operations/vm-1", server.get_url()),
+        ),
+        "{}",
+    );
+    server.respond(
+        "GET /operations/vm-1",
+        200,
+        r#"{"status":"Failed","error":{"message":"Allocation failed."}}"#,
+    );
+    server.respond(
+        "DELETE /subscriptions/sub-1/resourceGroups/byocvpn-westeurope/providers/Microsoft.Compute/virtualMachines/byocvpn-*?api-version=2024-07-01",
+        200,
+        "",
+    );
+    script_network_clean_up(&server);
+    let provider = build_provider(&server)?;
+
+    // When
+    drop(
+        provider
+            .spawn_instance(&build_spawn_params(CapacityMode::OnDemand))
+            .await,
+    );
+
+    // Then
+    assert_eq!(
+        server
+            .requests_received_with_method("DELETE")
+            .iter()
+            .filter_map(|request| request.path.split('/').rev().nth(1))
+            .collect::<Vec<&str>>(),
+        [
+            "virtualMachines",
+            "networkInterfaces",
+            "publicIPAddresses",
+            "publicIPAddresses",
+        ]
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn deletes_the_network_interface_and_addresses_when_the_failed_virtual_machine_is_already_gone()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let server = ScriptedHttpServer::start().await?;
+    script_ready_region(&server);
+    script_new_public_addresses(&server);
+    script_new_network_interface(&server);
+    server.respond_with_header(
+        "PUT /subscriptions/sub-1/resourceGroups/byocvpn-westeurope/providers/Microsoft.Compute/virtualMachines/byocvpn-*?api-version=2024-07-01",
+        201,
+        (
+            "Azure-AsyncOperation",
+            &format!("{}/operations/vm-1", server.get_url()),
+        ),
+        "{}",
+    );
+    server.respond(
+        "GET /operations/vm-1",
+        200,
+        r#"{"status":"Failed","error":{"message":"Allocation failed."}}"#,
+    );
+    server.respond(
+        "DELETE /subscriptions/sub-1/resourceGroups/byocvpn-westeurope/providers/Microsoft.Compute/virtualMachines/byocvpn-*?api-version=2024-07-01",
+        404,
+        r#"{"error":{"code":"ResourceNotFound","message":"Not found."}}"#,
+    );
+    script_network_clean_up(&server);
+    let provider = build_provider(&server)?;
+
+    // When
+    drop(
+        provider
+            .spawn_instance(&build_spawn_params(CapacityMode::OnDemand))
+            .await,
+    );
+
+    // Then
+    assert_eq!(
+        server
+            .requests_received_with_method("DELETE")
+            .iter()
+            .filter_map(|request| request.path.split('/').rev().nth(1))
+            .collect::<Vec<&str>>(),
+        [
+            "virtualMachines",
+            "networkInterfaces",
+            "publicIPAddresses",
+            "publicIPAddresses",
+        ]
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn returns_the_spawn_failure_when_the_failed_virtual_machine_cannot_be_deleted()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let server = ScriptedHttpServer::start().await?;
+    script_ready_region(&server);
+    script_new_public_addresses(&server);
+    script_new_network_interface(&server);
+    server.respond_with_header(
+        "PUT /subscriptions/sub-1/resourceGroups/byocvpn-westeurope/providers/Microsoft.Compute/virtualMachines/byocvpn-*?api-version=2024-07-01",
+        201,
+        (
+            "Azure-AsyncOperation",
+            &format!("{}/operations/vm-1", server.get_url()),
+        ),
+        "{}",
+    );
+    server.respond(
+        "GET /operations/vm-1",
+        200,
+        r#"{"status":"Failed","error":{"message":"Allocation failed."}}"#,
+    );
+    server.respond(
+        "DELETE /subscriptions/sub-1/resourceGroups/byocvpn-westeurope/providers/Microsoft.Compute/virtualMachines/byocvpn-*?api-version=2024-07-01",
+        409,
+        r#"{"error":{"code":"OperationNotAllowed","message":"The virtual machine is locked."}}"#,
+    );
+    script_network_clean_up(&server);
+    let provider = build_provider(&server)?;
+
+    // When
+    let message = provider
+        .spawn_instance(&build_spawn_params(CapacityMode::OnDemand))
+        .await
+        .err()
+        .map_or_else(String::new, |error| error.to_string())
+        .replace(&server.get_url(), "http://cloud");
+
+    // Then
+    assert_eq!(
+        message,
+        "ARM operation rejected: Allocation failed. (http://cloud/operations/vm-1)"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn still_deletes_the_network_interface_and_addresses_when_the_failed_virtual_machine_cannot_be_deleted()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let server = ScriptedHttpServer::start().await?;
+    script_ready_region(&server);
+    script_new_public_addresses(&server);
+    script_new_network_interface(&server);
+    server.respond_with_header(
+        "PUT /subscriptions/sub-1/resourceGroups/byocvpn-westeurope/providers/Microsoft.Compute/virtualMachines/byocvpn-*?api-version=2024-07-01",
+        201,
+        (
+            "Azure-AsyncOperation",
+            &format!("{}/operations/vm-1", server.get_url()),
+        ),
+        "{}",
+    );
+    server.respond(
+        "GET /operations/vm-1",
+        200,
+        r#"{"status":"Failed","error":{"message":"Allocation failed."}}"#,
+    );
+    server.respond(
+        "DELETE /subscriptions/sub-1/resourceGroups/byocvpn-westeurope/providers/Microsoft.Compute/virtualMachines/byocvpn-*?api-version=2024-07-01",
+        409,
+        r#"{"error":{"code":"OperationNotAllowed","message":"The virtual machine is locked."}}"#,
+    );
+    script_network_clean_up(&server);
+    let provider = build_provider(&server)?;
+
+    // When
+    drop(
+        provider
+            .spawn_instance(&build_spawn_params(CapacityMode::OnDemand))
+            .await,
+    );
+
+    // Then
+    assert_eq!(
+        server
+            .requests_received_with_method("DELETE")
+            .iter()
+            .filter_map(|request| request.path.split('/').rev().nth(1))
+            .collect::<Vec<&str>>(),
+        [
+            "virtualMachines",
+            "networkInterfaces",
+            "publicIPAddresses",
+            "publicIPAddresses",
+        ]
     );
     Ok(())
 }

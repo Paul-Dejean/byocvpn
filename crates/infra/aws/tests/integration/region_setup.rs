@@ -8,6 +8,7 @@ use crate::support::{
     build_provider, decode_form, read_changing_actions, read_ingress_rules,
     script_existing_internet_gateway, script_existing_network, script_existing_security_group,
     script_existing_subnet, script_existing_vpc, script_network_without_internet_gateway,
+    script_subnet_creation,
 };
 
 #[tokio::test]
@@ -528,7 +529,8 @@ async fn gives_public_ipv4_and_ipv6_addresses_to_servers_launched_in_the_new_sub
 }
 
 #[tokio::test]
-async fn creates_no_subnet_when_the_network_already_has_one() -> StdResult<(), Box<dyn StdError>> {
+async fn creates_no_subnet_when_the_network_already_has_the_subnet_of_the_app()
+-> StdResult<(), Box<dyn StdError>> {
     // Given
     let server = ScriptedHttpServer::start().await?;
     script_existing_vpc(&server, "eu-west-3");
@@ -542,6 +544,75 @@ async fn creates_no_subnet_when_the_network_already_has_one() -> StdResult<(), B
 
     // Then
     assert_eq!(read_changing_actions(&server), Vec::<String>::new());
+    Ok(())
+}
+
+#[tokio::test]
+async fn looks_for_the_subnet_named_by_the_app_in_the_network_of_the_app()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let server = ScriptedHttpServer::start().await?;
+    script_existing_vpc(&server, "eu-west-3");
+    script_existing_subnet(&server, "eu-west-3");
+    let provider = build_provider(&server);
+
+    // When
+    provider
+        .run_enable_region_step("region_subnets", "eu-west-3")
+        .await?;
+
+    // Then
+    let requests = server.requests_received_with_body_containing("Action=DescribeSubnets&");
+    let form = decode_form(&requests.first().ok_or("no subnet lookup")?.body);
+    assert_eq!(
+        form,
+        [
+            "Action=DescribeSubnets",
+            "Filter.1.Name=vpc-id",
+            "Filter.1.Value.1=vpc-1",
+            "Filter.2.Name=tag:Name",
+            "Filter.2.Value.1=byocvpn-subnet",
+            "Version=2016-11-15",
+        ]
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn creates_the_subnet_of_the_app_when_the_network_only_has_a_subnet_of_someone_else()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let server = ScriptedHttpServer::start().await?;
+    script_existing_vpc(&server, "eu-west-3");
+    server.respond_when_body_contains(
+        "POST /ec2.eu-west-3/",
+        "Value.1=byocvpn-subnet",
+        200,
+        "<DescribeSubnetsResponse><subnetSet/></DescribeSubnetsResponse>",
+    );
+    server.respond_when_body_contains(
+        "POST /ec2.eu-west-3/",
+        "Action=DescribeSubnets&",
+        200,
+        "<DescribeSubnetsResponse><subnetSet><item><subnetId>subnet-of-someone-else</subnetId></item></subnetSet></DescribeSubnetsResponse>",
+    );
+    script_subnet_creation(&server, "eu-west-3");
+    let provider = build_provider(&server);
+
+    // When
+    provider
+        .run_enable_region_step("region_subnets", "eu-west-3")
+        .await?;
+
+    // Then
+    assert_eq!(
+        read_changing_actions(&server),
+        [
+            "CreateSubnet",
+            "ModifySubnetAttribute",
+            "ModifySubnetAttribute"
+        ]
+    );
     Ok(())
 }
 
@@ -725,6 +796,90 @@ async fn changes_nothing_when_the_security_group_already_has_exactly_the_wiregua
 
     // Then
     assert_eq!(read_changing_actions(&server), Vec::<String>::new());
+    Ok(())
+}
+
+#[tokio::test]
+async fn looks_for_the_security_group_of_the_app_in_the_network_of_the_app()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let server = ScriptedHttpServer::start().await?;
+    script_existing_vpc(&server, "eu-west-3");
+    script_existing_security_group(&server, "eu-west-3");
+    let provider = build_provider(&server);
+
+    // When
+    provider
+        .run_enable_region_step("region_security_group", "eu-west-3")
+        .await?;
+
+    // Then
+    let requests = server.requests_received_with_body_containing("Action=DescribeSecurityGroups&");
+    let form = decode_form(&requests.first().ok_or("no security group lookup")?.body);
+    assert_eq!(
+        form,
+        [
+            "Action=DescribeSecurityGroups",
+            "Filter.1.Name=group-name",
+            "Filter.1.Value.1=byocvpn-security-group",
+            "Filter.2.Name=vpc-id",
+            "Filter.2.Value.1=vpc-1",
+            "Version=2016-11-15",
+        ]
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn creates_a_security_group_when_the_only_one_with_that_name_is_in_another_network()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let server = ScriptedHttpServer::start().await?;
+    script_existing_vpc(&server, "eu-west-3");
+    server.respond_when_body_contains(
+        "POST /ec2.eu-west-3/",
+        "Value.1=vpc-1",
+        200,
+        "<DescribeSecurityGroupsResponse><securityGroupInfo/></DescribeSecurityGroupsResponse>",
+    );
+    server.respond_when_body_contains(
+        "POST /ec2.eu-west-3/",
+        "Action=DescribeSecurityGroups&",
+        200,
+        "<DescribeSecurityGroupsResponse><securityGroupInfo><item><groupId>sg-in-another-network</groupId><vpcId>vpc-2</vpcId></item></securityGroupInfo></DescribeSecurityGroupsResponse>",
+    );
+    server.respond_when_body_contains(
+        "POST /ec2.eu-west-3/",
+        "Action=CreateSecurityGroup&",
+        200,
+        "<CreateSecurityGroupResponse><groupId>sg-1</groupId></CreateSecurityGroupResponse>",
+    );
+    server.respond_when_body_contains(
+        "POST /ec2.eu-west-3/",
+        "Action=AuthorizeSecurityGroupIngress&",
+        200,
+        "<AuthorizeSecurityGroupIngressResponse><return>true</return></AuthorizeSecurityGroupIngressResponse>",
+    );
+    let provider = build_provider(&server);
+
+    // When
+    provider
+        .run_enable_region_step("region_security_group", "eu-west-3")
+        .await?;
+
+    // Then
+    let creations = server.requests_received_with_body_containing("Action=CreateSecurityGroup&");
+    let form = decode_form(&creations.first().ok_or("no creation request")?.body);
+    assert_eq!(
+        form,
+        [
+            "Action=CreateSecurityGroup",
+            "GroupDescription=BYOC VPN server",
+            "GroupName=byocvpn-security-group",
+            "Version=2016-11-15",
+            "VpcId=vpc-1",
+        ]
+    );
     Ok(())
 }
 

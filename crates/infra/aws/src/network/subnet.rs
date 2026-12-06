@@ -10,11 +10,13 @@ use crate::{
 };
 
 const SUBNET_NAME: &str = "byocvpn-subnet";
+const SUBNET_NAME_TAG_KEY: &str = "Name";
+const SUBNET_NAME_TAG_FILTER: &str = "tag:Name";
 const SUBNET_CIDR_BLOCK: &str = "10.0.0.0/24";
 const SUBNET_IPV6_BLOCK_INDEX: u8 = 0;
 
 pub async fn ensure_subnet(client: &AwsClient, vpc_id: &str) -> Result<String> {
-    if let Some(subnet_id) = get_first_subnet_in_vpc(client, vpc_id).await? {
+    if let Some(subnet_id) = get_app_subnet_in_vpc(client, vpc_id).await? {
         return Ok(subnet_id);
     }
     let availability_zone = get_first_availability_zone(client).await?;
@@ -25,11 +27,17 @@ pub async fn ensure_subnet(client: &AwsClient, vpc_id: &str) -> Result<String> {
     Ok(subnet_id)
 }
 
-async fn get_first_subnet_in_vpc(client: &AwsClient, vpc_id: &str) -> Result<Option<String>> {
+async fn get_app_subnet_in_vpc(client: &AwsClient, vpc_id: &str) -> Result<Option<String>> {
     let response = client
         .ec2
         .describe_subnets()
         .filters(Filter::builder().name("vpc-id").values(vpc_id).build())
+        .filters(
+            Filter::builder()
+                .name(SUBNET_NAME_TAG_FILTER)
+                .values(SUBNET_NAME)
+                .build(),
+        )
         .send()
         .await?;
 
@@ -79,7 +87,12 @@ async fn create_subnet(
 ) -> Result<String> {
     let tag_specification = TagSpecification::builder()
         .resource_type(ResourceType::Subnet)
-        .tags(Tag::builder().key("Name").value(SUBNET_NAME).build())
+        .tags(
+            Tag::builder()
+                .key(SUBNET_NAME_TAG_KEY)
+                .value(SUBNET_NAME)
+                .build(),
+        )
         .build();
 
     let response = client

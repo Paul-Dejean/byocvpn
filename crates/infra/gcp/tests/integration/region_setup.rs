@@ -238,7 +238,10 @@ async fn fails_when_the_creation_operation_ends_with_an_error() -> StdResult<(),
         .replace(&server.get_url(), "http://cloud");
 
     // Then
-    assert_eq!(message, "compute.subnetworks.create did not complete");
+    assert_eq!(
+        message,
+        "compute.subnetworks.create did not complete: Quota CPUS exceeded (QUOTA_EXCEEDED)"
+    );
     Ok(())
 }
 

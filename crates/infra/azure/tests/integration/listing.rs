@@ -137,7 +137,8 @@ async fn asks_for_no_address_when_no_server_was_created_by_the_app()
 }
 
 #[tokio::test]
-async fn leaves_out_a_server_that_is_still_being_created() -> StdResult<(), Box<dyn StdError>> {
+async fn lists_the_server_as_spawning_when_it_is_still_being_created()
+-> StdResult<(), Box<dyn StdError>> {
     // Given
     let server = ScriptedHttpServer::start().await?;
     server.respond(
@@ -156,12 +157,19 @@ async fn leaves_out_a_server_that_is_still_being_created() -> StdResult<(), Box<
     let instances = provider.list_instances(None).await?;
 
     // Then
-    assert_eq!(instances, []);
+    assert_eq!(
+        instances
+            .iter()
+            .map(|instance| instance.state)
+            .collect::<Vec<InstanceState>>(),
+        [InstanceState::Spawning]
+    );
     Ok(())
 }
 
 #[tokio::test]
-async fn leaves_out_a_server_that_is_being_deleted() -> StdResult<(), Box<dyn StdError>> {
+async fn lists_the_server_as_terminating_when_it_is_being_deleted()
+-> StdResult<(), Box<dyn StdError>> {
     // Given
     let server = ScriptedHttpServer::start().await?;
     server.respond(
@@ -180,7 +188,105 @@ async fn leaves_out_a_server_that_is_being_deleted() -> StdResult<(), Box<dyn St
     let instances = provider.list_instances(None).await?;
 
     // Then
-    assert_eq!(instances, []);
+    assert_eq!(
+        instances
+            .iter()
+            .map(|instance| instance.state)
+            .collect::<Vec<InstanceState>>(),
+        [InstanceState::Terminating]
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn lists_the_server_as_terminated_when_it_was_deleted() -> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let server = ScriptedHttpServer::start().await?;
+    server.respond(
+        "GET /subscriptions/sub-1/providers/Microsoft.Compute/virtualMachines?api-version=2024-07-01",
+        200,
+        r#"{"value":[{"id":"/subscriptions/sub-1/resourceGroups/byocvpn-westeurope/providers/Microsoft.Compute/virtualMachines/byocvpn-0123456789ab","name":"byocvpn-0123456789ab","location":"westeurope","tags":{"created-by":"byocvpn","byocvpn-spawn-id":"spawn-1"},"properties":{"provisioningState":"Deleted","hardwareProfile":{"vmSize":"Standard_B2ats_v2"},"timeCreated":"2026-01-01T00:00:00Z"}}]}"#,
+    );
+    server.respond(
+        "GET /subscriptions/sub-1/resourceGroups/byocvpn-westeurope/providers/Microsoft.Network/publicIPAddresses?api-version=2024-05-01",
+        200,
+        r#"{"value":[{"name":"byocvpn-0123456789ab-pip4","properties":{"ipAddress":"203.0.113.10"}},{"name":"byocvpn-0123456789ab-pip6","properties":{"ipAddress":"2001:db8::10"}}]}"#,
+    );
+    let provider = build_provider(&server)?;
+
+    // When
+    let instances = provider.list_instances(None).await?;
+
+    // Then
+    assert_eq!(
+        instances
+            .iter()
+            .map(|instance| instance.state)
+            .collect::<Vec<InstanceState>>(),
+        [InstanceState::Terminated]
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn lists_the_server_as_running_when_it_is_being_updated() -> StdResult<(), Box<dyn StdError>>
+{
+    // Given
+    let server = ScriptedHttpServer::start().await?;
+    server.respond(
+        "GET /subscriptions/sub-1/providers/Microsoft.Compute/virtualMachines?api-version=2024-07-01",
+        200,
+        r#"{"value":[{"id":"/subscriptions/sub-1/resourceGroups/byocvpn-westeurope/providers/Microsoft.Compute/virtualMachines/byocvpn-0123456789ab","name":"byocvpn-0123456789ab","location":"westeurope","tags":{"created-by":"byocvpn","byocvpn-spawn-id":"spawn-1"},"properties":{"provisioningState":"Updating","hardwareProfile":{"vmSize":"Standard_B2ats_v2"},"timeCreated":"2026-01-01T00:00:00Z"}}]}"#,
+    );
+    server.respond(
+        "GET /subscriptions/sub-1/resourceGroups/byocvpn-westeurope/providers/Microsoft.Network/publicIPAddresses?api-version=2024-05-01",
+        200,
+        r#"{"value":[{"name":"byocvpn-0123456789ab-pip4","properties":{"ipAddress":"203.0.113.10"}},{"name":"byocvpn-0123456789ab-pip6","properties":{"ipAddress":"2001:db8::10"}}]}"#,
+    );
+    let provider = build_provider(&server)?;
+
+    // When
+    let instances = provider.list_instances(None).await?;
+
+    // Then
+    assert_eq!(
+        instances
+            .iter()
+            .map(|instance| instance.state)
+            .collect::<Vec<InstanceState>>(),
+        [InstanceState::Running]
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn lists_the_server_in_an_unknown_state_when_the_cloud_reports_a_state_it_does_not_know()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let server = ScriptedHttpServer::start().await?;
+    server.respond(
+        "GET /subscriptions/sub-1/providers/Microsoft.Compute/virtualMachines?api-version=2024-07-01",
+        200,
+        r#"{"value":[{"id":"/subscriptions/sub-1/resourceGroups/byocvpn-westeurope/providers/Microsoft.Compute/virtualMachines/byocvpn-0123456789ab","name":"byocvpn-0123456789ab","location":"westeurope","tags":{"created-by":"byocvpn","byocvpn-spawn-id":"spawn-1"},"properties":{"provisioningState":"Migrating","hardwareProfile":{"vmSize":"Standard_B2ats_v2"},"timeCreated":"2026-01-01T00:00:00Z"}}]}"#,
+    );
+    server.respond(
+        "GET /subscriptions/sub-1/resourceGroups/byocvpn-westeurope/providers/Microsoft.Network/publicIPAddresses?api-version=2024-05-01",
+        200,
+        r#"{"value":[{"name":"byocvpn-0123456789ab-pip4","properties":{"ipAddress":"203.0.113.10"}},{"name":"byocvpn-0123456789ab-pip6","properties":{"ipAddress":"2001:db8::10"}}]}"#,
+    );
+    let provider = build_provider(&server)?;
+
+    // When
+    let instances = provider.list_instances(None).await?;
+
+    // Then
+    assert_eq!(
+        instances
+            .iter()
+            .map(|instance| instance.state)
+            .collect::<Vec<InstanceState>>(),
+        [InstanceState::Unknown]
+    );
     Ok(())
 }
 

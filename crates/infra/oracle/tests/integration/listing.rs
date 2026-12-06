@@ -118,63 +118,6 @@ async fn lists_a_server_named_by_the_app_when_it_has_no_tags() -> StdResult<(), 
 }
 
 #[tokio::test]
-async fn leaves_out_a_server_that_is_terminated() -> StdResult<(), Box<dyn StdError>> {
-    // Given
-    let server = ScriptedHttpServer::start().await?;
-    server.respond(
-        "GET /iaas.eu-paris-1/20160918/instances?compartmentId=ocid1.tenancy.oc1..example",
-        200,
-        r#"[{"id":"ocid1.instance.oc1..server","displayName":"byocvpn-server","lifecycleState":"TERMINATED","shape":"VM.Standard.A1.Flex","timeCreated":"2026-01-01T00:00:00Z","freeformTags":{"created-by":"byocvpn","byocvpn-spawn-id":"spawn-1"}}]"#,
-    );
-    let provider = build_provider(&server);
-
-    // When
-    let instances = provider.list_instances(Some("eu-paris-1")).await?;
-
-    // Then
-    assert_eq!(instances, []);
-    Ok(())
-}
-
-#[tokio::test]
-async fn leaves_out_a_server_that_is_being_terminated() -> StdResult<(), Box<dyn StdError>> {
-    // Given
-    let server = ScriptedHttpServer::start().await?;
-    server.respond(
-        "GET /iaas.eu-paris-1/20160918/instances?compartmentId=ocid1.tenancy.oc1..example",
-        200,
-        r#"[{"id":"ocid1.instance.oc1..server","displayName":"byocvpn-server","lifecycleState":"TERMINATING","shape":"VM.Standard.A1.Flex","timeCreated":"2026-01-01T00:00:00Z","freeformTags":{"created-by":"byocvpn","byocvpn-spawn-id":"spawn-1"}}]"#,
-    );
-    let provider = build_provider(&server);
-
-    // When
-    let instances = provider.list_instances(Some("eu-paris-1")).await?;
-
-    // Then
-    assert_eq!(instances, []);
-    Ok(())
-}
-
-#[tokio::test]
-async fn leaves_out_a_server_that_is_still_being_provisioned() -> StdResult<(), Box<dyn StdError>> {
-    // Given
-    let server = ScriptedHttpServer::start().await?;
-    server.respond(
-        "GET /iaas.eu-paris-1/20160918/instances?compartmentId=ocid1.tenancy.oc1..example",
-        200,
-        r#"[{"id":"ocid1.instance.oc1..server","displayName":"byocvpn-server","lifecycleState":"PROVISIONING","shape":"VM.Standard.A1.Flex","timeCreated":"2026-01-01T00:00:00Z","freeformTags":{"created-by":"byocvpn","byocvpn-spawn-id":"spawn-1"}}]"#,
-    );
-    let provider = build_provider(&server);
-
-    // When
-    let instances = provider.list_instances(Some("eu-paris-1")).await?;
-
-    // Then
-    assert_eq!(instances, []);
-    Ok(())
-}
-
-#[tokio::test]
 async fn lists_the_server_as_stopped_when_the_cloud_reports_it_stopped()
 -> StdResult<(), Box<dyn StdError>> {
     // Given
@@ -224,6 +167,138 @@ async fn lists_the_server_as_stopping_when_the_cloud_reports_it_stopping()
             .map(|instance| instance.state)
             .collect::<Vec<InstanceState>>(),
         [InstanceState::Stopping]
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn lists_the_server_as_spawning_when_the_cloud_reports_it_provisioning()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let server = ScriptedHttpServer::start().await?;
+    server.respond(
+        "GET /iaas.eu-paris-1/20160918/instances?compartmentId=ocid1.tenancy.oc1..example",
+        200,
+        r#"[{"id":"ocid1.instance.oc1..server","displayName":"byocvpn-server","lifecycleState":"PROVISIONING","shape":"VM.Standard.A1.Flex","timeCreated":"2026-01-01T00:00:00Z","freeformTags":{"created-by":"byocvpn","byocvpn-spawn-id":"spawn-1"}}]"#,
+    );
+    script_server_addresses(&server, "eu-paris-1");
+    let provider = build_provider(&server);
+
+    // When
+    let instances = provider.list_instances(Some("eu-paris-1")).await?;
+
+    // Then
+    assert_eq!(
+        instances
+            .iter()
+            .map(|instance| instance.state)
+            .collect::<Vec<InstanceState>>(),
+        [InstanceState::Spawning]
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn lists_the_server_as_spawning_when_the_cloud_reports_it_starting()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let server = ScriptedHttpServer::start().await?;
+    server.respond(
+        "GET /iaas.eu-paris-1/20160918/instances?compartmentId=ocid1.tenancy.oc1..example",
+        200,
+        r#"[{"id":"ocid1.instance.oc1..server","displayName":"byocvpn-server","lifecycleState":"STARTING","shape":"VM.Standard.A1.Flex","timeCreated":"2026-01-01T00:00:00Z","freeformTags":{"created-by":"byocvpn","byocvpn-spawn-id":"spawn-1"}}]"#,
+    );
+    script_server_addresses(&server, "eu-paris-1");
+    let provider = build_provider(&server);
+
+    // When
+    let instances = provider.list_instances(Some("eu-paris-1")).await?;
+
+    // Then
+    assert_eq!(
+        instances
+            .iter()
+            .map(|instance| instance.state)
+            .collect::<Vec<InstanceState>>(),
+        [InstanceState::Spawning]
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn lists_the_server_as_terminating_when_the_cloud_reports_it_terminating()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let server = ScriptedHttpServer::start().await?;
+    server.respond(
+        "GET /iaas.eu-paris-1/20160918/instances?compartmentId=ocid1.tenancy.oc1..example",
+        200,
+        r#"[{"id":"ocid1.instance.oc1..server","displayName":"byocvpn-server","lifecycleState":"TERMINATING","shape":"VM.Standard.A1.Flex","timeCreated":"2026-01-01T00:00:00Z","freeformTags":{"created-by":"byocvpn","byocvpn-spawn-id":"spawn-1"}}]"#,
+    );
+    let provider = build_provider(&server);
+
+    // When
+    let instances = provider.list_instances(Some("eu-paris-1")).await?;
+
+    // Then
+    assert_eq!(
+        instances
+            .iter()
+            .map(|instance| instance.state)
+            .collect::<Vec<InstanceState>>(),
+        [InstanceState::Terminating]
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn lists_the_server_as_terminated_when_the_cloud_reports_it_terminated()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let server = ScriptedHttpServer::start().await?;
+    server.respond(
+        "GET /iaas.eu-paris-1/20160918/instances?compartmentId=ocid1.tenancy.oc1..example",
+        200,
+        r#"[{"id":"ocid1.instance.oc1..server","displayName":"byocvpn-server","lifecycleState":"TERMINATED","shape":"VM.Standard.A1.Flex","timeCreated":"2026-01-01T00:00:00Z","freeformTags":{"created-by":"byocvpn","byocvpn-spawn-id":"spawn-1"}}]"#,
+    );
+    let provider = build_provider(&server);
+
+    // When
+    let instances = provider.list_instances(Some("eu-paris-1")).await?;
+
+    // Then
+    assert_eq!(
+        instances
+            .iter()
+            .map(|instance| instance.state)
+            .collect::<Vec<InstanceState>>(),
+        [InstanceState::Terminated]
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn asks_for_no_address_when_the_server_is_terminated() -> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let server = ScriptedHttpServer::start().await?;
+    server.respond(
+        "GET /iaas.eu-paris-1/20160918/instances?compartmentId=ocid1.tenancy.oc1..example",
+        200,
+        r#"[{"id":"ocid1.instance.oc1..server","displayName":"byocvpn-server","lifecycleState":"TERMINATED","shape":"VM.Standard.A1.Flex","timeCreated":"2026-01-01T00:00:00Z","freeformTags":{"created-by":"byocvpn","byocvpn-spawn-id":"spawn-1"}}]"#,
+    );
+    let provider = build_provider(&server);
+
+    // When
+    provider.list_instances(Some("eu-paris-1")).await?;
+
+    // Then
+    assert_eq!(
+        server
+            .requests_received()
+            .iter()
+            .map(|request| request.path.as_str())
+            .collect::<Vec<&str>>(),
+        ["/iaas.eu-paris-1/20160918/instances?compartmentId=ocid1.tenancy.oc1..example"]
     );
     Ok(())
 }

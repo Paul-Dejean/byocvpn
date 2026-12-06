@@ -227,7 +227,10 @@ async fn fails_when_the_network_creation_ends_with_an_error() -> StdResult<(), B
         .replace(&server.get_url(), "http://cloud");
 
     // Then
-    assert_eq!(message, "compute.networks.create did not complete");
+    assert_eq!(
+        message,
+        "compute.networks.create did not complete: Quota CPUS exceeded (QUOTA_EXCEEDED)"
+    );
     Ok(())
 }
 
@@ -687,5 +690,160 @@ async fn rejects_a_spawn_step_that_belongs_to_another_job() -> StdResult<(), Box
 
     // Then
     assert_eq!(message, "gcp has no job step with id setup_api");
+    Ok(())
+}
+
+#[tokio::test]
+async fn stops_polling_when_the_cloud_refuses_to_enable_the_api() -> StdResult<(), Box<dyn StdError>>
+{
+    // Given
+    let server = ScriptedHttpServer::start().await?;
+    server.respond(
+        "GET /serviceusage/v1/projects/example-project/services/compute.googleapis.com",
+        200,
+        r#"{"state":"DISABLED"}"#,
+    );
+    server.respond(
+        "POST /serviceusage/v1/projects/example-project/services/compute.googleapis.com:enable",
+        200,
+        r#"{"name":"operations/enable-1"}"#,
+    );
+    server.respond(
+        "GET /serviceusage/v1/operations/enable-1",
+        200,
+        r#"{"done":true,"error":{"code":9,"message":"Billing must be enabled for activation of service compute.googleapis.com"}}"#,
+    );
+    let provider = connect_provider(&server).await?;
+
+    // When
+    drop(provider.run_provision_account_step("setup_api").await);
+
+    // Then
+    assert_eq!(
+        server
+            .requests_received_with_method("GET")
+            .iter()
+            .map(|request| request.path.as_str())
+            .collect::<Vec<&str>>(),
+        [
+            "/serviceusage/v1/projects/example-project/services/compute.googleapis.com",
+            "/serviceusage/v1/operations/enable-1"
+        ]
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn reports_the_reason_of_the_cloud_when_it_refuses_to_enable_the_api()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let server = ScriptedHttpServer::start().await?;
+    server.respond(
+        "GET /serviceusage/v1/projects/example-project/services/compute.googleapis.com",
+        200,
+        r#"{"state":"DISABLED"}"#,
+    );
+    server.respond(
+        "POST /serviceusage/v1/projects/example-project/services/compute.googleapis.com:enable",
+        200,
+        r#"{"name":"operations/enable-1"}"#,
+    );
+    server.respond(
+        "GET /serviceusage/v1/operations/enable-1",
+        200,
+        r#"{"done":true,"error":{"code":9,"message":"Billing must be enabled for activation of service compute.googleapis.com"}}"#,
+    );
+    let provider = connect_provider(&server).await?;
+
+    // When
+    let message = provider
+        .run_provision_account_step("setup_api")
+        .await
+        .err()
+        .map_or_else(String::new, |error| error.to_string())
+        .replace(&server.get_url(), "http://cloud");
+
+    // Then
+    assert_eq!(
+        message,
+        "service usage operation rejected: Billing must be enabled for activation of service compute.googleapis.com"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn stops_polling_when_the_operation_cannot_be_read() -> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let server = ScriptedHttpServer::start().await?;
+    server.respond(
+        "GET /serviceusage/v1/projects/example-project/services/compute.googleapis.com",
+        200,
+        r#"{"state":"DISABLED"}"#,
+    );
+    server.respond(
+        "POST /serviceusage/v1/projects/example-project/services/compute.googleapis.com:enable",
+        200,
+        r#"{"name":"operations/enable-1"}"#,
+    );
+    server.respond(
+        "GET /serviceusage/v1/operations/enable-1",
+        403,
+        r#"{"error":{"code":403,"message":"Permission denied to get the operation","status":"PERMISSION_DENIED"}}"#,
+    );
+    let provider = connect_provider(&server).await?;
+
+    // When
+    drop(provider.run_provision_account_step("setup_api").await);
+
+    // Then
+    assert_eq!(
+        server
+            .requests_received_with_method("GET")
+            .iter()
+            .map(|request| request.path.as_str())
+            .collect::<Vec<&str>>(),
+        [
+            "/serviceusage/v1/projects/example-project/services/compute.googleapis.com",
+            "/serviceusage/v1/operations/enable-1"
+        ]
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn reports_the_message_of_the_cloud_when_the_operation_cannot_be_read()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let server = ScriptedHttpServer::start().await?;
+    server.respond(
+        "GET /serviceusage/v1/projects/example-project/services/compute.googleapis.com",
+        200,
+        r#"{"state":"DISABLED"}"#,
+    );
+    server.respond(
+        "POST /serviceusage/v1/projects/example-project/services/compute.googleapis.com:enable",
+        200,
+        r#"{"name":"operations/enable-1"}"#,
+    );
+    server.respond(
+        "GET /serviceusage/v1/operations/enable-1",
+        403,
+        r#"{"error":{"code":403,"message":"Permission denied to get the operation","status":"PERMISSION_DENIED"}}"#,
+    );
+    let provider = connect_provider(&server).await?;
+
+    // When
+    let message = provider
+        .run_provision_account_step("setup_api")
+        .await
+        .err()
+        .map_or_else(String::new, |error| error.to_string())
+        .replace(&server.get_url(), "http://cloud");
+
+    // Then
+    assert_eq!(
+        message,
+        "GET http://cloud/serviceusage/v1/operations/enable-1 rejected with HTTP 403: Permission denied to get the operation"
+    );
     Ok(())
 }

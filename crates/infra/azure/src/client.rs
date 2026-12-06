@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use byocvpn_core::retry::{RetryPolicy, retry};
+use byocvpn_core::retry::{RetryPolicy, retry_if};
 use reqwest::{Client as HttpClient, Method, Response};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::from_str;
@@ -100,7 +100,7 @@ impl AzureClient {
     }
 
     pub async fn wait_for_async_operation(&self, operation_url: &str) -> Result<()> {
-        retry(
+        retry_if(
             || async move {
                 let operation: AsyncOperationResponse = self.get(operation_url).await?;
                 match operation.status {
@@ -130,6 +130,7 @@ impl AzureClient {
                 }
             },
             ASYNC_OPERATION_POLL_POLICY,
+            |error| matches!(error, AzureError::OperationTimedOut { .. }),
         )
         .await
     }

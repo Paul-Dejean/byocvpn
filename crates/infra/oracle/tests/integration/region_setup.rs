@@ -641,7 +641,7 @@ async fn subscribes_the_tenancy_to_the_region_when_it_is_not_subscribed()
 }
 
 #[tokio::test]
-async fn does_not_consider_the_region_ready_when_its_subscription_is_in_progress()
+async fn waits_without_subscribing_again_when_the_subscription_is_in_progress()
 -> StdResult<(), Box<dyn StdError>> {
     // Given
     let server = ScriptedHttpServer::start().await?;
@@ -655,15 +655,32 @@ async fn does_not_consider_the_region_ready_when_its_subscription_is_in_progress
         200,
         r#"[{"regionName":"eu-paris-1","status":"READY"}]"#,
     );
+    let provider = build_provider(&server);
+
+    // When
+    provider
+        .run_enable_region_step("region_subscribe", "eu-paris-1")
+        .await?;
+
+    // Then
+    assert_eq!(server.requests_received_with_method("POST"), []);
+    Ok(())
+}
+
+#[tokio::test]
+async fn does_not_treat_the_region_as_ready_when_its_subscription_is_in_progress()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let server = ScriptedHttpServer::start().await?;
     server.respond(
-        "GET /identity.eu-frankfurt-1/20160918/regions",
+        "GET /identity.eu-frankfurt-1/20160918/tenancies/ocid1.tenancy.oc1..example/regionSubscriptions",
         200,
-        r#"[{"name":"eu-paris-1","key":"CDG"}]"#,
+        r#"[{"regionName":"eu-paris-1","status":"IN_PROGRESS"}]"#,
     );
     server.respond(
-        "POST /identity.eu-frankfurt-1/20160918/tenancies/ocid1.tenancy.oc1..example/regionSubscriptions",
+        "GET /identity.eu-frankfurt-1/20160918/tenancies/ocid1.tenancy.oc1..example/regionSubscriptions",
         200,
-        "{}",
+        r#"[{"regionName":"eu-paris-1","status":"READY"}]"#,
     );
     let provider = build_provider(&server);
 
@@ -675,11 +692,12 @@ async fn does_not_consider_the_region_ready_when_its_subscription_is_in_progress
     // Then
     assert_eq!(
         server
-            .requests_received_with_method("POST")
+            .requests_received_with_method("GET")
             .iter()
             .map(|request| request.path.as_str())
             .collect::<Vec<&str>>(),
         [
+            "/identity.eu-frankfurt-1/20160918/tenancies/ocid1.tenancy.oc1..example/regionSubscriptions",
             "/identity.eu-frankfurt-1/20160918/tenancies/ocid1.tenancy.oc1..example/regionSubscriptions"
         ]
     );

@@ -1,4 +1,4 @@
-use byocvpn_core::retry::{RetryPolicy, retry};
+use byocvpn_core::retry::{RetryPolicy, retry_if};
 use google_cloud_compute_v1::model::Operation;
 use google_cloud_lro::Poller;
 use serde::Deserialize;
@@ -26,7 +26,7 @@ pub async fn wait_for_service_usage_operation(
     operation_url: &str,
     policy: RetryPolicy,
 ) -> Result<()> {
-    retry(
+    retry_if(
         || async move {
             let operation: ServiceUsageOperation = client.get(operation_url).await?;
             if operation.done != Some(true) {
@@ -43,6 +43,7 @@ pub async fn wait_for_service_usage_operation(
             }
         },
         policy,
+        |error| matches!(error, GcpError::ServiceUsageOperationTimedOut { .. }),
     )
     .await
 }

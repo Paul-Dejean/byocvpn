@@ -101,6 +101,28 @@ pub fn script_existing_subnet(server: &ScriptedHttpServer, region: &str) {
     );
 }
 
+pub fn script_subnet_creation(server: &ScriptedHttpServer, region: &str) {
+    let ec2 = format!("POST /ec2.{region}/");
+    server.respond_when_body_contains(
+        &ec2,
+        "Action=DescribeAvailabilityZones&",
+        200,
+        "<DescribeAvailabilityZonesResponse><availabilityZoneInfo><item><zoneName>eu-west-3a</zoneName></item></availabilityZoneInfo></DescribeAvailabilityZonesResponse>",
+    );
+    server.respond_when_body_contains(
+        &ec2,
+        "Action=CreateSubnet&",
+        200,
+        "<CreateSubnetResponse><subnet><subnetId>subnet-1</subnetId></subnet></CreateSubnetResponse>",
+    );
+    server.respond_when_body_contains(
+        &ec2,
+        "Action=ModifySubnetAttribute&",
+        200,
+        "<ModifySubnetAttributeResponse><return>true</return></ModifySubnetAttributeResponse>",
+    );
+}
+
 pub fn script_existing_security_group(server: &ScriptedHttpServer, region: &str) {
     server.respond_when_body_contains(
         &format!("POST /ec2.{region}/"),

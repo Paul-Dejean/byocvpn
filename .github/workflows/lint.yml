@@ -59,6 +59,10 @@ jobs:
       - name: Run clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
+      - name: Check that no shipped binary contains test-only code
+        if: runner.os == 'Linux'
+        run: ./scripts/check-shipped-binaries.sh
+
       - name: Check the release profile
         if: runner.os == 'Linux'
         env:

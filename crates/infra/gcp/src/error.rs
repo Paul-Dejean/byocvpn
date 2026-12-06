@@ -20,6 +20,8 @@ use thiserror::Error;
 
 const INTERNAL_SERVER_ERROR_STATUS: u16 = 500;
 const GCP_PROVIDER: CloudProviderName = CloudProviderName::Gcp;
+const PARTIAL_FAILURE_REASON: &str = "part of the operation failed";
+const MISSING_REASON: &str = "the cloud gave no reason";
 
 pub type Result<T, E = GcpError> = StdResult<T, E>;
 
@@ -32,11 +34,12 @@ pub enum GcpError {
         source: SdkError,
     },
 
-    #[error("{operation} did not complete")]
+    #[error("{operation} did not complete: {reason}")]
     OperationRejected {
         operation: &'static str,
-        #[source]
-        source: OperationError,
+        reason: String,
+        code: Option<String>,
+        http_status: Option<u16>,
     },
 
     #[error("{request} rejected with HTTP {status}: {}", .message.as_deref().unwrap_or(.body.as_str()))]
@@ -212,7 +215,12 @@ impl<T> LabelOperation<T> for Result<T, SdkError> {
 
 impl<T> LabelOperation<T> for Result<T, OperationError> {
     fn label_operation(self, operation: &'static str) -> Result<T> {
-        self.map_err(|source| GcpError::OperationRejected { operation, source })
+        self.map_err(|operation_error| GcpError::OperationRejected {
+            operation,
+            reason: describe_operation_error(&operation_error),
+            code: extract_operation_error_code(&operation_error),
+            http_status: extract_operation_http_status(&operation_error),
+        })
     }
 }
 
@@ -225,20 +233,11 @@ impl CloudError for GcpError {
         match self {
             Self::Sdk { source, .. } => classify_sdk_error(source),
             Self::OperationRejected {
-                source: OperationError::Generic(details),
-                ..
-            } => details
-                .details
-                .as_ref()
-                .and_then(|operation_error| operation_error.errors.first())
-                .and_then(|detail| detail.code.as_deref())
+                code, http_status, ..
+            } => code
+                .as_deref()
                 .and_then(classify_gcp_code)
-                .or_else(|| {
-                    details
-                        .status_code
-                        .and_then(|status_code| u16::try_from(status_code).ok())
-                        .map(ErrorKind::from_http_status)
-                })
+                .or_else(|| http_status.map(ErrorKind::from_http_status))
                 .unwrap_or(ErrorKind::Cloud),
             Self::Rejected { status, code, .. } => code
                 .as_deref()
@@ -257,8 +256,7 @@ impl CloudError for GcpError {
             Self::InvalidJson { .. } | Self::ClientBuild { .. } | Self::Core(_) => {
                 ErrorKind::Unknown
             }
-            Self::OperationRejected { .. }
-            | Self::ServiceUsageOperationRejected { .. }
+            Self::ServiceUsageOperationRejected { .. }
             | Self::MissingOperationName { .. }
             | Self::MissingField { .. }
             | Self::NoSubnetCidrAvailable
@@ -283,15 +281,7 @@ impl CloudError for GcpError {
             Self::Sdk { source, .. } => {
                 source.status().map(|status| status.code.name().to_string())
             }
-            Self::OperationRejected {
-                source: OperationError::Generic(details),
-                ..
-            } => details
-                .details
-                .as_ref()
-                .and_then(|operation_error| operation_error.errors.first())
-                .and_then(|detail| detail.code.clone()),
-            Self::Rejected { code, .. } => code.clone(),
+            Self::OperationRejected { code, .. } | Self::Rejected { code, .. } => code.clone(),
             _ => None,
         }
     }
@@ -310,6 +300,53 @@ impl Display for ApiRequest {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> FmtResult {
         write!(formatter, "{} {}", self.method, self.url)
     }
+}
+
+fn describe_operation_error(error: &OperationError) -> String {
+    let OperationError::Generic(generic_error) = error else {
+        return PARTIAL_FAILURE_REASON.to_string();
+    };
+    let reasons: Vec<String> = generic_error
+        .details
+        .iter()
+        .flat_map(|operation_error| &operation_error.errors)
+        .filter_map(
+            |detail| match (detail.message.as_deref(), detail.code.as_deref()) {
+                (Some(message), Some(code)) => Some(format!("{message} ({code})")),
+                (Some(text), None) | (None, Some(text)) => Some(text.to_string()),
+                (None, None) => None,
+            },
+        )
+        .collect();
+    if !reasons.is_empty() {
+        return reasons.join("; ");
+    }
+    match (generic_error.message.as_deref(), generic_error.status_code) {
+        (Some(message), Some(status_code)) => format!("{message} (HTTP {status_code})"),
+        (Some(message), None) => message.to_string(),
+        (None, Some(status_code)) => format!("HTTP {status_code}"),
+        (None, None) => MISSING_REASON.to_string(),
+    }
+}
+
+fn extract_operation_error_code(error: &OperationError) -> Option<String> {
+    let OperationError::Generic(generic_error) = error else {
+        return None;
+    };
+    generic_error
+        .details
+        .as_ref()
+        .and_then(|operation_error| operation_error.errors.first())
+        .and_then(|detail| detail.code.clone())
+}
+
+fn extract_operation_http_status(error: &OperationError) -> Option<u16> {
+    let OperationError::Generic(generic_error) = error else {
+        return None;
+    };
+    generic_error
+        .status_code
+        .and_then(|status_code| u16::try_from(status_code).ok())
 }
 
 fn classify_sdk_error(source: &SdkError) -> ErrorKind {

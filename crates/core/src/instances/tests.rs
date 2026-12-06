@@ -207,6 +207,209 @@ mod list {
     }
 
     #[tokio::test]
+    async fn leaves_out_an_instance_the_provider_reports_terminated()
+    -> StdResult<(), Box<dyn StdError>> {
+        // Given
+        let directory = tempdir()?;
+        let provider = TestProvider::new(CloudProviderName::Aws).with_instance(InstanceInfo {
+            state: InstanceState::Terminated,
+            ..build_instance()
+        });
+        let daemon = TestDaemonClient::new();
+        let context = AppContext::open_in(
+            directory.path().to_path_buf(),
+            Arc::new(TestProviderFactory::new().with_provider(&provider)),
+            Arc::new(daemon.clone()),
+            Arc::new(TestReadinessProbe::new()),
+        )?;
+
+        // When
+        let listing = list_instances(&context, None, None).await?;
+
+        // Then
+        assert_eq!(listing.instances, []);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn leaves_out_an_instance_the_provider_reports_terminating()
+    -> StdResult<(), Box<dyn StdError>> {
+        // Given
+        let directory = tempdir()?;
+        let provider = TestProvider::new(CloudProviderName::Aws).with_instance(InstanceInfo {
+            state: InstanceState::Terminating,
+            ..build_instance()
+        });
+        let daemon = TestDaemonClient::new();
+        let context = AppContext::open_in(
+            directory.path().to_path_buf(),
+            Arc::new(TestProviderFactory::new().with_provider(&provider)),
+            Arc::new(daemon.clone()),
+            Arc::new(TestReadinessProbe::new()),
+        )?;
+
+        // When
+        let listing = list_instances(&context, None, None).await?;
+
+        // Then
+        assert_eq!(listing.instances, []);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn leaves_out_an_instance_the_provider_is_still_creating()
+    -> StdResult<(), Box<dyn StdError>> {
+        // Given
+        let directory = tempdir()?;
+        let provider = TestProvider::new(CloudProviderName::Aws).with_instance(InstanceInfo {
+            state: InstanceState::Spawning,
+            ..build_instance()
+        });
+        let daemon = TestDaemonClient::new();
+        let context = AppContext::open_in(
+            directory.path().to_path_buf(),
+            Arc::new(TestProviderFactory::new().with_provider(&provider)),
+            Arc::new(daemon.clone()),
+            Arc::new(TestReadinessProbe::new()),
+        )?;
+
+        // When
+        let listing = list_instances(&context, None, None).await?;
+
+        // Then
+        assert_eq!(listing.instances, []);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn leaves_out_an_instance_whose_state_is_unknown() -> StdResult<(), Box<dyn StdError>> {
+        // Given
+        let directory = tempdir()?;
+        let provider = TestProvider::new(CloudProviderName::Aws).with_instance(InstanceInfo {
+            state: InstanceState::Unknown,
+            ..build_instance()
+        });
+        let daemon = TestDaemonClient::new();
+        let context = AppContext::open_in(
+            directory.path().to_path_buf(),
+            Arc::new(TestProviderFactory::new().with_provider(&provider)),
+            Arc::new(daemon.clone()),
+            Arc::new(TestReadinessProbe::new()),
+        )?;
+
+        // When
+        let listing = list_instances(&context, None, None).await?;
+
+        // Then
+        assert_eq!(listing.instances, []);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn closes_the_ledger_entry_when_the_provider_reports_its_instance_terminated()
+    -> StdResult<(), Box<dyn StdError>> {
+        // Given
+        let directory = tempdir()?;
+        let provider = TestProvider::new(CloudProviderName::Aws).with_instance(InstanceInfo {
+            state: InstanceState::Terminated,
+            ..build_instance()
+        });
+        let daemon = TestDaemonClient::new();
+        let context = AppContext::open_in(
+            directory.path().to_path_buf(),
+            Arc::new(TestProviderFactory::new().with_provider(&provider)),
+            Arc::new(daemon.clone()),
+            Arc::new(TestReadinessProbe::new()),
+        )?;
+        context.ledger.insert_entry(build_ledger_entry());
+
+        // When
+        list_instances(&context, None, None).await?;
+
+        // Then
+        assert_eq!(context.ledger.running_entries(), []);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn closes_the_ledger_entry_when_the_provider_reports_its_instance_terminating()
+    -> StdResult<(), Box<dyn StdError>> {
+        // Given
+        let directory = tempdir()?;
+        let provider = TestProvider::new(CloudProviderName::Aws).with_instance(InstanceInfo {
+            state: InstanceState::Terminating,
+            ..build_instance()
+        });
+        let daemon = TestDaemonClient::new();
+        let context = AppContext::open_in(
+            directory.path().to_path_buf(),
+            Arc::new(TestProviderFactory::new().with_provider(&provider)),
+            Arc::new(daemon.clone()),
+            Arc::new(TestReadinessProbe::new()),
+        )?;
+        context.ledger.insert_entry(build_ledger_entry());
+
+        // When
+        list_instances(&context, None, None).await?;
+
+        // Then
+        assert_eq!(context.ledger.running_entries(), []);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn keeps_the_ledger_entry_open_when_the_provider_is_still_creating_its_instance()
+    -> StdResult<(), Box<dyn StdError>> {
+        // Given
+        let directory = tempdir()?;
+        let provider = TestProvider::new(CloudProviderName::Aws).with_instance(InstanceInfo {
+            state: InstanceState::Spawning,
+            ..build_instance()
+        });
+        let daemon = TestDaemonClient::new();
+        let context = AppContext::open_in(
+            directory.path().to_path_buf(),
+            Arc::new(TestProviderFactory::new().with_provider(&provider)),
+            Arc::new(daemon.clone()),
+            Arc::new(TestReadinessProbe::new()),
+        )?;
+        context.ledger.insert_entry(build_ledger_entry());
+
+        // When
+        list_instances(&context, None, None).await?;
+
+        // Then
+        assert_eq!(context.ledger.running_entries(), [build_ledger_entry()]);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn keeps_the_ledger_entry_open_when_the_state_of_its_instance_is_unknown()
+    -> StdResult<(), Box<dyn StdError>> {
+        // Given
+        let directory = tempdir()?;
+        let provider = TestProvider::new(CloudProviderName::Aws).with_instance(InstanceInfo {
+            state: InstanceState::Unknown,
+            ..build_instance()
+        });
+        let daemon = TestDaemonClient::new();
+        let context = AppContext::open_in(
+            directory.path().to_path_buf(),
+            Arc::new(TestProviderFactory::new().with_provider(&provider)),
+            Arc::new(daemon.clone()),
+            Arc::new(TestReadinessProbe::new()),
+        )?;
+        context.ledger.insert_entry(build_ledger_entry());
+
+        // When
+        list_instances(&context, None, None).await?;
+
+        // Then
+        assert_eq!(context.ledger.running_entries(), [build_ledger_entry()]);
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn closes_the_ledger_entry_when_its_instance_is_no_longer_listed()
     -> StdResult<(), Box<dyn StdError>> {
         // Given
