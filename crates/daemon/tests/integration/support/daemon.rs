@@ -24,6 +24,8 @@ use tokio::{
 };
 
 use super::commands::{read_output, run_as_root, run_ignoring_failure};
+#[cfg(target_os = "macos")]
+use super::macos_network::remove_added_network_service;
 
 const DAEMON_BINARY: &str = env!("CARGO_BIN_EXE_byocvpn_daemon");
 const DAEMON_PROCESS_NAME: &str = "byocvpn_daemon";
@@ -164,6 +166,8 @@ impl Drop for RunningDaemon {
         ask_daemon_to_restore_the_machine();
         stop_daemon_process(&mut self.process);
         open_firewall_by_hand();
+        #[cfg(target_os = "macos")]
+        remove_added_network_service();
         restore_dns_by_hand(&self.dns_servers_before);
         drop(remove_dir_all(&self.home_directory));
     }

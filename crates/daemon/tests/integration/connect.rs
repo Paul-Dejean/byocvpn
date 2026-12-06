@@ -7,6 +7,8 @@ use byocvpn_core::{
 use pretty_assertions::{assert_eq, assert_ne};
 use serde_json::{from_value, json};
 
+#[cfg(target_os = "macos")]
+use crate::support::macos_network::{add_network_service, read_dns_servers_once_they_are_set};
 use crate::support::{
     connect_command::{build_connect_command, build_connect_params},
     daemon::RunningDaemon,
@@ -328,5 +330,26 @@ async fn changes_the_dns_configuration_when_connected() -> StdResult<(), Box<dyn
 
     // Then
     assert_ne!(read_dns_configuration()?, dns_before_connecting);
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+#[tokio::test]
+#[ignore = "starts the real daemon as root and changes the machine's firewall, routes and DNS"]
+async fn sets_the_vpn_dns_on_a_network_service_when_it_appears_while_connected()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let daemon = RunningDaemon::start().await?;
+    let peer = WireguardPeer::start().await?;
+    daemon.send(build_connect_command(&peer)?).await?;
+
+    // When
+    let added_service = add_network_service()?;
+
+    // Then
+    assert_eq!(
+        read_dns_servers_once_they_are_set(&added_service).await?,
+        ["10.66.66.1"]
+    );
     Ok(())
 }
