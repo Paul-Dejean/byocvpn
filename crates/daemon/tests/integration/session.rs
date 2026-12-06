@@ -6,6 +6,7 @@ use pretty_assertions::assert_eq;
 use crate::support::{
     connect_command::build_connect_command,
     daemon::RunningDaemon,
+    machine::read_dns_configuration,
     network::{can_reach_the_internet, can_resolve},
     wireguard_peer::WireguardPeer,
 };
@@ -101,5 +102,24 @@ async fn resolves_names_with_the_dns_of_the_machine_again_when_disconnected_afte
 
     // Then
     assert!(can_resolve("github.com").await);
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "starts the real daemon as root and changes the machine's firewall, routes and DNS"]
+async fn restores_the_dns_configuration_it_found_when_restore_dns_is_run_after_a_crash()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let mut daemon = RunningDaemon::start().await?;
+    let peer = WireguardPeer::start().await?;
+    let dns_before_connecting = read_dns_configuration()?;
+    daemon.send(build_connect_command(&peer)?).await?;
+    daemon.crash();
+
+    // When
+    daemon.restore_dns_as_the_uninstaller_does()?;
+
+    // Then
+    assert_eq!(read_dns_configuration()?, dns_before_connecting);
     Ok(())
 }

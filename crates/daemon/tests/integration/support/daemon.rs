@@ -32,6 +32,7 @@ use super::macos_network::remove_added_network_service;
 const DAEMON_BINARY: &str = env!("CARGO_BIN_EXE_byocvpn_daemon");
 const INTEGRATION_TESTS_VARIABLE: &str = "BYOCVPN_INTEGRATION_TESTS";
 const INTEGRATION_TESTS_REFUSAL: &str = "refusing to start the daemon: these tests close the firewall and change the routes and DNS of this machine, set BYOCVPN_INTEGRATION_TESTS=1 on a CI runner to run them";
+const RESTORE_DNS_ARGUMENT: &str = "restore-dns";
 const DAEMON_PROCESS_NAME: &str = "byocvpn_daemon";
 const VENDORED_WINTUN: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -143,6 +144,24 @@ impl RunningDaemon {
 
     pub fn crash(&mut self) {
         stop_daemon_process(&mut self.process);
+    }
+
+    pub fn restore_dns_as_the_uninstaller_does(&self) -> IoResult<()> {
+        if cfg!(windows) {
+            let status = Command::new(DAEMON_BINARY)
+                .arg(RESTORE_DNS_ARGUMENT)
+                .stdin(Stdio::null())
+                .status()?;
+            return if status.success() {
+                Ok(())
+            } else {
+                Err(IoError::other(format!(
+                    "the daemon's restore-dns exited with {status}"
+                )))
+            };
+        }
+        let home = format!("HOME={}", self.home_directory.display());
+        run_as_root(&["env", home.as_str(), DAEMON_BINARY, RESTORE_DNS_ARGUMENT])
     }
 
     pub async fn restart_after_a_crash(&mut self) -> StdResult<(), Box<dyn StdError>> {

@@ -7,16 +7,14 @@ use byocvpn_core::{
     error::Result,
     logging::{LoggingFormat, initialize_logging},
 };
-#[cfg(not(windows))]
-use byocvpn_daemon::vpn::restore::recover_interrupted_dns_override;
 use byocvpn_daemon::{
     daemon::run_daemon,
     firewall::{Firewall, system_firewall},
+    vpn::restore::recover_interrupted_dns_override,
 };
 #[cfg(windows)]
 use tokio::runtime::Builder as RuntimeBuilder;
 
-#[cfg(not(windows))]
 const RESTORE_DNS_ARGUMENT: &str = "restore-dns";
 const REMOVE_KILL_SWITCH_ARGUMENT: &str = "remove-kill-switch";
 
@@ -37,6 +35,10 @@ async fn main() -> Result<()> {
 
 #[cfg(windows)]
 fn main() -> ExitCode {
+    if args().nth(1).as_deref() == Some(RESTORE_DNS_ARGUMENT) {
+        recover_interrupted_dns_override();
+        return ExitCode::SUCCESS;
+    }
     if args().nth(1).as_deref() == Some(REMOVE_KILL_SWITCH_ARGUMENT) {
         return remove_kill_switch();
     }
@@ -97,6 +99,7 @@ mod windows_service_impl {
     use byocvpn_daemon::{
         daemon::run_daemon,
         firewall::{Firewall, system_firewall},
+        vpn::restore::recover_interrupted_dns_override,
     };
     use tokio::{runtime::Builder as RuntimeBuilder, task::spawn_blocking};
     use tracing::{debug, error, info, warn};
@@ -189,6 +192,7 @@ mod windows_service_impl {
                 }
                 _ = spawn_blocking(move || shutdown_receiver.recv()) => {
                     info!("service stop signal received");
+                    recover_interrupted_dns_override();
                     if let Err(error) = system_firewall().remove_rules() {
                         warn!(%error, "kill switch not removed on service stop");
                     }

@@ -83,6 +83,16 @@ jobs:
       - name: Build the daemon and its integration tests
         run: cargo test -p byocvpn_daemon --test integration --locked --no-run
 
+      - name: Check that the tests refuse to run without BYOCVPN_INTEGRATION_TESTS
+        run: |
+          if output=$(cargo test -p byocvpn_daemon --test integration --locked -- --ignored --exact startup::answers_the_health_check_when_the_daemon_is_listening 2>&1); then
+            echo "$output"
+            echo "the test ran without BYOCVPN_INTEGRATION_TESTS"
+            exit 1
+          fi
+          echo "$output"
+          echo "$output" | grep -q "refusing to start the daemon"
+
       - name: Run the integration tests against the real daemon
         timeout-minutes: 20
         env:
