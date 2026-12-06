@@ -1,15 +1,30 @@
+#[cfg(not(windows))]
+use std::env::args;
 #[cfg(windows)]
 use std::process::ExitCode;
 
 #[cfg(not(windows))]
-use byocvpn_core::error::Result;
+use byocvpn_core::{
+    error::Result,
+    logging::{LoggingFormat, initialize_logging},
+};
 use byocvpn_daemon::daemon::run_daemon;
+#[cfg(not(windows))]
+use byocvpn_daemon::vpn::restore::recover_interrupted_dns_override;
 #[cfg(windows)]
 use tokio::runtime::Builder as RuntimeBuilder;
 
 #[cfg(not(windows))]
+const RESTORE_DNS_ARGUMENT: &str = "restore-dns";
+
+#[cfg(not(windows))]
 #[tokio::main]
 async fn main() -> Result<()> {
+    if args().nth(1).as_deref() == Some(RESTORE_DNS_ARGUMENT) {
+        initialize_logging("info", LoggingFormat::DETAILED);
+        recover_interrupted_dns_override();
+        return Ok(());
+    }
     run_daemon().await
 }
 
