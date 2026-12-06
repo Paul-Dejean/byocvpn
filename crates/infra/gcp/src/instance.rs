@@ -312,44 +312,4 @@ fn parse_instance_id(instance_id: &str) -> Result<(&str, &str)> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn on_demand_servers_keep_the_default_scheduling() {
-        assert_eq!(build_scheduling(CapacityMode::OnDemand), None);
-    }
-
-    #[test]
-    fn spot_servers_are_deleted_when_the_capacity_is_reclaimed() {
-        let scheduling = build_scheduling(CapacityMode::Spot);
-
-        assert_eq!(
-            scheduling
-                .as_ref()
-                .and_then(|scheduling| scheduling.provisioning_model.clone()),
-            Some(ProvisioningModel::Spot)
-        );
-        assert_eq!(
-            scheduling
-                .as_ref()
-                .and_then(|scheduling| scheduling.instance_termination_action.clone()),
-            Some(InstanceTerminationAction::Delete)
-        );
-        assert_eq!(
-            scheduling
-                .as_ref()
-                .and_then(|scheduling| scheduling.automatic_restart),
-            Some(false)
-        );
-    }
-
-    #[test]
-    fn a_listed_instance_is_spot_only_when_its_scheduling_says_so() {
-        let spot_instance =
-            Instance::new().set_or_clear_scheduling(build_scheduling(CapacityMode::Spot));
-
-        assert_eq!(read_capacity_mode(&spot_instance), CapacityMode::Spot);
-        assert_eq!(read_capacity_mode(&Instance::new()), CapacityMode::OnDemand);
-    }
-}
+mod tests;

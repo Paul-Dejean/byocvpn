@@ -25,5 +25,23 @@
           Wait="yes" />
       </Component>
     </DirectoryRef>
+    <CustomAction
+      Id="ByocVPNRestoreDns"
+      FileKey="ByocVPNDaemonBinary"
+      ExeCommand="restore-dns"
+      Execute="deferred"
+      Impersonate="no"
+      Return="ignore" />
+    <CustomAction
+      Id="ByocVPNRemoveKillSwitch"
+      FileKey="ByocVPNDaemonBinary"
+      ExeCommand="remove-kill-switch"
+      Execute="deferred"
+      Impersonate="no"
+      Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="ByocVPNRestoreDns" After="StopServices">REMOVE="ALL"</Custom>
+      <Custom Action="ByocVPNRemoveKillSwitch" After="ByocVPNRestoreDns">REMOVE="ALL"</Custom>
+    </InstallExecuteSequence>
   </Fragment>
 </Wix>

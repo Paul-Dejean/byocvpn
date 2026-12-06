@@ -85,6 +85,10 @@ pub fn lockdown_file_path() -> Result<PathBuf> {
     Ok(get_data_directory()?.join("lockdown.json"))
 }
 
+pub fn dns_recovery_file_path() -> Result<PathBuf> {
+    Ok(get_data_directory()?.join("dns-recovery.json"))
+}
+
 fn get_wireguard_config_file_name(
     provider_name: CloudProviderName,
     region: &str,

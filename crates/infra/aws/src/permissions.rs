@@ -109,21 +109,4 @@ async fn simulate_required_actions(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::build_policy_source_arn;
-
-    #[test]
-    fn keeps_user_arn_unchanged() {
-        let user_arn = "arn:aws:iam::123456789012:user/byocvpn";
-        assert_eq!(build_policy_source_arn(user_arn), user_arn);
-    }
-
-    #[test]
-    fn converts_assumed_role_session_to_role_arn() {
-        let session_arn = "arn:aws:sts::123456789012:assumed-role/Deployer/session-1";
-        assert_eq!(
-            build_policy_source_arn(session_arn),
-            "arn:aws:iam::123456789012:role/Deployer"
-        );
-    }
-}
+mod tests;

@@ -1,3 +1,4 @@
 {
-  "rust-analyzer.cargo.targetDir": "target/analyzer"
+  "rust-analyzer.cargo.targetDir": "target/analyzer",
+  "explorer.sortOrder": "mixed"
 }

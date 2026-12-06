@@ -90,41 +90,4 @@ async fn read_response_head(relay_stream: &mut TcpStream) -> IoResult<Vec<u8>> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_relay_listens_on_loopback_only() {
-        assert!(get_relay_address().ip().is_loopback());
-    }
-
-    #[test]
-    fn the_proxy_url_points_at_the_relay_address() {
-        assert_eq!(
-            build_relay_proxy_url(),
-            format!("http://127.0.0.1:{}", get_relay_address().port())
-        );
-    }
-
-    #[test]
-    fn the_connect_request_names_the_target_twice_and_ends_the_head() {
-        assert_eq!(
-            build_connect_request("203.0.113.10:51820"),
-            "CONNECT 203.0.113.10:51820 HTTP/1.1\r\nHost: 203.0.113.10:51820\r\n\r\n"
-        );
-    }
-
-    #[test]
-    fn only_a_200_status_counts_as_a_successful_connect() {
-        assert!(is_successful_connect_response(
-            b"HTTP/1.1 200 Connection Established\r\n\r\n"
-        ));
-        assert!(!is_successful_connect_response(
-            b"HTTP/1.1 502 Bad Gateway\r\n\r\n"
-        ));
-        assert!(!is_successful_connect_response(
-            b"HTTP/1.1 403 Forbidden\r\n\r\n"
-        ));
-        assert!(!is_successful_connect_response(b""));
-    }
-}
+mod tests;

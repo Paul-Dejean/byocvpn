@@ -14,31 +14,119 @@ use tracing::{info, warn};
 
 use crate::{
     firewall::{
-        FirewallPolicy, IS_ENFORCED, TunnelPassage, decide_firewall_policy,
-        enforce_firewall_policy, system_firewall,
+        Firewall, FirewallPolicy, IS_ENFORCED, SystemFirewall, TunnelPassage,
+        decide_firewall_policy, enforce_firewall_policy, system_firewall,
     },
     system::files::{FileSystem, SystemFileSystem},
     tunnel_manager::lock_tunnel_manager,
 };
 
-static LOCKDOWN_ENABLED: AtomicBool = AtomicBool::new(false);
-static SESSION_BLOCKED: AtomicBool = AtomicBool::new(false);
+static SYSTEM_SESSION_PROTECTION: SystemSessionProtection =
+    SessionProtection::new(system_firewall(), SystemFileSystem);
+
+pub type SystemSessionProtection = SessionProtection<SystemFirewall, SystemFileSystem>;
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PersistedLockdown {
     pub enabled: bool,
 }
 
+#[derive(Debug)]
+pub struct SessionProtection<W, F> {
+    firewall: W,
+    files: F,
+    lockdown_enabled: AtomicBool,
+    session_blocked: AtomicBool,
+}
+
+impl<W: Firewall, F: FileSystem> SessionProtection<W, F> {
+    pub const fn new(firewall: W, files: F) -> Self {
+        Self {
+            firewall,
+            files,
+            lockdown_enabled: AtomicBool::new(false),
+            session_blocked: AtomicBool::new(false),
+        }
+    }
+
+    pub fn restore_lockdown(&self, lockdown_path: &Path) {
+        let persisted_lockdown = read_persisted_lockdown_from(&self.files, lockdown_path);
+        self.lockdown_enabled
+            .store(persisted_lockdown.enabled, Ordering::SeqCst);
+        if !persisted_lockdown.enabled {
+            return;
+        }
+        match self.enforce_policy(&self.decide_idle_policy()) {
+            Ok(()) => info!("lockdown restored"),
+            Err(error) => warn!(error = %error.describe(), "failed to restore lockdown"),
+        }
+    }
+
+    pub fn set_lockdown(
+        &self,
+        lockdown_path: &Path,
+        enabled: bool,
+        has_tunnel: bool,
+    ) -> Result<()> {
+        write_persisted_lockdown_to(&self.files, lockdown_path, PersistedLockdown { enabled })?;
+        self.lockdown_enabled.store(enabled, Ordering::SeqCst);
+        if !has_tunnel && !self.is_session_blocked() {
+            self.enforce_policy(&self.decide_idle_policy())?;
+        }
+        info!(enabled, "lockdown changed");
+        Ok(())
+    }
+
+    pub fn is_lockdown_enabled(&self) -> bool {
+        self.lockdown_enabled.load(Ordering::SeqCst)
+    }
+
+    pub fn is_session_blocked(&self) -> bool {
+        self.session_blocked.load(Ordering::SeqCst)
+    }
+
+    pub fn protect_session(&self, passage: TunnelPassage) -> Result<()> {
+        self.enforce_policy(&decide_firewall_policy(
+            TunnelState::Connected,
+            self.is_lockdown_enabled(),
+            Some(passage),
+        ))
+    }
+
+    pub fn mark_session_established(&self) {
+        self.session_blocked.store(false, Ordering::SeqCst);
+    }
+
+    pub fn block_session(&self) {
+        self.session_blocked.store(true, Ordering::SeqCst);
+        let policy = decide_firewall_policy(TunnelState::Blocked, self.is_lockdown_enabled(), None);
+        match self.enforce_policy(&policy) {
+            Ok(()) => info!("session blocked"),
+            Err(error) => warn!(error = %error.describe(), "failed to block the session"),
+        }
+    }
+
+    pub fn end_session(&self) {
+        self.session_blocked.store(false, Ordering::SeqCst);
+        if let Err(error) = self.enforce_policy(&self.decide_idle_policy()) {
+            warn!(error = %error.describe(), "failed to apply the idle firewall policy");
+        }
+    }
+
+    fn enforce_policy(&self, policy: &FirewallPolicy) -> Result<()> {
+        enforce_firewall_policy(&self.firewall, policy)
+    }
+
+    fn decide_idle_policy(&self) -> FirewallPolicy {
+        decide_firewall_policy(TunnelState::Disconnected, self.is_lockdown_enabled(), None)
+    }
+}
+
 pub fn restore_lockdown() {
-    let persisted_lockdown = read_persisted_lockdown();
-    LOCKDOWN_ENABLED.store(persisted_lockdown.enabled, Ordering::SeqCst);
-    if !persisted_lockdown.enabled {
+    let Ok(lockdown_path) = lockdown_file_path() else {
         return;
-    }
-    match enforce_policy(&decide_idle_policy()) {
-        Ok(()) => info!("lockdown restored"),
-        Err(error) => warn!(error = %error.describe(), "failed to restore lockdown"),
-    }
+    };
+    SYSTEM_SESSION_PROTECTION.restore_lockdown(&lockdown_path);
 }
 
 pub fn set_lockdown(enabled: bool) -> Result<()> {
@@ -48,49 +136,32 @@ pub fn set_lockdown(enabled: bool) -> Result<()> {
         }
         .into());
     }
-    write_persisted_lockdown(PersistedLockdown { enabled })?;
-    LOCKDOWN_ENABLED.store(enabled, Ordering::SeqCst);
-    if !has_session()? {
-        enforce_policy(&decide_idle_policy())?;
-    }
-    info!(enabled, "lockdown changed");
-    Ok(())
+    let has_tunnel = lock_tunnel_manager()?.is_some();
+    SYSTEM_SESSION_PROTECTION.set_lockdown(&lockdown_file_path()?, enabled, has_tunnel)
 }
 
 pub fn is_lockdown_enabled() -> bool {
-    LOCKDOWN_ENABLED.load(Ordering::SeqCst)
+    SYSTEM_SESSION_PROTECTION.is_lockdown_enabled()
 }
 
 pub fn is_session_blocked() -> bool {
-    SESSION_BLOCKED.load(Ordering::SeqCst)
+    SYSTEM_SESSION_PROTECTION.is_session_blocked()
 }
 
 pub fn protect_session(passage: TunnelPassage) -> Result<()> {
-    enforce_policy(&decide_firewall_policy(
-        TunnelState::Connected,
-        is_lockdown_enabled(),
-        Some(passage),
-    ))
+    SYSTEM_SESSION_PROTECTION.protect_session(passage)
 }
 
 pub fn mark_session_established() {
-    SESSION_BLOCKED.store(false, Ordering::SeqCst);
+    SYSTEM_SESSION_PROTECTION.mark_session_established();
 }
 
 pub fn block_session() {
-    SESSION_BLOCKED.store(true, Ordering::SeqCst);
-    let policy = decide_firewall_policy(TunnelState::Blocked, is_lockdown_enabled(), None);
-    match enforce_policy(&policy) {
-        Ok(()) => info!("session blocked"),
-        Err(error) => warn!(error = %error.describe(), "failed to block the session"),
-    }
+    SYSTEM_SESSION_PROTECTION.block_session();
 }
 
 pub fn end_session() {
-    SESSION_BLOCKED.store(false, Ordering::SeqCst);
-    if let Err(error) = enforce_policy(&decide_idle_policy()) {
-        warn!(error = %error.describe(), "failed to apply the idle firewall policy");
-    }
+    SYSTEM_SESSION_PROTECTION.end_session();
 }
 
 pub fn read_persisted_lockdown_from<F: FileSystem>(files: &F, path: &Path) -> PersistedLockdown {
@@ -126,91 +197,5 @@ pub fn parse_persisted_lockdown(json: &str) -> PersistedLockdown {
     serde_json::from_str(json).unwrap_or_default()
 }
 
-fn enforce_policy(policy: &FirewallPolicy) -> Result<()> {
-    enforce_firewall_policy(&system_firewall(), policy)
-}
-
-fn decide_idle_policy() -> FirewallPolicy {
-    decide_firewall_policy(TunnelState::Disconnected, is_lockdown_enabled(), None)
-}
-
-fn has_session() -> Result<bool> {
-    Ok(lock_tunnel_manager()?.is_some() || is_session_blocked())
-}
-
-fn read_persisted_lockdown() -> PersistedLockdown {
-    let Ok(path) = lockdown_file_path() else {
-        return PersistedLockdown::default();
-    };
-    read_persisted_lockdown_from(&SystemFileSystem, &path)
-}
-
-fn write_persisted_lockdown(persisted_lockdown: PersistedLockdown) -> Result<()> {
-    write_persisted_lockdown_to(
-        &SystemFileSystem,
-        &lockdown_file_path()?,
-        persisted_lockdown,
-    )
-}
-
 #[cfg(test)]
-mod tests {
-    use std::{error::Error as StdError, result::Result as StdResult};
-
-    use super::*;
-    use crate::system::test_support::InMemoryFileSystem;
-
-    const LOCKDOWN_PATH: &str = "/state/lockdown.json";
-
-    #[test]
-    fn a_persisted_lockdown_round_trips_through_json() -> serde_json::Result<()> {
-        let json = serde_json::to_string(&PersistedLockdown { enabled: true })?;
-
-        assert_eq!(json, r#"{"enabled":true}"#);
-        assert_eq!(
-            parse_persisted_lockdown(&json),
-            PersistedLockdown { enabled: true }
-        );
-        Ok(())
-    }
-
-    #[test]
-    fn an_unreadable_lockdown_file_means_lockdown_is_off() {
-        assert_eq!(
-            parse_persisted_lockdown("not json"),
-            PersistedLockdown { enabled: false }
-        );
-        assert_eq!(
-            parse_persisted_lockdown("{}"),
-            PersistedLockdown { enabled: false }
-        );
-    }
-
-    #[test]
-    fn a_written_lockdown_reads_back_identical() -> StdResult<(), Box<dyn StdError>> {
-        let files = InMemoryFileSystem::new();
-        let path = Path::new(LOCKDOWN_PATH);
-
-        write_persisted_lockdown_to(&files, path, PersistedLockdown { enabled: true })?;
-
-        assert_eq!(
-            files.content_of(LOCKDOWN_PATH),
-            Some(r#"{"enabled":true}"#.to_string())
-        );
-        assert_eq!(
-            read_persisted_lockdown_from(&files, path),
-            PersistedLockdown { enabled: true }
-        );
-        Ok(())
-    }
-
-    #[test]
-    fn a_missing_lockdown_file_means_lockdown_is_off() {
-        let files = InMemoryFileSystem::new();
-
-        assert_eq!(
-            read_persisted_lockdown_from(&files, Path::new(LOCKDOWN_PATH)),
-            PersistedLockdown::default()
-        );
-    }
-}
+mod tests;
