@@ -421,3 +421,229 @@ fn restores_the_servers_saved_before_the_crash_when_overriding_again_after_one()
     );
     Ok(())
 }
+
+#[test]
+fn sets_the_vpn_servers_on_a_service_when_it_appears_while_overridden()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let runner = Arc::new(build_runner_with_two_services());
+    let files = Arc::new(InMemoryFileSystem::new());
+    let configurator = NetworksetupDns::new(
+        Arc::clone(&runner),
+        Arc::clone(&files),
+        Some(PathBuf::from("/state/dns-recovery.json")),
+    );
+    let mut dns_override = configurator.override_system_dns("utun7", &["10.8.0.1"])?;
+    runner.change_output("networksetup -getdnsservers Wi-Fi", "10.8.0.1\n");
+    runner.change_output("networksetup -getdnsservers iPhone USB", "10.8.0.1\n");
+    runner.change_output(
+        "networksetup -listallnetworkservices",
+        "An asterisk (*) denotes that a network service is disabled.\nWi-Fi\niPhone USB\nUSB LAN\n",
+    );
+    runner.change_output(
+        "networksetup -getdnsservers USB LAN",
+        "There aren't any DNS Servers set on USB LAN.\n",
+    );
+
+    // When
+    dns_override.enforce_override()?;
+
+    // Then
+    assert_eq!(
+        runner.commands_run(),
+        [
+            "networksetup -listallnetworkservices",
+            "networksetup -getdnsservers Wi-Fi",
+            "networksetup -getdnsservers iPhone USB",
+            "networksetup -setdnsservers Wi-Fi 10.8.0.1",
+            "networksetup -setdnsservers iPhone USB 10.8.0.1",
+            "networksetup -listallnetworkservices",
+            "networksetup -getdnsservers Wi-Fi",
+            "networksetup -getdnsservers iPhone USB",
+            "networksetup -getdnsservers USB LAN",
+            "networksetup -setdnsservers USB LAN 10.8.0.1",
+        ]
+    );
+    Ok(())
+}
+
+#[test]
+fn saves_the_servers_of_a_service_to_the_recovery_file_when_it_appears_while_overridden()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let runner = Arc::new(build_runner_with_two_services());
+    let files = Arc::new(InMemoryFileSystem::new());
+    let configurator = NetworksetupDns::new(
+        Arc::clone(&runner),
+        Arc::clone(&files),
+        Some(PathBuf::from("/state/dns-recovery.json")),
+    );
+    let mut dns_override = configurator.override_system_dns("utun7", &["10.8.0.1"])?;
+    runner.change_output("networksetup -getdnsservers Wi-Fi", "10.8.0.1\n");
+    runner.change_output("networksetup -getdnsservers iPhone USB", "10.8.0.1\n");
+    runner.change_output(
+        "networksetup -listallnetworkservices",
+        "An asterisk (*) denotes that a network service is disabled.\nWi-Fi\niPhone USB\nUSB LAN\n",
+    );
+    runner.change_output(
+        "networksetup -getdnsservers USB LAN",
+        "There aren't any DNS Servers set on USB LAN.\n",
+    );
+
+    // When
+    dns_override.enforce_override()?;
+
+    // Then
+    assert_eq!(
+        files.content_of("/state/dns-recovery.json"),
+        Some(r#"{"USB LAN":null,"Wi-Fi":["1.1.1.1","8.8.8.8"],"iPhone USB":null}"#.to_string())
+    );
+    Ok(())
+}
+
+#[test]
+fn sets_the_vpn_servers_again_when_a_service_was_changed_while_overridden()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let runner = Arc::new(build_runner_with_two_services());
+    let files = Arc::new(InMemoryFileSystem::new());
+    let configurator = NetworksetupDns::new(
+        Arc::clone(&runner),
+        Arc::clone(&files),
+        Some(PathBuf::from("/state/dns-recovery.json")),
+    );
+    let mut dns_override = configurator.override_system_dns("utun7", &["10.8.0.1"])?;
+    runner.change_output("networksetup -getdnsservers Wi-Fi", "9.9.9.9\n");
+    runner.change_output("networksetup -getdnsservers iPhone USB", "10.8.0.1\n");
+
+    // When
+    dns_override.enforce_override()?;
+
+    // Then
+    assert_eq!(
+        runner.commands_run(),
+        [
+            "networksetup -listallnetworkservices",
+            "networksetup -getdnsservers Wi-Fi",
+            "networksetup -getdnsservers iPhone USB",
+            "networksetup -setdnsservers Wi-Fi 10.8.0.1",
+            "networksetup -setdnsservers iPhone USB 10.8.0.1",
+            "networksetup -listallnetworkservices",
+            "networksetup -getdnsservers Wi-Fi",
+            "networksetup -getdnsservers iPhone USB",
+            "networksetup -setdnsservers Wi-Fi 10.8.0.1",
+        ]
+    );
+    Ok(())
+}
+
+#[test]
+fn restores_the_servers_set_while_overridden_when_a_service_was_changed()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let runner = Arc::new(build_runner_with_two_services());
+    let files = Arc::new(InMemoryFileSystem::new());
+    let configurator = NetworksetupDns::new(
+        Arc::clone(&runner),
+        Arc::clone(&files),
+        Some(PathBuf::from("/state/dns-recovery.json")),
+    );
+    let mut dns_override = configurator.override_system_dns("utun7", &["10.8.0.1"])?;
+    runner.change_output("networksetup -getdnsservers Wi-Fi", "9.9.9.9\n");
+    runner.change_output("networksetup -getdnsservers iPhone USB", "10.8.0.1\n");
+    dns_override.enforce_override()?;
+
+    // When
+    dns_override.restore_previous_dns_configuration()?;
+
+    // Then
+    assert_eq!(
+        runner.commands_run(),
+        [
+            "networksetup -listallnetworkservices",
+            "networksetup -getdnsservers Wi-Fi",
+            "networksetup -getdnsservers iPhone USB",
+            "networksetup -setdnsservers Wi-Fi 10.8.0.1",
+            "networksetup -setdnsservers iPhone USB 10.8.0.1",
+            "networksetup -listallnetworkservices",
+            "networksetup -getdnsservers Wi-Fi",
+            "networksetup -getdnsservers iPhone USB",
+            "networksetup -setdnsservers Wi-Fi 10.8.0.1",
+            "networksetup -setdnsservers Wi-Fi 9.9.9.9",
+            "networksetup -setdnsservers iPhone USB Empty",
+        ]
+    );
+    Ok(())
+}
+
+#[test]
+fn sets_no_server_when_every_service_still_has_the_vpn_servers() -> StdResult<(), Box<dyn StdError>>
+{
+    // Given
+    let runner = Arc::new(build_runner_with_two_services());
+    let files = Arc::new(InMemoryFileSystem::new());
+    let configurator = NetworksetupDns::new(
+        Arc::clone(&runner),
+        Arc::clone(&files),
+        Some(PathBuf::from("/state/dns-recovery.json")),
+    );
+    let mut dns_override = configurator.override_system_dns("utun7", &["10.8.0.1"])?;
+    runner.change_output("networksetup -getdnsservers Wi-Fi", "10.8.0.1\n");
+    runner.change_output("networksetup -getdnsservers iPhone USB", "10.8.0.1\n");
+
+    // When
+    dns_override.enforce_override()?;
+
+    // Then
+    assert_eq!(
+        runner.commands_run(),
+        [
+            "networksetup -listallnetworkservices",
+            "networksetup -getdnsservers Wi-Fi",
+            "networksetup -getdnsservers iPhone USB",
+            "networksetup -setdnsservers Wi-Fi 10.8.0.1",
+            "networksetup -setdnsservers iPhone USB 10.8.0.1",
+            "networksetup -listallnetworkservices",
+            "networksetup -getdnsservers Wi-Fi",
+            "networksetup -getdnsservers iPhone USB",
+        ]
+    );
+    Ok(())
+}
+
+#[test]
+fn restores_the_other_services_when_one_cannot_be_restored() {
+    // Given
+    let runner = Arc::new(ScriptedCommandRunner::new().with_rejection(
+        "networksetup -setdnsservers Wi-Fi 1.1.1.1 8.8.8.8",
+        "Wi-Fi is not a recognized network service",
+    ));
+    let files = Arc::new(InMemoryFileSystem::new().with_file(
+        "/state/dns-recovery.json",
+        r#"{"Wi-Fi":["1.1.1.1","8.8.8.8"],"iPhone USB":null}"#,
+    ));
+    let configurator = NetworksetupDns::new(
+        Arc::clone(&runner),
+        Arc::clone(&files),
+        Some(PathBuf::from("/state/dns-recovery.json")),
+    );
+
+    // When
+    let message = configurator
+        .recover_interrupted_override()
+        .err()
+        .map_or_else(String::new, |error| error.to_string());
+
+    // Then
+    assert!(
+        message.contains("not a recognized network service"),
+        "{message}"
+    );
+    assert_eq!(
+        runner.commands_run(),
+        [
+            "networksetup -setdnsservers Wi-Fi 1.1.1.1 8.8.8.8",
+            "networksetup -setdnsservers iPhone USB Empty",
+        ]
+    );
+}

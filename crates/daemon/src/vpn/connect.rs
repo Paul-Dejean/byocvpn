@@ -28,7 +28,10 @@ use tun_rs::{AsyncDevice, DeviceBuilder};
 use crate::{
     firewall::TunnelPassage,
     routing::{
-        dns::{DnsConfigurator, SystemDnsOverride, system_dns_configurator},
+        dns::{
+            DnsConfigurator, SystemDnsOverride, monitor::MonitoredDnsOverride,
+            system_dns_configurator,
+        },
         route_table::{RouteTable, system_route_table},
         routes::{add_vpn_routes, update_server_host_route},
     },
@@ -391,7 +394,7 @@ fn apply_dns_servers(interface_name: &str, dns_servers: &[String]) -> Option<Sys
     match system_dns_configurator().override_system_dns(interface_name, &as_refs) {
         Ok(guard) => {
             info!(servers = ?dns_servers, "dns servers applied");
-            Some(guard)
+            Some(MonitoredDnsOverride::start(guard))
         }
         Err(error) => {
             warn!(%error, "failed to apply DNS servers");

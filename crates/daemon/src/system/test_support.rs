@@ -112,6 +112,20 @@ impl ScriptedCommandRunner {
         )
     }
 
+    pub fn change_output(&self, command_line: &str, stdout: &str) {
+        self.scripted_outputs
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(
+                command_line.to_string(),
+                CommandOutput {
+                    status: exit_status(0),
+                    stdout: stdout.to_string(),
+                    stderr: String::new(),
+                },
+            );
+    }
+
     pub fn commands_run(&self) -> Vec<String> {
         self.commands_run
             .lock()

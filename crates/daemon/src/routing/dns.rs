@@ -1,9 +1,10 @@
 pub mod linux;
 pub mod macos;
+pub mod monitor;
 #[cfg(windows)]
 pub mod windows;
 
-use std::io::Result as IoResult;
+use std::{io::Result as IoResult, time::Duration};
 
 #[cfg(target_os = "macos")]
 use byocvpn_core::config::dns_recovery_file_path;
@@ -21,7 +22,8 @@ pub type SystemDnsConfigurator = linux::ResolvectlDns<SystemCommandRunner>;
 #[cfg(windows)]
 pub type SystemDnsConfigurator = windows::NrptDns;
 
-pub type SystemDnsOverride = <SystemDnsConfigurator as DnsConfigurator>::Override;
+pub type SystemDnsOverride =
+    monitor::MonitoredDnsOverride<<SystemDnsConfigurator as DnsConfigurator>::Override>;
 
 pub trait DnsConfigurator: Send + Sync {
     type Override: DnsOverride;
@@ -36,7 +38,13 @@ pub trait DnsConfigurator: Send + Sync {
 }
 
 pub trait DnsOverride: Send {
+    const ENFORCEMENT_INTERVAL: Option<Duration> = None;
+
     fn restore_previous_dns_configuration(&mut self) -> IoResult<()>;
+
+    fn enforce_override(&mut self) -> Result<()> {
+        Ok(())
+    }
 }
 
 #[cfg(target_os = "macos")]
