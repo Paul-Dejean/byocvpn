@@ -1,6 +1,5 @@
 use std::collections::HashMap;
 
-use byocvpn_core::managed_resources::build_managed_tags;
 use serde::de::IgnoredAny;
 use tracing::{debug, info, warn};
 
@@ -30,7 +29,11 @@ pub async fn ensure_public_ip(
     vm_name: &str,
     version: IpVersion,
 ) -> Result<String> {
-    let resource = ArmResource::public_ip(&build_resource_group_name(location), vm_name, version);
+    let resource = ArmResource::public_ip(
+        &build_resource_group_name(client.get_namespace(), location),
+        vm_name,
+        version,
+    );
     if get_existing::<IgnoredAny>(client, &resource)
         .await?
         .is_some()
@@ -45,7 +48,7 @@ pub async fn ensure_public_ip(
         sku: PublicIpSku {
             name: "Standard".to_string(),
         },
-        tags: build_managed_tags(),
+        tags: client.get_namespace().build_managed_tags(),
         properties: PublicIpProperties {
             public_ip_allocation_method: "Static".to_string(),
             public_ip_address_version: version.get_address_version().to_string(),
@@ -62,7 +65,11 @@ pub async fn get_public_ip_address(
     vm_name: &str,
     version: IpVersion,
 ) -> Result<String> {
-    let resource = ArmResource::public_ip(&build_resource_group_name(location), vm_name, version);
+    let resource = ArmResource::public_ip(
+        &build_resource_group_name(client.get_namespace(), location),
+        vm_name,
+        version,
+    );
     let public_ip: PublicIpResponse = client.get(&client.build_resource_url(&resource)).await?;
     Ok(public_ip
         .properties
@@ -121,12 +128,14 @@ pub struct NicSpec<'a> {
 
 pub async fn create_nic(client: &AzureClient, nic_spec: &NicSpec<'_>) -> Result<String> {
     let location = nic_spec.location;
-    let resource =
-        ArmResource::network_interface(&build_resource_group_name(location), nic_spec.vm_name);
+    let resource = ArmResource::network_interface(
+        &build_resource_group_name(client.get_namespace(), location),
+        nic_spec.vm_name,
+    );
 
     let body = NicRequest {
         location: location.to_string(),
-        tags: build_managed_tags(),
+        tags: client.get_namespace().build_managed_tags(),
         properties: NicProperties {
             network_security_group: ResourceReference {
                 id: nic_spec.network_security_group_id.to_string(),

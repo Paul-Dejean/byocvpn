@@ -12,23 +12,22 @@ use crate::{
     operations::await_compute_operation,
 };
 
-pub const FIREWALL_TARGET_TAG: &str = "byocvpn";
 const FIREWALL_PRIORITY: i32 = 1000;
 
 struct FirewallRuleSpec {
-    name: &'static str,
+    name_suffix: &'static str,
     source_range: &'static str,
     description: &'static str,
 }
 
 const FIREWALL_RULES: [FirewallRuleSpec; 2] = [
     FirewallRuleSpec {
-        name: "byocvpn-wireguard-ipv4",
+        name_suffix: "wireguard-ipv4",
         source_range: ANY_IPV4_CIDR,
         description: "Allow WireGuard UDP and health TCP on 51820 (IPv4) for byocvpn",
     },
     FirewallRuleSpec {
-        name: "byocvpn-wireguard-ipv6",
+        name_suffix: "wireguard-ipv6",
         source_range: ANY_IPV6_CIDR,
         description: "Allow WireGuard UDP and health TCP on 51820 (IPv6) for byocvpn",
     },
@@ -36,13 +35,14 @@ const FIREWALL_RULES: [FirewallRuleSpec; 2] = [
 
 pub async fn ensure_firewall_rules(client: &GcpClient) -> Result<()> {
     for rule in &FIREWALL_RULES {
-        match get_firewall_rule(client, rule.name).await? {
-            Some(existing_rule) if matches_desired_rule(&existing_rule, rule) => {}
+        let rule_name = client.namespace.build_resource_name(rule.name_suffix);
+        match get_firewall_rule(client, &rule_name).await? {
+            Some(existing_rule) if matches_desired_rule(client, &existing_rule, rule) => {}
             Some(_) => {
-                info!(rule = %rule.name, "firewall rule drifted, patching");
-                patch_firewall_rule(client, rule).await?;
+                info!(rule = %rule_name, "firewall rule drifted, patching");
+                patch_firewall_rule(client, &rule_name, rule).await?;
             }
-            None => create_firewall_rule(client, rule).await?,
+            None => create_firewall_rule(client, &rule_name, rule).await?,
         }
     }
     Ok(())
@@ -64,39 +64,51 @@ async fn get_firewall_rule(client: &GcpClient, name: &str) -> Result<Option<Fire
     }
 }
 
-fn matches_desired_rule(existing_rule: &Firewall, rule: &FirewallRuleSpec) -> bool {
+fn matches_desired_rule(
+    client: &GcpClient,
+    existing_rule: &Firewall,
+    rule: &FirewallRuleSpec,
+) -> bool {
     existing_rule.allowed == build_desired_allowed()
         && existing_rule.source_ranges == [rule.source_range.to_string()]
-        && existing_rule.target_tags == [FIREWALL_TARGET_TAG.to_string()]
+        && existing_rule.target_tags == [client.namespace.as_str().to_string()]
 }
 
-async fn patch_firewall_rule(client: &GcpClient, rule: &FirewallRuleSpec) -> Result<()> {
+async fn patch_firewall_rule(
+    client: &GcpClient,
+    rule_name: &str,
+    rule: &FirewallRuleSpec,
+) -> Result<()> {
     let patch_body = Firewall::new()
         .set_allowed(build_desired_allowed())
         .set_source_ranges([rule.source_range])
-        .set_target_tags([FIREWALL_TARGET_TAG])
+        .set_target_tags([client.namespace.as_str()])
         .set_direction(Direction::Ingress)
         .set_priority(FIREWALL_PRIORITY);
     let patch = client
         .firewalls
         .patch()
         .set_project(&client.project_id)
-        .set_firewall(rule.name)
+        .set_firewall(rule_name)
         .set_body(patch_body)
         .poller();
     await_compute_operation("compute.firewalls.update", patch).await?;
-    info!(rule = %rule.name, "firewall rule patched");
+    info!(rule = %rule_name, "firewall rule patched");
     Ok(())
 }
 
-async fn create_firewall_rule(client: &GcpClient, rule: &FirewallRuleSpec) -> Result<()> {
+async fn create_firewall_rule(
+    client: &GcpClient,
+    rule_name: &str,
+    rule: &FirewallRuleSpec,
+) -> Result<()> {
     let firewall = Firewall::new()
-        .set_name(rule.name)
+        .set_name(rule_name)
         .set_network(build_vpc_link(client))
         .set_description(rule.description)
         .set_direction(Direction::Ingress)
         .set_priority(FIREWALL_PRIORITY)
-        .set_target_tags([FIREWALL_TARGET_TAG])
+        .set_target_tags([client.namespace.as_str()])
         .set_allowed(build_desired_allowed())
         .set_source_ranges([rule.source_range]);
     let insert = client
@@ -106,7 +118,7 @@ async fn create_firewall_rule(client: &GcpClient, rule: &FirewallRuleSpec) -> Re
         .set_body(firewall)
         .poller();
     await_compute_operation("compute.firewalls.create", insert).await?;
-    info!(rule = %rule.name, "firewall rule created");
+    info!(rule = %rule_name, "firewall rule created");
     Ok(())
 }
 

@@ -5,6 +5,7 @@ use byocvpn_core::{
         PricingInfo, Region, SpawnInstanceParams, TerminateInstanceParams,
     },
     error::{InternalError, Result},
+    managed_resources::ResourceNamespace,
 };
 use futures::future::join_all;
 use tracing::{debug, instrument, warn};
@@ -21,6 +22,7 @@ use crate::{
 pub struct AwsProvider {
     credentials: AwsCredentials,
     endpoints: AwsEndpoints,
+    namespace: ResourceNamespace,
 }
 
 impl AwsProvider {
@@ -28,15 +30,22 @@ impl AwsProvider {
         Self::with_endpoints(credentials, AwsEndpoints::default())
     }
 
-    pub const fn with_endpoints(credentials: AwsCredentials, endpoints: AwsEndpoints) -> Self {
+    pub fn with_endpoints(credentials: AwsCredentials, endpoints: AwsEndpoints) -> Self {
         Self {
             credentials,
             endpoints,
+            namespace: ResourceNamespace::default(),
         }
     }
 
+    #[must_use]
+    pub fn in_namespace(mut self, namespace: ResourceNamespace) -> Self {
+        self.namespace = namespace;
+        self
+    }
+
     fn build_client(&self, region: Option<&str>) -> AwsClient {
-        AwsClient::new(&self.credentials, region, &self.endpoints)
+        AwsClient::new(&self.credentials, region, &self.endpoints, &self.namespace)
     }
 
     async fn list_instances_in_all_regions(&self) -> Result<Vec<InstanceInfo>> {

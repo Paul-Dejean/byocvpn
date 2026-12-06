@@ -4,6 +4,7 @@
 )]
 
 mod listing;
+mod namespace;
 mod session;
 mod spawning;
 mod support;

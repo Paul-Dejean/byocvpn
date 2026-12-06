@@ -7,6 +7,7 @@ use byocvpn_core::{
         PricingInfo, Region, SpawnInstanceParams, TerminateInstanceParams,
     },
     error::{InternalError, Result},
+    managed_resources::ResourceNamespace,
 };
 use tracing::instrument;
 
@@ -52,6 +53,13 @@ impl AzureProvider {
     ) -> Result<Self> {
         let client = AzureClient::new(token_source, subscription_id, endpoints)?;
         Ok(Self { client })
+    }
+
+    #[must_use]
+    pub fn in_namespace(self, namespace: ResourceNamespace) -> Self {
+        Self {
+            client: self.client.in_namespace(namespace),
+        }
     }
 }
 

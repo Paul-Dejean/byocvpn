@@ -13,6 +13,7 @@ use byocvpn_core::{
     config::get_data_directory,
     daemon_client::{DaemonClient, IpcDaemonClient},
     error::Result,
+    managed_resources::ResourceNamespace,
 };
 pub use cloud_endpoints::CloudEndpoints;
 pub use provider_credentials::ProviderCredentials;
@@ -29,6 +30,7 @@ pub fn open_app_context() -> Result<AppContext> {
 pub fn open_app_context_with_daemon_client(
     daemon_client: Arc<dyn DaemonClient>,
 ) -> Result<AppContext> {
-    let providers = StoredCredentialsProviderFactory::new(get_data_directory()?);
+    let providers = StoredCredentialsProviderFactory::new(get_data_directory()?)
+        .in_namespace(ResourceNamespace::from_environment()?);
     AppContext::open(Arc::new(providers), daemon_client)
 }

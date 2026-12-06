@@ -7,7 +7,7 @@ use crate::{
     operations::await_compute_operation,
 };
 
-pub const VPC_NAME: &str = "byocvpn-vpc";
+const VPC_NAME_SUFFIX: &str = "vpc";
 const VPC_DESCRIPTION: &str = "byocvpn WireGuard VPN network";
 
 pub async fn ensure_vpc(client: &GcpClient) -> Result<String> {
@@ -18,7 +18,7 @@ pub async fn ensure_vpc(client: &GcpClient) -> Result<String> {
 }
 
 pub fn build_vpc_link(client: &GcpClient) -> String {
-    client.build_resource_link(&format!("global/networks/{VPC_NAME}"))
+    client.build_resource_link(&format!("global/networks/{}", build_vpc_name(client)))
 }
 
 async fn get_vpc(client: &GcpClient) -> Result<Option<String>> {
@@ -26,7 +26,7 @@ async fn get_vpc(client: &GcpClient) -> Result<Option<String>> {
         .networks
         .get()
         .set_project(&client.project_id)
-        .set_network(VPC_NAME)
+        .set_network(build_vpc_name(client))
         .send()
         .await
         .label_operation("compute.networks.get");
@@ -38,8 +38,9 @@ async fn get_vpc(client: &GcpClient) -> Result<Option<String>> {
 }
 
 async fn create_vpc(client: &GcpClient) -> Result<String> {
+    let vpc_name = build_vpc_name(client);
     let network = Network::new()
-        .set_name(VPC_NAME)
+        .set_name(&vpc_name)
         .set_auto_create_subnetworks(false)
         .set_description(VPC_DESCRIPTION);
     let insert = client
@@ -54,12 +55,16 @@ async fn create_vpc(client: &GcpClient) -> Result<String> {
         .networks
         .get()
         .set_project(&client.project_id)
-        .set_network(VPC_NAME)
+        .set_network(&vpc_name)
         .send()
         .await
         .label_operation("compute.networks.get")?;
-    info!(vpc = VPC_NAME, "vpc created");
+    info!(vpc = %vpc_name, "vpc created");
     extract_self_link(vpc)
+}
+
+fn build_vpc_name(client: &GcpClient) -> String {
+    client.namespace.build_resource_name(VPC_NAME_SUFFIX)
 }
 
 fn extract_self_link(vpc: Network) -> Result<String> {

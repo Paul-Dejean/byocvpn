@@ -1,9 +1,10 @@
-use aws_sdk_ec2::Client as Ec2Client;
+use aws_sdk_ec2::{Client as Ec2Client, types::Tag};
 use aws_sdk_iam::Client as IamClient;
 use aws_sdk_pricing::Client as PricingClient;
 use aws_sdk_ssm::Client as SsmClient;
 use aws_sdk_sts::Client as StsClient;
 use aws_types::SdkConfig;
+use byocvpn_core::managed_resources::{MANAGED_BY_TAG_KEY, ResourceNamespace};
 
 use crate::{auth::build_sdk_config, credentials::AwsCredentials, endpoints::AwsEndpoints};
 
@@ -20,6 +21,7 @@ pub struct AwsClient {
     pub sts: StsClient,
     pub iam: IamClient,
     pub pricing: PricingClient,
+    pub namespace: ResourceNamespace,
 }
 
 impl AwsClient {
@@ -27,6 +29,7 @@ impl AwsClient {
         credentials: &AwsCredentials,
         region: Option<&str>,
         endpoints: &AwsEndpoints,
+        namespace: &ResourceNamespace,
     ) -> Self {
         let sdk_config = build_sdk_config(credentials, region);
         let pricing_sdk_config = build_sdk_config(credentials, Some(PRICING_API_REGION));
@@ -56,7 +59,15 @@ impl AwsClient {
                 endpoints,
                 PRICING_SERVICE,
             )),
+            namespace: namespace.clone(),
         }
+    }
+
+    pub fn build_managed_tag(&self) -> Tag {
+        Tag::builder()
+            .key(MANAGED_BY_TAG_KEY)
+            .value(self.namespace.as_str())
+            .build()
     }
 }
 

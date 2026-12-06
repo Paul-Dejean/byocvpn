@@ -9,7 +9,7 @@ use crate::{
     network::vpc::get_vpc_ipv6_block,
 };
 
-const SUBNET_NAME: &str = "byocvpn-subnet";
+const SUBNET_NAME_SUFFIX: &str = "subnet";
 const SUBNET_NAME_TAG_KEY: &str = "Name";
 const SUBNET_NAME_TAG_FILTER: &str = "tag:Name";
 const SUBNET_CIDR_BLOCK: &str = "10.0.0.0/24";
@@ -35,7 +35,7 @@ async fn get_app_subnet_in_vpc(client: &AwsClient, vpc_id: &str) -> Result<Optio
         .filters(
             Filter::builder()
                 .name(SUBNET_NAME_TAG_FILTER)
-                .values(SUBNET_NAME)
+                .values(client.namespace.build_resource_name(SUBNET_NAME_SUFFIX))
                 .build(),
         )
         .send()
@@ -90,9 +90,10 @@ async fn create_subnet(
         .tags(
             Tag::builder()
                 .key(SUBNET_NAME_TAG_KEY)
-                .value(SUBNET_NAME)
+                .value(client.namespace.build_resource_name(SUBNET_NAME_SUFFIX))
                 .build(),
         )
+        .tags(client.build_managed_tag())
         .build();
 
     let response = client

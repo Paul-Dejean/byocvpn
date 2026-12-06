@@ -16,7 +16,7 @@ pub async fn ensure_subnet(
     location: &str,
     network_security_group_id: &str,
 ) -> Result<String> {
-    let resource = ArmResource::subnet(location);
+    let resource = ArmResource::subnet(client.get_namespace(), location);
     let existing = get_existing::<SubnetResponse>(client, &resource).await?;
 
     let existing_prefixes: Vec<String> = existing

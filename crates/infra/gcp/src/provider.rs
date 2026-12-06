@@ -5,6 +5,7 @@ use byocvpn_core::{
         PricingInfo, Region, SpawnInstanceParams, TerminateInstanceParams,
     },
     error::{InternalError, Result},
+    managed_resources::ResourceNamespace,
 };
 use tracing::instrument;
 
@@ -36,6 +37,12 @@ impl GcpProvider {
             parse_credentials_from_service_account_json(&credentials.service_account_json)?;
         let client = GcpClient::connect(service_account_credentials, project_id, endpoints).await?;
         Ok(Self { client })
+    }
+
+    #[must_use]
+    pub fn in_namespace(mut self, namespace: ResourceNamespace) -> Self {
+        self.client.namespace = namespace;
+        self
     }
 }
 

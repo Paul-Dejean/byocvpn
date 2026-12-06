@@ -20,6 +20,27 @@ pub async fn run_cli(
     server: &ScriptedHttpServer,
     arguments: &[&str],
 ) -> IoResult<CliOutcome> {
+    let mut command = build_cli_command(data_directory, server, arguments);
+    command.env_remove("BYOCVPN_NAMESPACE");
+    run_command(command).await
+}
+
+pub async fn run_cli_in_namespace(
+    data_directory: &Path,
+    server: &ScriptedHttpServer,
+    namespace: &str,
+    arguments: &[&str],
+) -> IoResult<CliOutcome> {
+    let mut command = build_cli_command(data_directory, server, arguments);
+    command.env("BYOCVPN_NAMESPACE", namespace);
+    run_command(command).await
+}
+
+fn build_cli_command(
+    data_directory: &Path,
+    server: &ScriptedHttpServer,
+    arguments: &[&str],
+) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_byocvpn_cli"));
     command
         .args(arguments)
@@ -29,6 +50,10 @@ pub async fn run_cli(
         .env("RUST_LOG", "warn,byocvpn_cli=info")
         .env_remove("RUST_LOG_STYLE")
         .stdin(Stdio::null());
+    command
+}
+
+async fn run_command(mut command: Command) -> IoResult<CliOutcome> {
     let output = spawn_blocking(move || command.output()).await??;
     Ok(CliOutcome {
         exit_code: output.status.code(),

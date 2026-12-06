@@ -6,7 +6,7 @@ use crate::{
     error::{AwsError, Result},
 };
 
-const VPC_NAME: &str = "byocvpn-vpc";
+const VPC_NAME_SUFFIX: &str = "vpc";
 const VPC_CIDR_BLOCK: &str = "10.0.0.0/16";
 
 pub async fn ensure_vpc(client: &AwsClient) -> Result<String> {
@@ -34,7 +34,12 @@ async fn get_vpc_by_name(client: &AwsClient) -> Result<Option<String>> {
     let response = client
         .ec2
         .describe_vpcs()
-        .filters(Filter::builder().name("tag:Name").values(VPC_NAME).build())
+        .filters(
+            Filter::builder()
+                .name("tag:Name")
+                .values(client.namespace.build_resource_name(VPC_NAME_SUFFIX))
+                .build(),
+        )
         .send()
         .await?;
 
@@ -48,7 +53,13 @@ async fn get_vpc_by_name(client: &AwsClient) -> Result<Option<String>> {
 async fn create_vpc(client: &AwsClient) -> Result<String> {
     let tag_specification = TagSpecification::builder()
         .resource_type(ResourceType::Vpc)
-        .tags(Tag::builder().key("Name").value(VPC_NAME).build())
+        .tags(
+            Tag::builder()
+                .key("Name")
+                .value(client.namespace.build_resource_name(VPC_NAME_SUFFIX))
+                .build(),
+        )
+        .tags(client.build_managed_tag())
         .build();
 
     let response = client

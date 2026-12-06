@@ -1,4 +1,3 @@
-use byocvpn_core::managed_resources::build_managed_tags;
 use tracing::info;
 
 use crate::{
@@ -8,7 +7,7 @@ use crate::{
     state::OciResourceLifecycleState,
 };
 
-const VCN_DISPLAY_NAME: &str = "byocvpn-vcn";
+const VCN_NAME_SUFFIX: &str = "vcn";
 const VCN_CIDR: &str = "10.0.0.0/16";
 
 pub struct Vcn {
@@ -47,8 +46,9 @@ pub async fn ensure_vcn(client: &OciClient) -> Result<Vcn> {
 
 async fn get_vcn(client: &OciClient) -> Result<Option<Vcn>> {
     let url = client.build_core_url(&format!(
-        "/vcns?compartmentId={}&displayName={VCN_DISPLAY_NAME}",
-        client.get_compartment_ocid()
+        "/vcns?compartmentId={}&displayName={}",
+        client.get_compartment_ocid(),
+        client.get_namespace().build_resource_name(VCN_NAME_SUFFIX)
     ));
     let vcns: Vec<VcnResponse> = client.get(&url).await?;
     vcns.into_iter()
@@ -60,10 +60,10 @@ async fn get_vcn(client: &OciClient) -> Result<Option<Vcn>> {
 async fn create_vcn(client: &OciClient) -> Result<Vcn> {
     let body = CreateVcnRequest {
         compartment_id: client.get_compartment_ocid().to_string(),
-        display_name: VCN_DISPLAY_NAME.to_string(),
+        display_name: client.get_namespace().build_resource_name(VCN_NAME_SUFFIX),
         cidr_block: VCN_CIDR.to_string(),
         is_ipv6_enabled: true,
-        freeform_tags: build_managed_tags(),
+        freeform_tags: client.get_namespace().build_managed_tags(),
     };
     let response: VcnResponse = client.post(&client.build_core_url("/vcns"), &body).await?;
     info!(vcn_id = %response.id, "vcn created");

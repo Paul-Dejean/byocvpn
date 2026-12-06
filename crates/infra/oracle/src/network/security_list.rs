@@ -1,6 +1,4 @@
-use byocvpn_core::managed_resources::{
-    ANY_IPV4_CIDR, ANY_IPV6_CIDR, WIREGUARD_PORT, build_managed_tags,
-};
+use byocvpn_core::managed_resources::{ANY_IPV4_CIDR, ANY_IPV6_CIDR, WIREGUARD_PORT};
 use tracing::info;
 
 use crate::{
@@ -13,7 +11,7 @@ use crate::{
     network::vcn::Vcn,
 };
 
-const SECURITY_LIST_NAME: &str = "byocvpn-security-list";
+const SECURITY_LIST_NAME_SUFFIX: &str = "security-list";
 const CIDR_BLOCK_SOURCE_TYPE: &str = "CIDR_BLOCK";
 const UDP_PROTOCOL_NUMBER: &str = "17";
 const TCP_PROTOCOL_NUMBER: &str = "6";
@@ -42,9 +40,12 @@ pub async fn ensure_security_list(client: &OciClient, vcn: &Vcn) -> Result<Strin
 
 async fn get_security_list(client: &OciClient, vcn: &Vcn) -> Result<Option<SecurityListResponse>> {
     let url = client.build_core_url(&format!(
-        "/securityLists?compartmentId={}&vcnId={}&displayName={SECURITY_LIST_NAME}",
+        "/securityLists?compartmentId={}&vcnId={}&displayName={}",
         client.get_compartment_ocid(),
-        vcn.id
+        vcn.id,
+        client
+            .get_namespace()
+            .build_resource_name(SECURITY_LIST_NAME_SUFFIX)
     ));
     let security_lists: Vec<SecurityListResponse> = client.get(&url).await?;
     Ok(security_lists.into_iter().next())
@@ -59,8 +60,10 @@ async fn create_security_list(
     let body = CreateSecurityListRequest {
         compartment_id: client.get_compartment_ocid().to_string(),
         vcn_id: vcn.id.clone(),
-        display_name: SECURITY_LIST_NAME.to_string(),
-        freeform_tags: build_managed_tags(),
+        display_name: client
+            .get_namespace()
+            .build_resource_name(SECURITY_LIST_NAME_SUFFIX),
+        freeform_tags: client.get_namespace().build_managed_tags(),
         ingress_security_rules,
         egress_security_rules,
     };

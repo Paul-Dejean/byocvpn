@@ -4,9 +4,7 @@ use byocvpn_core::{
     cloud_provider::{
         CapacityMode, CloudProviderName, InstanceInfo, InstanceState, SpawnInstanceParams,
     },
-    managed_resources::{
-        MANAGED_BY_TAG_KEY, MANAGED_BY_TAG_VALUE, RESOURCE_NAME_PREFIX, SPAWN_ID_TAG_KEY,
-    },
+    managed_resources::{MANAGED_BY_TAG_KEY, ResourceNamespace, SPAWN_ID_TAG_KEY},
     server_startup::{PackageManager, generate_server_startup_script},
 };
 use google_cloud_compute_v1::model::{
@@ -23,7 +21,7 @@ use uuid::Uuid;
 use crate::{
     client::GcpClient,
     error::{GcpError, LabelOperation, Result},
-    network::{RegionNetwork, firewall::FIREWALL_TARGET_TAG},
+    network::RegionNetwork,
     operations::await_compute_operation,
     state::map_instance_state,
 };
@@ -46,7 +44,7 @@ pub async fn spawn_instance(
 ) -> Result<InstanceInfo> {
     let region = params.region;
     let zone = build_primary_zone(region);
-    let instance_name = build_instance_name();
+    let instance_name = build_instance_name(&client.namespace);
 
     let instance_request = build_instance_request(
         client,
@@ -129,7 +127,7 @@ fn build_instance_request(
         params.client_public_key,
     )?;
     let labels = HashMap::from([
-        (MANAGED_BY_TAG_KEY, MANAGED_BY_TAG_VALUE),
+        (MANAGED_BY_TAG_KEY, client.namespace.as_str()),
         (SPAWN_ID_TAG_KEY, params.spawn_id),
     ]);
 
@@ -169,7 +167,7 @@ fn build_instance_request(
                 .set_value(startup_script)]),
         )
         .set_labels(labels)
-        .set_tags(Tags::new().set_items([FIREWALL_TARGET_TAG]))
+        .set_tags(Tags::new().set_items([client.namespace.as_str()]))
         .set_or_clear_scheduling(build_scheduling(params.capacity_mode)))
 }
 
@@ -194,9 +192,7 @@ async fn list_managed_instances(
         .instances
         .aggregated_list()
         .set_project(&client.project_id)
-        .set_filter(format!(
-            "labels.{MANAGED_BY_TAG_KEY}={MANAGED_BY_TAG_VALUE}"
-        ))
+        .set_filter(format!("labels.{MANAGED_BY_TAG_KEY}={}", client.namespace))
         .set_max_results(MAX_LISTED_INSTANCES)
         .send()
         .await
@@ -290,16 +286,14 @@ fn extract_region_from_zone(zone: &str) -> String {
         .to_string()
 }
 
-fn build_instance_name() -> String {
-    format!(
-        "{RESOURCE_NAME_PREFIX}-{}",
-        Uuid::new_v4()
-            .simple()
-            .to_string()
-            .chars()
-            .take(INSTANCE_NAME_RANDOM_LENGTH)
-            .collect::<String>()
-    )
+fn build_instance_name(namespace: &ResourceNamespace) -> String {
+    let random_suffix: String = Uuid::new_v4()
+        .simple()
+        .to_string()
+        .chars()
+        .take(INSTANCE_NAME_RANDOM_LENGTH)
+        .collect();
+    namespace.build_resource_name(&random_suffix)
 }
 
 fn parse_instance_id(instance_id: &str) -> Result<(&str, &str)> {

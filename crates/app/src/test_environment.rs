@@ -7,6 +7,7 @@ use std::{
 use byocvpn_core::{
     app_context::AppContext,
     error::Result,
+    managed_resources::ResourceNamespace,
     test_support::{TestDaemonClient, TestReadinessProbe},
 };
 
@@ -28,7 +29,8 @@ pub(crate) fn open_test_app_context() -> Result<Option<AppContext>> {
     let providers = StoredCredentialsProviderFactory::with_endpoints(
         data_directory.clone(),
         CloudEndpoints::rooted_at(&cloud_url),
-    );
+    )
+    .in_namespace(ResourceNamespace::from_environment()?);
     AppContext::open_in(
         data_directory,
         Arc::new(providers),

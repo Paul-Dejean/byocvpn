@@ -1,3 +1,4 @@
+use byocvpn_core::managed_resources::ResourceNamespace;
 use jiff::Timestamp;
 use reqwest::{Client as HttpClient, Method, Response, StatusCode, Url};
 use serde::{Serialize, de::DeserializeOwned};
@@ -20,16 +21,27 @@ pub struct OciClient {
     credentials: OracleCredentials,
     region: String,
     endpoints: OracleEndpoints,
+    namespace: ResourceNamespace,
 }
 
 impl OciClient {
-    pub fn new(credentials: OracleCredentials, region: String, endpoints: OracleEndpoints) -> Self {
+    pub fn new(
+        credentials: OracleCredentials,
+        region: String,
+        endpoints: OracleEndpoints,
+        namespace: ResourceNamespace,
+    ) -> Self {
         Self {
             http: HttpClient::new(),
             credentials,
             region,
             endpoints,
+            namespace,
         }
+    }
+
+    pub const fn get_namespace(&self) -> &ResourceNamespace {
+        &self.namespace
     }
 
     pub fn get_region(&self) -> &str {

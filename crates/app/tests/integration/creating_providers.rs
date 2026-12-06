@@ -1,7 +1,10 @@
 use std::{error::Error as StdError, fs::write, result::Result as StdResult};
 
 use byocvpn_app::{CloudEndpoints, StoredCredentialsProviderFactory};
-use byocvpn_core::{cloud_provider::CloudProviderName, provider_factory::ProviderFactory};
+use byocvpn_core::{
+    cloud_provider::CloudProviderName, managed_resources::ResourceNamespace,
+    provider_factory::ProviderFactory,
+};
 use byocvpn_infra_test_support::ScriptedHttpServer;
 use pretty_assertions::assert_eq;
 use tempfile::tempdir;
@@ -183,6 +186,48 @@ async fn sends_the_calls_of_the_created_provider_to_the_given_endpoints()
             .map(|request| request.path.as_str())
             .collect::<Vec<&str>>(),
         ["/sts.us-east-1/", "/ec2.eu-west-3/"]
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn sends_the_namespace_of_the_factory_to_the_cloud_with_the_created_provider()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let directory = tempdir()?;
+    let server = ScriptedHttpServer::start().await?;
+    script_aws_account(&server);
+    build_aws_credentials()
+        .save(
+            directory.path(),
+            &CloudEndpoints::rooted_at(&server.get_url()),
+        )
+        .await?;
+    server.respond(
+        "POST /ec2.eu-west-3/",
+        200,
+        "<DescribeInstancesResponse><reservationSet/></DescribeInstancesResponse>",
+    );
+    let factory = StoredCredentialsProviderFactory::with_endpoints(
+        directory.path().to_path_buf(),
+        CloudEndpoints::rooted_at(&server.get_url()),
+    )
+    .in_namespace(ResourceNamespace::new("byocvpn-e2e")?);
+    let provider = factory.create(CloudProviderName::Aws).await?;
+
+    // When
+    provider.list_instances(Some("eu-west-3")).await?;
+
+    // Then
+    assert_eq!(
+        server
+            .requests_received_with_body_containing("Action=DescribeInstances&")
+            .iter()
+            .map(|request| request.body.as_str())
+            .collect::<Vec<&str>>(),
+        [
+            "Action=DescribeInstances&Version=2016-11-15&Filter.1.Name=tag%3Acreated-by&Filter.1.Value.1=byocvpn-e2e"
+        ]
     );
     Ok(())
 }

@@ -1,4 +1,3 @@
-use byocvpn_core::managed_resources::build_managed_tags;
 use serde::de::IgnoredAny;
 use tracing::{debug, info};
 
@@ -14,7 +13,7 @@ const VNET_CIDR: &str = "10.0.0.0/16";
 const VNET_IPV6_CIDR: &str = "fd00::/48";
 
 pub async fn ensure_virtual_network(client: &AzureClient, location: &str) -> Result<String> {
-    let resource = ArmResource::virtual_network(location);
+    let resource = ArmResource::virtual_network(client.get_namespace(), location);
     if get_existing::<IgnoredAny>(client, &resource)
         .await?
         .is_some()
@@ -26,7 +25,7 @@ pub async fn ensure_virtual_network(client: &AzureClient, location: &str) -> Res
     debug!(%resource, %location, "creating");
     let body = VnetRequest {
         location: location.to_string(),
-        tags: build_managed_tags(),
+        tags: client.get_namespace().build_managed_tags(),
         properties: VnetProperties {
             address_space: AddressSpace {
                 address_prefixes: vec![VNET_CIDR.to_string(), VNET_IPV6_CIDR.to_string()],
