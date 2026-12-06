@@ -14,6 +14,7 @@ use std::{
 use byocvpn_core::{
     config::get_data_directory,
     daemon_client::{DaemonClient, DaemonCommand, IpcDaemonClient},
+    error::Error,
     tunnel::{TunnelState, VpnStatus},
 };
 use serde_json::{Value, from_value};
@@ -37,6 +38,7 @@ const VENDORED_WINTUN: &str = concat!(
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(30);
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(10);
 const RESTORE_COMMAND_TIMEOUT: Duration = Duration::from_secs(15);
+const COMMAND_TIMEOUT: Duration = Duration::from_secs(30);
 #[cfg(target_os = "linux")]
 const STATE_TIMEOUT: Duration = Duration::from_secs(15);
 const POLL_INTERVAL: Duration = Duration::from_millis(100);
@@ -85,7 +87,12 @@ impl RunningDaemon {
     }
 
     pub async fn send(&self, command: DaemonCommand) -> StdResult<Value, Box<dyn StdError>> {
-        let response = spawn_blocking(move || send_on_a_runtime_of_its_own(command)).await?;
+        let response = timeout(
+            COMMAND_TIMEOUT,
+            spawn_blocking(move || send_on_a_runtime_of_its_own(command)),
+        )
+        .await
+        .map_err(|_elapsed| "the daemon did not answer the command in time")??;
         Ok(response?)
     }
 
@@ -223,8 +230,22 @@ fn send_on_a_runtime_of_its_own(command: DaemonCommand) -> StdResult<Value, Stri
         .build()
         .map_err(|error| error.to_string())?;
     runtime
-        .block_on(IpcDaemonClient.send_command(command))
-        .map_err(|error| error.to_string())
+        .block_on(timeout(
+            COMMAND_TIMEOUT,
+            IpcDaemonClient.send_command(command),
+        ))
+        .map_err(|_elapsed| "the daemon did not answer the command in time".to_string())?
+        .map_err(|error| describe_daemon_error(&error))
+}
+
+fn describe_daemon_error(error: &Error) -> String {
+    match error {
+        Error::Remote(payload) => payload
+            .detail
+            .as_ref()
+            .map_or_else(|| error.to_string(), |detail| format!("{error}: {detail}")),
+        _ => error.describe(),
+    }
 }
 
 fn is_daemon_listening() -> bool {

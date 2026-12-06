@@ -1,6 +1,7 @@
 use std::{
     io::{Error as IoError, ErrorKind, Result as IoResult},
-    net::{IpAddr, Ipv4Addr, UdpSocket as StdUdpSocket},
+    net::{IpAddr, Ipv4Addr, ToSocketAddrs, UdpSocket as StdUdpSocket},
+    thread::spawn,
     time::Duration,
 };
 
@@ -14,7 +15,7 @@ use tokio::{
 use super::commands::{run_as_root, run_ignoring_failure};
 
 const INTERNET_PROBE_ADDRESS: &str = "1.1.1.1:443";
-const INTERNET_PROBE_TIMEOUT: Duration = Duration::from_secs(4);
+const INTERNET_PROBE_TIMEOUT: Duration = Duration::from_secs(2);
 const NAME_RESOLUTION_TIMEOUT: Duration = Duration::from_secs(8);
 const RELAY_TIMEOUT: Duration = Duration::from_secs(20);
 const HTTPS_PORT: u16 = 443;
@@ -35,6 +36,13 @@ pub async fn can_resolve(host: &str) -> bool {
     timeout(NAME_RESOLUTION_TIMEOUT, lookup_host((host, HTTPS_PORT)))
         .await
         .is_ok_and(|addresses| addresses.is_ok_and(|mut addresses| addresses.next().is_some()))
+}
+
+pub fn start_resolving(host: &str) {
+    let host = host.to_string();
+    drop(spawn(move || {
+        drop((host.as_str(), HTTPS_PORT).to_socket_addrs());
+    }));
 }
 
 pub async fn send_datagram(destination: &str) -> IoResult<()> {

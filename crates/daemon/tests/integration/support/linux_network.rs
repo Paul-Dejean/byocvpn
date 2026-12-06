@@ -11,7 +11,7 @@ use super::commands::read_output;
 
 const INTERNET_PROBE_ADDRESS: SocketAddr =
     SocketAddr::new(IpAddr::V4(Ipv4Addr::new(1, 1, 1, 1)), 443);
-const INTERNET_PROBE_TIMEOUT: Duration = Duration::from_secs(4);
+const INTERNET_PROBE_TIMEOUT: Duration = Duration::from_secs(2);
 
 pub fn find_physical_interface() -> IoResult<String> {
     let route = read_output("ip", &["-o", "route", "get", "1.1.1.1"])?;

@@ -13,7 +13,7 @@ use crate::support::{
     connect_command::{build_connect_command, build_connect_params},
     daemon::RunningDaemon,
     machine::{is_routed_through_the_tunnel, read_dns_configuration, read_kill_switch_rules},
-    network::{can_reach_the_internet, can_resolve, send_datagram},
+    network::{can_reach_the_internet, send_datagram, start_resolving},
     wireguard_peer::WireguardPeer,
 };
 
@@ -103,7 +103,7 @@ async fn sends_name_lookups_to_the_dns_server_of_the_vpn_when_connected()
     daemon.send(build_connect_command(&peer)?).await?;
 
     // When
-    can_resolve("byocvpn-integration.example.com").await;
+    start_resolving("byocvpn-integration.example.com");
 
     // Then
     assert!(peer.receives_a_packet_for("10.66.66.1:53").await);
