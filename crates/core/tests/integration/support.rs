@@ -1,3 +1,5 @@
+pub mod server_container;
+
 use std::{path::Path, sync::Arc};
 
 use byocvpn_core::{

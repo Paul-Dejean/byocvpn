@@ -1,24 +1,34 @@
 #![forbid(unsafe_code)]
 
+pub mod cloud_endpoints;
 pub mod provider_credentials;
 pub mod stored_credentials_factory;
+#[cfg(feature = "test-util")]
+pub mod test_environment;
 
 use std::sync::Arc;
 
 use byocvpn_core::{
     app_context::AppContext,
+    config::get_data_directory,
     daemon_client::{DaemonClient, IpcDaemonClient},
     error::Result,
 };
+pub use cloud_endpoints::CloudEndpoints;
 pub use provider_credentials::ProviderCredentials;
 pub use stored_credentials_factory::StoredCredentialsProviderFactory;
 
 pub fn open_app_context() -> Result<AppContext> {
+    #[cfg(feature = "test-util")]
+    if let Some(test_context) = test_environment::open_test_app_context()? {
+        return Ok(test_context);
+    }
     open_app_context_with_daemon_client(Arc::new(IpcDaemonClient))
 }
 
 pub fn open_app_context_with_daemon_client(
     daemon_client: Arc<dyn DaemonClient>,
 ) -> Result<AppContext> {
-    AppContext::open(Arc::new(StoredCredentialsProviderFactory), daemon_client)
+    let providers = StoredCredentialsProviderFactory::new(get_data_directory()?);
+    AppContext::open(Arc::new(providers), daemon_client)
 }

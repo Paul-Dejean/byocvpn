@@ -16,5 +16,11 @@ thiserror = { workspace = true }
 indicatif = "0.18.6"
 tracing = { workspace = true }
 
+[dev-dependencies]
+byocvpn_app = { path = "../app", features = ["test-util"] }
+byocvpn_infra_test_support = { path = "../infra/test_support" }
+pretty_assertions = { workspace = true }
+tempfile = { workspace = true }
+
 [lints]
 workspace = true

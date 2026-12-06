@@ -5,7 +5,7 @@
 
 use std::path::PathBuf;
 
-use byocvpn_app::ProviderCredentials;
+use byocvpn_app::{CloudEndpoints, ProviderCredentials};
 use byocvpn_core::{
     app_context::AppContext,
     cloud_provider::{
@@ -69,8 +69,12 @@ pub struct LockdownStatus {
 
 #[tauri::command]
 #[specta::specta]
-pub async fn get_credentials(provider: CloudProviderName) -> Result<Option<ProviderCredentials>> {
-    match ProviderCredentials::load(provider).await {
+pub async fn get_credentials(
+    provider: CloudProviderName,
+    app_handle: AppHandle,
+) -> Result<Option<ProviderCredentials>> {
+    let context = app_handle.state::<AppContext>();
+    match ProviderCredentials::load(&context.data_directory, provider).await {
         Ok(credentials) => Ok(Some(credentials)),
         Err(Error::Credentials(CredentialsError::MissingField { .. })) => Ok(None),
         Err(error) => Err(error),
@@ -79,26 +83,32 @@ pub async fn get_credentials(provider: CloudProviderName) -> Result<Option<Provi
 
 #[tauri::command]
 #[specta::specta]
-pub async fn save_credentials(credentials: ProviderCredentials) -> Result<ProviderIdentity> {
-    credentials.save().await
+pub async fn save_credentials(
+    credentials: ProviderCredentials,
+    app_handle: AppHandle,
+) -> Result<ProviderIdentity> {
+    let context = app_handle.state::<AppContext>();
+    credentials
+        .save(&context.data_directory, &CloudEndpoints::default())
+        .await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn get_provider_identity(
     provider: CloudProviderName,
+    app_handle: AppHandle,
 ) -> Result<Option<ProviderIdentity>> {
-    ProviderCredentials::load_identity(provider).await
+    let context = app_handle.state::<AppContext>();
+    ProviderCredentials::load_identity(&context.data_directory, provider).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn delete_credentials(provider: CloudProviderName, app_handle: AppHandle) -> Result<()> {
-    ProviderCredentials::delete(provider).await?;
-    app_handle
-        .state::<AppContext>()
-        .provider_flags
-        .clear_provisioned(&provider);
+    let context = app_handle.state::<AppContext>();
+    ProviderCredentials::delete(&context.data_directory, provider).await?;
+    context.provider_flags.clear_provisioned(&provider);
     Ok(())
 }
 
