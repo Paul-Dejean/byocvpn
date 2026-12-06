@@ -1,5 +1,5 @@
 use std::{
-    env::temp_dir,
+    env::{temp_dir, var},
     error::Error as StdError,
     fs::{copy, create_dir_all, remove_dir_all, remove_file, write},
     io::{Error as IoError, Result as IoResult},
@@ -30,6 +30,8 @@ use super::commands::{read_output, run_as_root, run_ignoring_failure};
 use super::macos_network::remove_added_network_service;
 
 const DAEMON_BINARY: &str = env!("CARGO_BIN_EXE_byocvpn_daemon");
+const INTEGRATION_TESTS_VARIABLE: &str = "BYOCVPN_INTEGRATION_TESTS";
+const INTEGRATION_TESTS_REFUSAL: &str = "refusing to start the daemon: these tests close the firewall and change the routes and DNS of this machine, set BYOCVPN_INTEGRATION_TESTS=1 on a CI runner to run them";
 const DAEMON_PROCESS_NAME: &str = "byocvpn_daemon";
 const VENDORED_WINTUN: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -65,6 +67,9 @@ pub struct RunningDaemon {
 
 impl RunningDaemon {
     pub async fn start() -> StdResult<Self, Box<dyn StdError>> {
+        if var(INTEGRATION_TESTS_VARIABLE).as_deref() != Ok("1") {
+            return Err(INTEGRATION_TESTS_REFUSAL.into());
+        }
         let single_daemon = SINGLE_DAEMON.lock().await;
         let home_directory = temp_dir().join(format!(
             "byocvpn-integration-{}-{}",

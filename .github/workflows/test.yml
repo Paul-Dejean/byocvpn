@@ -85,6 +85,8 @@ jobs:
 
       - name: Run the integration tests against the real daemon
         timeout-minutes: 20
+        env:
+          BYOCVPN_INTEGRATION_TESTS: "1"
         run: cargo test -p byocvpn_daemon --test integration --locked -- --ignored --test-threads=1
 
       - name: Stop the daemon and reopen the firewall
