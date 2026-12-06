@@ -51,7 +51,12 @@ jobs:
         run: mkdir -p crates/ui/dist
 
       - name: Run the unit tests
+        if: runner.os != 'Windows'
         run: cargo test --workspace --locked
+
+      - name: Run the unit tests without the desktop app
+        if: runner.os == 'Windows'
+        run: cargo test --workspace --exclude ui --locked
 
   daemon-integration:
     name: Daemon integration tests on ${{ matrix.os }}
