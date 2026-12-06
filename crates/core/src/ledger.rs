@@ -102,10 +102,6 @@ impl Ledger {
         })
     }
 
-    pub fn is_persisted(&self) -> bool {
-        self.store.is_persisted()
-    }
-
     pub fn insert_entry(&self, entry: LedgerEntry) {
         self.store.modify(|data| {
             data.entries.insert(entry.instance_id.clone(), entry);

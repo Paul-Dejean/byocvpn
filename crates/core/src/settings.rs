@@ -104,10 +104,6 @@ impl Settings {
         })
     }
 
-    pub fn is_persisted(&self) -> bool {
-        self.store.is_persisted()
-    }
-
     pub fn load_notification_settings(&self) -> NotificationSettings {
         self.store.read(|data| data.notifications)
     }

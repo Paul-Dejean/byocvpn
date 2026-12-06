@@ -31,10 +31,6 @@ impl<Data: Serialize + DeserializeOwned + Default> JsonFileStore<Data> {
         })
     }
 
-    pub fn is_persisted(&self) -> bool {
-        self.path.exists()
-    }
-
     pub fn read<Output>(&self, read: impl FnOnce(&Data) -> Output) -> Output {
         let data = self.data.lock().unwrap_or_else(PoisonError::into_inner);
         read(&data)

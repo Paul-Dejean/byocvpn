@@ -44,7 +44,6 @@ mod commands;
 mod events;
 mod job_observers;
 mod server_monitor;
-mod store_migration;
 #[cfg(desktop)]
 mod tray;
 #[cfg(mobile)]
@@ -140,7 +139,6 @@ pub fn run() {
             let context = open_app_context_with_daemon_client(Arc::new(
                 vpn_backend::create_daemon_client(app.handle()),
             ))?;
-            store_migration::import_legacy_stores(app.handle(), &context);
             app.manage(context);
             specta_builder.mount_events(app);
             #[cfg(desktop)]
