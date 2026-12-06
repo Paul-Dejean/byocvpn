@@ -58,7 +58,7 @@ pub trait CloudProvider: Send + Sync {
     async fn run_enable_region_step(&self, step_id: &str, region: &str) -> Result<()>;
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct PermissionStatus {
     pub permission: String,
@@ -132,7 +132,7 @@ pub struct InstanceInfo {
     pub capacity_mode: CapacityMode,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Region {

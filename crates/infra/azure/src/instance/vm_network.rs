@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use byocvpn_core::managed_resources::build_managed_tags;
 use serde::de::IgnoredAny;
-use tracing::{debug, info};
+use tracing::{debug, info, warn};
 
 const DELETE_WITH_PARENT_OPTION: &str = "Delete";
 
@@ -15,7 +15,7 @@ pub enum NetworkLifetime {
 use crate::{
     arm_resource::{API_VERSION_NETWORK, ArmResource, IpVersion, build_resource_group_name},
     client::AzureClient,
-    error::Result,
+    error::{AzureError, Result},
     models::{
         DeletableResourceReference, DeleteOptionProperties, IpConfiguration,
         IpConfigurationProperties, NicProperties, NicRequest, PublicIpListResponse,
@@ -70,6 +70,7 @@ pub async fn get_public_ip_address(
         .unwrap_or_default())
 }
 
+#[derive(Default)]
 pub struct PublicIpAddresses {
     addresses_by_resource_name: HashMap<String, String>,
 }
@@ -91,7 +92,7 @@ pub async fn list_public_ip_addresses(
     let path = client.build_subscription_path(&format!(
         "/resourceGroups/{resource_group}/providers/Microsoft.Network/publicIPAddresses"
     ));
-    let url = AzureClient::build_arm_url(&path, API_VERSION_NETWORK);
+    let url = client.build_arm_url(&path, API_VERSION_NETWORK);
     let response: PublicIpListResponse = client.get(&url).await?;
 
     let addresses_by_resource_name = response
@@ -155,16 +156,40 @@ pub async fn create_nic(client: &AzureClient, nic_spec: &NicSpec<'_>) -> Result<
     Ok(client.build_resource_id(&resource))
 }
 
-pub async fn cleanup_vm_resources(client: &AzureClient, resource_group: &str, vm_name: &str) {
+pub async fn cleanup_vm_resources(
+    client: &AzureClient,
+    resource_group: &str,
+    vm_name: &str,
+) -> Result<()> {
     info!(%vm_name, %resource_group, "cleaning up network resources");
     let network_interface = ArmResource::network_interface(resource_group, vm_name);
     let public_ipv4 = ArmResource::public_ip(resource_group, vm_name, IpVersion::V4);
     let public_ipv6 = ArmResource::public_ip(resource_group, vm_name, IpVersion::V6);
-    delete_resource(client, &network_interface).await;
-    tokio::join!(
+    let network_interface_deletion = delete_resource(client, &network_interface).await;
+    let (public_ipv4_deletion, public_ipv6_deletion) = tokio::join!(
         delete_resource(client, &public_ipv4),
         delete_resource(client, &public_ipv6),
     );
+
+    let left_behind: Vec<&str> = [
+        (&network_interface, network_interface_deletion),
+        (&public_ipv4, public_ipv4_deletion),
+        (&public_ipv6, public_ipv6_deletion),
+    ]
+    .into_iter()
+    .filter_map(|(resource, deletion)| {
+        let error = deletion.err()?;
+        warn!(%resource, %error, "failed to delete");
+        Some(resource.get_name())
+    })
+    .collect();
+    if left_behind.is_empty() {
+        return Ok(());
+    }
+    Err(AzureError::CleanupIncomplete {
+        vm_name: vm_name.to_string(),
+        resources: left_behind.join(", "),
+    })
 }
 
 pub fn build_deletable_reference(

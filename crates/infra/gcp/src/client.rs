@@ -2,6 +2,7 @@ use google_cloud_auth::credentials::Credentials;
 use google_cloud_compute_v1::client::{
     Firewalls, Images, Instances, Networks, Regions, Subnetworks,
 };
+use google_cloud_gax::client_builder::ClientBuilder;
 use reqwest::{Client as HttpClient, Method, Response};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::from_str;
@@ -9,18 +10,18 @@ use tracing::{debug, instrument};
 
 use crate::{
     auth::fetch_bearer_token,
+    endpoints::GcpEndpoints,
     error::{ApiRequest, GcpError, Result},
 };
 
 const RESOURCE_LINK_BASE_URL: &str = "https://www.googleapis.com/compute/v1/projects";
-const SERVICE_USAGE_BASE_URL: &str = "https://serviceusage.googleapis.com/v1";
-const CLOUD_RESOURCE_MANAGER_BASE_URL: &str = "https://cloudresourcemanager.googleapis.com/v1";
 
 #[derive(Debug)]
 pub struct GcpClient {
     pub http: HttpClient,
     pub credentials: Credentials,
     pub project_id: String,
+    pub endpoints: GcpEndpoints,
     pub instances: Instances,
     pub networks: Networks,
     pub subnetworks: Subnetworks,
@@ -30,33 +31,38 @@ pub struct GcpClient {
 }
 
 impl GcpClient {
-    pub async fn connect(credentials: Credentials, project_id: String) -> Result<Self> {
-        let instances = Instances::builder()
+    pub async fn connect(
+        credentials: Credentials,
+        project_id: String,
+        endpoints: GcpEndpoints,
+    ) -> Result<Self> {
+        let compute_url_override = endpoints.get_compute_url_override();
+        let instances = apply_endpoint(Instances::builder(), compute_url_override)
             .with_credentials(credentials.clone())
             .build()
             .await
             .map_err(GcpError::client_build("instances"))?;
-        let networks = Networks::builder()
+        let networks = apply_endpoint(Networks::builder(), compute_url_override)
             .with_credentials(credentials.clone())
             .build()
             .await
             .map_err(GcpError::client_build("networks"))?;
-        let subnetworks = Subnetworks::builder()
+        let subnetworks = apply_endpoint(Subnetworks::builder(), compute_url_override)
             .with_credentials(credentials.clone())
             .build()
             .await
             .map_err(GcpError::client_build("subnetworks"))?;
-        let firewalls = Firewalls::builder()
+        let firewalls = apply_endpoint(Firewalls::builder(), compute_url_override)
             .with_credentials(credentials.clone())
             .build()
             .await
             .map_err(GcpError::client_build("firewalls"))?;
-        let regions = Regions::builder()
+        let regions = apply_endpoint(Regions::builder(), compute_url_override)
             .with_credentials(credentials.clone())
             .build()
             .await
             .map_err(GcpError::client_build("regions"))?;
-        let images = Images::builder()
+        let images = apply_endpoint(Images::builder(), compute_url_override)
             .with_credentials(credentials.clone())
             .build()
             .await
@@ -66,6 +72,7 @@ impl GcpClient {
             http: HttpClient::new(),
             credentials,
             project_id,
+            endpoints,
             instances,
             networks,
             subnetworks,
@@ -79,15 +86,20 @@ impl GcpClient {
         format!("{RESOURCE_LINK_BASE_URL}/{}/{path}", self.project_id)
     }
 
-    pub fn build_service_usage_url(path: &str) -> String {
-        format!("{SERVICE_USAGE_BASE_URL}/{path}")
+    pub fn build_service_usage_url(&self, path: &str) -> String {
+        format!("{}/{path}", self.endpoints.get_service_usage_url())
     }
 
     pub fn build_project_url(&self, path: &str) -> String {
         format!(
-            "{CLOUD_RESOURCE_MANAGER_BASE_URL}/projects/{}{path}",
+            "{}/projects/{}{path}",
+            self.endpoints.get_cloud_resource_manager_url(),
             self.project_id
         )
+    }
+
+    pub fn build_billing_catalog_url(&self, path: &str) -> String {
+        format!("{}/{path}", self.endpoints.get_billing_catalog_url())
     }
 
     pub async fn get<T: DeserializeOwned>(&self, url: &str) -> Result<T> {
@@ -128,6 +140,16 @@ impl GcpClient {
             .send()
             .await
             .map_err(|source| request.transport(source))
+    }
+}
+
+fn apply_endpoint<Factory, CredentialsOption>(
+    builder: ClientBuilder<Factory, CredentialsOption>,
+    compute_url_override: Option<&str>,
+) -> ClientBuilder<Factory, CredentialsOption> {
+    match compute_url_override {
+        Some(compute_url) => builder.with_endpoint(compute_url),
+        None => builder,
     }
 }
 

@@ -12,6 +12,7 @@ use tracing::{debug, instrument, warn};
 use crate::{
     client::AwsClient,
     credentials::AwsCredentials,
+    endpoints::AwsEndpoints,
     image, instance, network, permissions, pricing, regions,
     steps::{self, AwsStepId, parse_step_id},
 };
@@ -19,15 +20,23 @@ use crate::{
 #[derive(Debug)]
 pub struct AwsProvider {
     credentials: AwsCredentials,
+    endpoints: AwsEndpoints,
 }
 
 impl AwsProvider {
-    pub const fn new(credentials: AwsCredentials) -> Self {
-        Self { credentials }
+    pub fn new(credentials: AwsCredentials) -> Self {
+        Self::with_endpoints(credentials, AwsEndpoints::default())
+    }
+
+    pub const fn with_endpoints(credentials: AwsCredentials, endpoints: AwsEndpoints) -> Self {
+        Self {
+            credentials,
+            endpoints,
+        }
     }
 
     fn build_client(&self, region: Option<&str>) -> AwsClient {
-        AwsClient::new(&self.credentials, region)
+        AwsClient::new(&self.credentials, region, &self.endpoints)
     }
 
     async fn list_instances_in_all_regions(&self) -> Result<Vec<InstanceInfo>> {

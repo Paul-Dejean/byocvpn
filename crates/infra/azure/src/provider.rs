@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use async_trait::async_trait;
 use byocvpn_core::{
     cloud_provider::{
@@ -9,9 +11,10 @@ use byocvpn_core::{
 use tracing::instrument;
 
 use crate::{
-    auth::create_credential,
+    auth::{AccessTokenSource, ClientSecretTokenSource},
     client::AzureClient,
     credentials::AzureCredentials,
+    endpoints::AzureEndpoints,
     instance, network, permissions, pricing, regions,
     steps::{self, AzureStepId, parse_step_id},
 };
@@ -23,12 +26,24 @@ pub struct AzureProvider {
 
 impl AzureProvider {
     pub fn new(credentials: AzureCredentials) -> Result<Self> {
-        let credential = create_credential(
+        let token_source = ClientSecretTokenSource::new(
             &credentials.tenant_id,
             &credentials.application_id,
             &credentials.secret_value,
         )?;
-        let client = AzureClient::new(credential, credentials.subscription_id)?;
+        Self::with_endpoints(
+            credentials.subscription_id,
+            Arc::new(token_source),
+            AzureEndpoints::default(),
+        )
+    }
+
+    pub fn with_endpoints(
+        subscription_id: String,
+        token_source: Arc<dyn AccessTokenSource>,
+        endpoints: AzureEndpoints,
+    ) -> Result<Self> {
+        let client = AzureClient::new(token_source, subscription_id, endpoints)?;
         Ok(Self { client })
     }
 }
@@ -79,7 +94,13 @@ impl CloudProvider for AzureProvider {
         instance_type: &str,
         capacity_mode: CapacityMode,
     ) -> Result<PricingInfo> {
-        Ok(pricing::fetch_pricing(region, instance_type, capacity_mode).await?)
+        Ok(pricing::fetch_pricing(
+            self.client.get_retail_prices_url(),
+            region,
+            instance_type,
+            capacity_mode,
+        )
+        .await?)
     }
 
     fn get_provision_account_steps(&self) -> Vec<JobStep> {

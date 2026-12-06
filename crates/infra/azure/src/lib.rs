@@ -5,6 +5,7 @@ mod arm_resource;
 mod auth;
 mod client;
 mod credentials;
+mod endpoints;
 mod error;
 mod image;
 mod instance;
@@ -18,5 +19,7 @@ mod resource_operations;
 mod state;
 mod steps;
 
+pub use auth::AccessTokenSource;
 pub use credentials::AzureCredentials;
+pub use endpoints::AzureEndpoints;
 pub use provider::AzureProvider;

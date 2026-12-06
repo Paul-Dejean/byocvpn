@@ -80,3 +80,6 @@ fn sign(credentials: &OracleCredentials, message: &[u8]) -> Result<String> {
     let signature = SigningKey::<Sha256>::new(private_key).try_sign(message)?;
     Ok(BASE64.encode(signature.to_bytes()))
 }
+
+#[cfg(test)]
+mod tests;

@@ -3,6 +3,7 @@
 mod auth;
 mod client;
 mod credentials;
+mod endpoints;
 mod error;
 mod identity;
 mod image;
@@ -16,5 +17,6 @@ mod state;
 mod steps;
 
 pub use credentials::AwsCredentials;
-pub use identity::resolve_account_id;
+pub use endpoints::AwsEndpoints;
+pub use identity::{resolve_account_id, resolve_account_id_with_endpoints};
 pub use provider::AwsProvider;

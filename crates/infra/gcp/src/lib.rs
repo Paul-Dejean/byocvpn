@@ -4,6 +4,7 @@ mod account;
 mod auth;
 mod client;
 mod credentials;
+mod endpoints;
 mod error;
 mod image;
 mod instance;
@@ -17,4 +18,5 @@ mod state;
 mod steps;
 
 pub use credentials::GcpCredentials;
+pub use endpoints::GcpEndpoints;
 pub use provider::GcpProvider;

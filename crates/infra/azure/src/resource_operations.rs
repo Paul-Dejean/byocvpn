@@ -37,20 +37,20 @@ pub async fn put_and_wait<B: Serialize + Sync>(
     Ok(())
 }
 
-pub async fn delete_resource(client: &AzureClient, resource: &ArmResource) {
+pub async fn delete_resource(client: &AzureClient, resource: &ArmResource) -> Result<()> {
     let url = client.build_resource_url(resource);
     debug!(%resource, "deleting");
     match client.delete(&url).await {
-        Ok(Some(operation_url)) => {
-            if let Err(error) = client.wait_for_async_operation(&operation_url).await {
-                warn!(%resource, %error, "failed to wait for deletion");
-            } else {
-                debug!(%resource, "deleted");
-            }
+        Ok(Some(operation_url)) => client.wait_for_async_operation(&operation_url).await?,
+        Ok(None) => {}
+        Err(error) if error.is_not_found() => {
+            debug!(%resource, "already gone");
+            return Ok(());
         }
-        Ok(None) => debug!(%resource, "deleted"),
-        Err(error) => warn!(%resource, %error, "failed to delete"),
+        Err(error) => return Err(error),
     }
+    debug!(%resource, "deleted");
+    Ok(())
 }
 
 async fn put_with_provider_retry<B: Serialize + Sync>(

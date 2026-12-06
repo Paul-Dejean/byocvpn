@@ -23,7 +23,7 @@ const PROVIDER_REGISTRATION_POLL_POLICY: RetryPolicy =
 pub async fn ensure_providers_registered(client: &AzureClient) -> Result<()> {
     for namespace in REQUIRED_NAMESPACES {
         let status_path = client.build_subscription_path(&format!("/providers/{namespace}"));
-        let status_url = AzureClient::build_arm_url(&status_path, API_VERSION_RESOURCE_GROUPS);
+        let status_url = client.build_arm_url(&status_path, API_VERSION_RESOURCE_GROUPS);
         let registration_state = client
             .get::<ProviderRegistrationResponse>(&status_url)
             .await?
@@ -35,7 +35,7 @@ pub async fn ensure_providers_registered(client: &AzureClient) -> Result<()> {
 
         let register_path =
             client.build_subscription_path(&format!("/providers/{namespace}/register"));
-        let register_url = AzureClient::build_arm_url(&register_path, API_VERSION_RESOURCE_GROUPS);
+        let register_url = client.build_arm_url(&register_path, API_VERSION_RESOURCE_GROUPS);
         info!(%namespace, "registering resource provider");
         client
             .post::<_, ProviderRegistrationResponse>(&register_url, &EmptyRequest {})
@@ -69,7 +69,7 @@ pub async fn ensure_providers_registered(client: &AzureClient) -> Result<()> {
 pub async fn request_network_provider_registration(client: &AzureClient) {
     let register_path = client
         .build_subscription_path(&format!("/providers/{NETWORK_PROVIDER_NAMESPACE}/register"));
-    let register_url = AzureClient::build_arm_url(&register_path, API_VERSION_RESOURCE_GROUPS);
+    let register_url = client.build_arm_url(&register_path, API_VERSION_RESOURCE_GROUPS);
     match client
         .post::<_, ProviderRegistrationResponse>(&register_url, &EmptyRequest {})
         .await

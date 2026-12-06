@@ -123,3 +123,6 @@ async fn enable_public_ip_assignment(client: &AwsClient, subnet_id: &str) -> Res
 
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

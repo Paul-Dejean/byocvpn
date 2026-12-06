@@ -13,6 +13,7 @@ use crate::{
     account,
     client::OciClient,
     credentials::OracleCredentials,
+    endpoints::OracleEndpoints,
     image, instance, network, permissions, pricing, regions,
     steps::{self, OracleStepId, parse_step_id},
 };
@@ -20,16 +21,27 @@ use crate::{
 #[derive(Debug)]
 pub struct OracleProvider {
     credentials: OracleCredentials,
+    endpoints: OracleEndpoints,
 }
 
 impl OracleProvider {
-    pub const fn new(credentials: OracleCredentials) -> Self {
-        Self { credentials }
+    pub fn new(credentials: OracleCredentials) -> Self {
+        Self::with_endpoints(credentials, OracleEndpoints::default())
+    }
+
+    pub const fn with_endpoints(
+        credentials: OracleCredentials,
+        endpoints: OracleEndpoints,
+    ) -> Self {
+        Self {
+            credentials,
+            endpoints,
+        }
     }
 
     fn build_client(&self, region: Option<&str>) -> OciClient {
         let region = region.unwrap_or(&self.credentials.region).to_string();
-        OciClient::new(self.credentials.clone(), region)
+        OciClient::new(self.credentials.clone(), region, self.endpoints.clone())
     }
 
     async fn list_instances_in_subscribed_regions(&self) -> Result<Vec<InstanceInfo>> {
@@ -103,7 +115,7 @@ impl CloudProvider for OracleProvider {
         instance_type: &str,
         _capacity_mode: CapacityMode,
     ) -> Result<PricingInfo> {
-        Ok(pricing::fetch_pricing(region, instance_type).await?)
+        Ok(pricing::fetch_pricing(&self.endpoints, region, instance_type).await?)
     }
 
     fn get_provision_account_steps(&self) -> Vec<JobStep> {

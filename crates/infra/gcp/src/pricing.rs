@@ -6,7 +6,6 @@ use crate::{
     error::{GcpError, Result},
 };
 
-const BILLING_CATALOG_BASE_URL: &str = "https://cloudbilling.googleapis.com/v1";
 const COMPUTE_ENGINE_SERVICE_NAME: &str = "services/6F81-5844-456A";
 const SKU_PAGE_SIZE: u32 = 5000;
 const GLOBAL_REGION: &str = "global";
@@ -170,9 +169,9 @@ async fn list_compute_engine_skus(client: &GcpClient) -> Result<Vec<Sku>> {
     let mut skus = Vec::new();
     let mut page_token = String::new();
     loop {
-        let url = format!(
-            "{BILLING_CATALOG_BASE_URL}/{COMPUTE_ENGINE_SERVICE_NAME}/skus?pageSize={SKU_PAGE_SIZE}&pageToken={page_token}"
-        );
+        let url = client.build_billing_catalog_url(&format!(
+            "{COMPUTE_ENGINE_SERVICE_NAME}/skus?pageSize={SKU_PAGE_SIZE}&pageToken={page_token}"
+        ));
         let page: SkuListResponse = client.get(&url).await?;
         skus.extend(page.skus);
         match page.next_page_token {

@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-use azure_identity::ClientSecretCredential;
 use byocvpn_core::retry::{RetryPolicy, retry};
 use reqwest::{Client as HttpClient, Method, Response};
 use serde::{Serialize, de::DeserializeOwned};
@@ -10,38 +9,51 @@ use tracing::{debug, instrument, warn};
 
 use crate::{
     arm_resource::ArmResource,
-    auth::get_access_token,
+    auth::AccessTokenSource,
+    endpoints::AzureEndpoints,
     error::{ApiRequest, AzureError, Result},
     models::AsyncOperationResponse,
     state::AzureOperationStatus,
 };
 
-const ARM_BASE_URL: &str = "https://management.azure.com";
 const REQUEST_TIMEOUT_SECS: u64 = 90;
 const ASYNC_OPERATION_POLL_POLICY: RetryPolicy = RetryPolicy::fixed(120, Duration::from_secs(5));
 
 #[derive(Debug, Clone)]
 pub struct AzureClient {
     http: HttpClient,
-    credential: Arc<ClientSecretCredential>,
+    token_source: Arc<dyn AccessTokenSource>,
     subscription_id: String,
+    endpoints: AzureEndpoints,
 }
 
 impl AzureClient {
-    pub fn new(credential: Arc<ClientSecretCredential>, subscription_id: String) -> Result<Self> {
+    pub fn new(
+        token_source: Arc<dyn AccessTokenSource>,
+        subscription_id: String,
+        endpoints: AzureEndpoints,
+    ) -> Result<Self> {
         let http = HttpClient::builder()
             .timeout(Duration::from_secs(REQUEST_TIMEOUT_SECS))
             .build()
             .map_err(AzureError::HttpClientBuild)?;
         Ok(Self {
             http,
-            credential,
+            token_source,
             subscription_id,
+            endpoints,
         })
     }
 
-    pub fn build_arm_url(path: &str, api_version: &str) -> String {
-        format!("{ARM_BASE_URL}{path}?api-version={api_version}")
+    pub fn build_arm_url(&self, path: &str, api_version: &str) -> String {
+        format!(
+            "{}{path}?api-version={api_version}",
+            self.endpoints.get_arm_base_url()
+        )
+    }
+
+    pub fn get_retail_prices_url(&self) -> &str {
+        self.endpoints.get_retail_prices_url()
     }
 
     pub fn build_subscription_path(&self, rest: &str) -> String {
@@ -53,7 +65,7 @@ impl AzureClient {
     }
 
     pub fn build_resource_url(&self, resource: &ArmResource) -> String {
-        Self::build_arm_url(
+        self.build_arm_url(
             &self.build_resource_id(resource),
             resource.get_api_version(),
         )
@@ -132,7 +144,7 @@ impl AzureClient {
         request: &ApiRequest,
         body: Option<&B>,
     ) -> Result<Response> {
-        let token = get_access_token(&self.credential).await?;
+        let token = self.token_source.fetch_access_token().await?;
         let mut http_request = self
             .http
             .request(request.get_method().clone(), request.get_url())

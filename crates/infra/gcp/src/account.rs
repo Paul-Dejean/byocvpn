@@ -38,7 +38,7 @@ pub async fn ensure_cloud_billing_api_enabled(client: &GcpClient) -> Result<()> 
 }
 
 async fn ensure_api_enabled(client: &GcpClient, api_service: &str) -> Result<()> {
-    let service_url = GcpClient::build_service_usage_url(&format!(
+    let service_url = client.build_service_usage_url(&format!(
         "projects/{}/services/{api_service}",
         client.project_id
     ));
@@ -59,7 +59,7 @@ async fn ensure_api_enabled(client: &GcpClient, api_service: &str) -> Result<()>
                 api_service: api_service.to_string(),
             })?;
 
-    let operation_url = GcpClient::build_service_usage_url(operation_name);
+    let operation_url = client.build_service_usage_url(operation_name);
     wait_for_service_usage_operation(client, &operation_url, SERVICE_USAGE_OPERATION_POLL_POLICY)
         .await?;
     info!(%api_service, project = %client.project_id, "api enabled");
