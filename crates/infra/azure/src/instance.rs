@@ -14,7 +14,7 @@ use byocvpn_core::{
     },
     server_startup::{PackageManager, generate_server_startup_script},
 };
-use futures::future::try_join_all;
+use futures::future::join_all;
 use jiff::Timestamp;
 use tracing::{debug, info, warn};
 use uuid::Uuid;
@@ -68,7 +68,11 @@ pub async fn spawn_instance(
         }
         Err(error) => {
             warn!(%location, %vm_name, "spawn failed, cleaning up vm");
-            cleanup_vm_resources(client, &resource_group, &vm_name).await;
+            if let Err(cleanup_error) =
+                cleanup_vm_resources(client, &resource_group, &vm_name).await
+            {
+                warn!(%vm_name, error = %cleanup_error, "failed to clean up after the failed spawn");
+            }
             Err(error)
         }
     }
@@ -79,14 +83,14 @@ pub async fn terminate_instance(client: &AzureClient, instance_id: &str) -> Resu
     let (resource_group, vm_name) = parse_instance_id(instance_id)?;
     let vm_url = client.build_resource_url(&ArmResource::virtual_machine(resource_group, vm_name));
 
-    let operation_url = client.delete(&vm_url).await?;
-    if let Some(operation_url) = operation_url {
-        client.wait_for_async_operation(&operation_url).await?;
+    let vm_deletion = delete_virtual_machine(client, &vm_url).await;
+    match &vm_deletion {
+        Ok(()) => info!(%vm_name, "vm deleted"),
+        Err(error) if error.is_not_found() => debug!(%vm_name, "vm already gone"),
+        Err(_) => return vm_deletion,
     }
-
-    info!(%vm_name, "vm deleted");
-    cleanup_vm_resources(client, resource_group, vm_name).await;
-    Ok(())
+    cleanup_vm_resources(client, resource_group, vm_name).await?;
+    vm_deletion
 }
 
 pub async fn list_instances(client: &AzureClient, location: &str) -> Result<Vec<InstanceInfo>> {
@@ -100,7 +104,7 @@ pub async fn list_instances(client: &AzureClient, location: &str) -> Result<Vec<
 pub async fn list_all_instances(client: &AzureClient) -> Result<Vec<InstanceInfo>> {
     debug!("listing all virtual machines across subscription");
     let path = client.build_subscription_path("/providers/Microsoft.Compute/virtualMachines");
-    let url = AzureClient::build_arm_url(&path, API_VERSION_COMPUTE);
+    let url = client.build_arm_url(&path, API_VERSION_COMPUTE);
     let response: VmListResponse = client.get(&url).await?;
 
     let managed_vms: Vec<ManagedVm> = response
@@ -110,8 +114,7 @@ pub async fn list_all_instances(client: &AzureClient) -> Result<Vec<InstanceInfo
         .filter(is_managed_vm)
         .filter_map(ManagedVm::from_response)
         .collect();
-    let addresses_by_resource_group =
-        list_addresses_by_resource_group(client, &managed_vms).await?;
+    let addresses_by_resource_group = list_addresses_by_resource_group(client, &managed_vms).await;
 
     let instances: Vec<InstanceInfo> = managed_vms
         .iter()
@@ -123,6 +126,13 @@ pub async fn list_all_instances(client: &AzureClient) -> Result<Vec<InstanceInfo
         .collect();
     debug!(count = instances.len(), "instances listed");
     Ok(instances)
+}
+
+async fn delete_virtual_machine(client: &AzureClient, vm_url: &str) -> Result<()> {
+    if let Some(operation_url) = client.delete(vm_url).await? {
+        client.wait_for_async_operation(&operation_url).await?;
+    }
+    Ok(())
 }
 
 async fn provision_virtual_machine(
@@ -360,7 +370,7 @@ fn build_random_suffix(length: usize) -> String {
 async fn list_addresses_by_resource_group<'a>(
     client: &AzureClient,
     managed_vms: &'a [ManagedVm],
-) -> Result<HashMap<&'a str, PublicIpAddresses>> {
+) -> HashMap<&'a str, PublicIpAddresses> {
     let mut resource_groups: Vec<&str> = managed_vms
         .iter()
         .map(|managed_vm| managed_vm.resource_group.as_str())
@@ -368,13 +378,16 @@ async fn list_addresses_by_resource_group<'a>(
     resource_groups.sort_unstable();
     resource_groups.dedup();
 
-    let addresses = try_join_all(
-        resource_groups
-            .iter()
-            .map(|resource_group| list_public_ip_addresses(client, resource_group)),
-    )
-    .await?;
-    Ok(resource_groups.into_iter().zip(addresses).collect())
+    let addresses = join_all(resource_groups.iter().map(|resource_group| async move {
+        list_public_ip_addresses(client, resource_group)
+            .await
+            .unwrap_or_else(|error| {
+                warn!(%resource_group, %error, "addresses not listed");
+                PublicIpAddresses::default()
+            })
+    }))
+    .await;
+    resource_groups.into_iter().zip(addresses).collect()
 }
 
 fn is_managed_vm(virtual_machine: &VmResponse) -> bool {

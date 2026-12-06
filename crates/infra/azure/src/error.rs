@@ -79,6 +79,9 @@ pub enum AzureError {
     #[error("no VM size could be created in {location}")]
     NoVmSizeAvailable { location: String },
 
+    #[error("server {vm_name} was deleted but these resources were left behind: {resources}")]
+    CleanupIncomplete { vm_name: String, resources: String },
+
     #[error("instance identifier must be <resource group>/<vm name>")]
     InvalidInstanceId,
 
@@ -207,6 +210,7 @@ impl CloudError for AzureError {
                 .and_then(classify_arm_code)
                 .unwrap_or_else(|| ErrorKind::from_http_status(*status)),
             Self::Transport { .. }
+            | Self::CleanupIncomplete { .. }
             | Self::OperationTimedOut { .. }
             | Self::ProviderRegistrationTimedOut { .. } => ErrorKind::Transient,
             Self::Authentication(_) => ErrorKind::Authentication,

@@ -90,7 +90,13 @@ async fn look_up_ranked_sizes(
         .iter()
         .map(|candidate| candidate.name.as_str())
         .collect();
-    let hourly_rates = fetch_vm_hourly_rates(location, &candidate_names, capacity_mode).await?;
+    let hourly_rates = fetch_vm_hourly_rates(
+        client.get_retail_prices_url(),
+        location,
+        &candidate_names,
+        capacity_mode,
+    )
+    .await?;
     Ok(rank_candidates(candidates, &hourly_rates))
 }
 
@@ -98,7 +104,7 @@ async fn list_resource_skus(client: &AzureClient, location: &str) -> Result<Vec<
     let path = client.build_subscription_path("/providers/Microsoft.Compute/skus");
     let mut url = format!(
         "{}&$filter=location%20eq%20'{location}'",
-        AzureClient::build_arm_url(&path, API_VERSION_RESOURCE_SKUS)
+        client.build_arm_url(&path, API_VERSION_RESOURCE_SKUS)
     );
     let mut resource_skus = Vec::new();
     loop {

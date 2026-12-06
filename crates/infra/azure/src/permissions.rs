@@ -59,7 +59,7 @@ struct PermissionSet {
 
 pub async fn verify_permissions(client: &AzureClient) -> Result<Vec<PermissionStatus>> {
     let path = client.build_subscription_path("/providers/Microsoft.Authorization/permissions");
-    let url = AzureClient::build_arm_url(&path, API_VERSION_AUTHORIZATION);
+    let url = client.build_arm_url(&path, API_VERSION_AUTHORIZATION);
 
     let response: PermissionsResponse = client.get(&url).await?;
 
@@ -129,3 +129,6 @@ fn wildcard_matches(pattern: &str, action: &str) -> bool {
     }
     pattern_index == pattern.len()
 }
+
+#[cfg(test)]
+mod tests;

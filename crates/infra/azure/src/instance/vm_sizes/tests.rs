@@ -1,4 +1,6 @@
-use std::{collections::BTreeMap, error::Error as StdError, result::Result as StdResult};
+use std::{
+    collections::BTreeMap, error::Error as StdError, result::Result as StdResult, sync::Arc,
+};
 
 use byocvpn_core::credentials::{CredentialStore, StoredCredentials};
 use jiff::civil::date;
@@ -6,7 +8,9 @@ use pretty_assertions::{assert_eq, assert_ne};
 use serde_json::{Value, from_value, json};
 
 use super::*;
-use crate::{auth::create_credential, credentials::AzureCredentials};
+use crate::{
+    auth::ClientSecretTokenSource, credentials::AzureCredentials, endpoints::AzureEndpoints,
+};
 
 fn build_small_sku(
     name: &str,
@@ -46,12 +50,16 @@ fn build_x64_size(name: &str) -> VmSize {
 
 async fn build_live_client() -> StdResult<AzureClient, Box<dyn StdError>> {
     let credentials = AzureCredentials::from_store(&CredentialStore::load().await?)?;
-    let credential = create_credential(
+    let token_source = ClientSecretTokenSource::new(
         &credentials.tenant_id,
         &credentials.application_id,
         &credentials.secret_value,
     )?;
-    Ok(AzureClient::new(credential, credentials.subscription_id)?)
+    Ok(AzureClient::new(
+        Arc::new(token_source),
+        credentials.subscription_id,
+        AzureEndpoints::default(),
+    )?)
 }
 
 #[test]

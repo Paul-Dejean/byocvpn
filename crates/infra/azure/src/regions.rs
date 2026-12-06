@@ -67,7 +67,7 @@ const REGION_CONTINENTS: &[(&str, &str)] = &[
 
 pub async fn list_regions(client: &AzureClient) -> Result<Vec<Region>> {
     let path = client.build_subscription_path("/locations");
-    let url = AzureClient::build_arm_url(&path, API_VERSION_LOCATIONS);
+    let url = client.build_arm_url(&path, API_VERSION_LOCATIONS);
     let response: LocationListResponse = client.get(&url).await?;
 
     Ok(response

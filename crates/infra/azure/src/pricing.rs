@@ -12,7 +12,6 @@ use crate::{
     instance::OS_DISK_SIZE_GB,
 };
 
-const RETAIL_PRICES_URL: &str = "https://prices.azure.com/api/retail/prices";
 const RETAIL_PRICES_API_VERSION: &str = "2023-01-01-preview";
 const REQUEST_TIMEOUT_SECS: u64 = 15;
 
@@ -31,6 +30,7 @@ const CLOUD_SERVICES_PRODUCT_MARKER: &str = "Cloud Services";
 const VM_SIZES_PER_PRICE_QUERY: usize = 12;
 
 pub async fn fetch_pricing(
+    retail_prices_url: &str,
     region: &str,
     vm_size: &str,
     capacity_mode: CapacityMode,
@@ -53,10 +53,10 @@ pub async fn fetch_pricing(
         "serviceName eq 'Bandwidth' and armRegionName eq '{region}' and productName eq '{EGRESS_PRODUCT_NAME}' and meterName eq '{EGRESS_METER_NAME}' and priceType eq 'Consumption'"
     );
     let (vm_items, public_ip_items, os_disk_items, egress_items) = tokio::try_join!(
-        query_retail_prices(&http, &vm_filter),
-        query_retail_prices(&http, &public_ip_filter),
-        query_retail_prices(&http, &os_disk_filter),
-        query_retail_prices(&http, &egress_filter),
+        query_retail_prices(&http, retail_prices_url, &vm_filter),
+        query_retail_prices(&http, retail_prices_url, &public_ip_filter),
+        query_retail_prices(&http, retail_prices_url, &os_disk_filter),
+        query_retail_prices(&http, retail_prices_url, &egress_filter),
     )?;
 
     let build_unavailable_error = |component: &'static str| AzureError::PriceUnavailable {
@@ -88,6 +88,7 @@ pub async fn fetch_pricing(
 }
 
 pub async fn fetch_vm_hourly_rates(
+    retail_prices_url: &str,
     region: &str,
     vm_sizes: &[&str],
     capacity_mode: CapacityMode,
@@ -104,7 +105,7 @@ pub async fn fetch_vm_hourly_rates(
     let item_chunks = try_join_all(
         filters
             .iter()
-            .map(|filter| query_retail_prices(&http, filter)),
+            .map(|filter| query_retail_prices(&http, retail_prices_url, filter)),
     )
     .await?;
     let items: Vec<RetailPriceItem> = item_chunks.into_iter().flatten().collect();
@@ -169,26 +170,34 @@ fn select_first_paid_tier(items: &[RetailPriceItem]) -> Option<f64> {
         .map(|item| item.retail_price)
 }
 
-async fn query_retail_prices(http: &HttpClient, filter: &str) -> Result<Vec<RetailPriceItem>> {
-    let first_page_request = http.get(RETAIL_PRICES_URL).query(&[
+async fn query_retail_prices(
+    http: &HttpClient,
+    retail_prices_url: &str,
+    filter: &str,
+) -> Result<Vec<RetailPriceItem>> {
+    let first_page_request = http.get(retail_prices_url).query(&[
         ("api-version", RETAIL_PRICES_API_VERSION),
         ("$filter", filter),
     ]);
-    let mut page = fetch_retail_prices_page(first_page_request).await?;
+    let mut page = fetch_retail_prices_page(retail_prices_url, first_page_request).await?;
     let mut items = Vec::new();
     loop {
         items.append(&mut page.items);
         match page.next_page_link.filter(|link| !link.is_empty()) {
             Some(next_page_link) => {
-                page = fetch_retail_prices_page(http.get(next_page_link)).await?;
+                page =
+                    fetch_retail_prices_page(retail_prices_url, http.get(next_page_link)).await?;
             }
             None => return Ok(items),
         }
     }
 }
 
-async fn fetch_retail_prices_page(page_request: RequestBuilder) -> Result<RetailPricesPage> {
-    let request = ApiRequest::new(Method::GET, RETAIL_PRICES_URL);
+async fn fetch_retail_prices_page(
+    retail_prices_url: &str,
+    page_request: RequestBuilder,
+) -> Result<RetailPricesPage> {
+    let request = ApiRequest::new(Method::GET, retail_prices_url);
     let response = page_request
         .send()
         .await
