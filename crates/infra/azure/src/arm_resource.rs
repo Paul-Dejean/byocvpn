@@ -1,5 +1,7 @@
 use std::fmt::{Display, Formatter, Result as FormatResult};
 
+use byocvpn_core::managed_resources::ResourceNamespace;
+
 pub const API_VERSION_RESOURCE_GROUPS: &str = "2021-04-01";
 pub const API_VERSION_NETWORK: &str = "2024-05-01";
 pub const API_VERSION_COMPUTE: &str = "2024-07-01";
@@ -7,12 +9,12 @@ pub const API_VERSION_COMPUTE: &str = "2024-07-01";
 const NETWORK_PROVIDER: &str = "Microsoft.Network";
 const COMPUTE_PROVIDER: &str = "Microsoft.Compute";
 
-const VNET_NAME: &str = "byocvpn-vnet";
-const SUBNET_NAME: &str = "byocvpn-subnet";
-const NSG_NAME: &str = "byocvpn-nsg";
+const VNET_NAME_SUFFIX: &str = "vnet";
+const SUBNET_NAME_SUFFIX: &str = "subnet";
+const NSG_NAME_SUFFIX: &str = "nsg";
 
-pub fn build_resource_group_name(location: &str) -> String {
-    format!("byocvpn-{location}")
+pub fn build_resource_group_name(namespace: &ResourceNamespace, location: &str) -> String {
+    namespace.build_resource_name(location)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -45,8 +47,8 @@ pub struct ArmResource {
 }
 
 impl ArmResource {
-    pub fn resource_group(location: &str) -> Self {
-        let name = build_resource_group_name(location);
+    pub fn resource_group(namespace: &ResourceNamespace, location: &str) -> Self {
+        let name = build_resource_group_name(namespace, location);
         Self {
             resource_type: "resourceGroups",
             subscription_relative_path: format!("/resourceGroups/{name}"),
@@ -55,32 +57,36 @@ impl ArmResource {
         }
     }
 
-    pub fn network_security_group(location: &str) -> Self {
+    pub fn network_security_group(namespace: &ResourceNamespace, location: &str) -> Self {
         Self::build_in_resource_group(
-            &build_resource_group_name(location),
+            &build_resource_group_name(namespace, location),
             NETWORK_PROVIDER,
             "networkSecurityGroups",
-            NSG_NAME.to_string(),
+            namespace.build_resource_name(NSG_NAME_SUFFIX),
             API_VERSION_NETWORK,
         )
     }
 
-    pub fn virtual_network(location: &str) -> Self {
+    pub fn virtual_network(namespace: &ResourceNamespace, location: &str) -> Self {
         Self::build_in_resource_group(
-            &build_resource_group_name(location),
+            &build_resource_group_name(namespace, location),
             NETWORK_PROVIDER,
             "virtualNetworks",
-            VNET_NAME.to_string(),
+            namespace.build_resource_name(VNET_NAME_SUFFIX),
             API_VERSION_NETWORK,
         )
     }
 
-    pub fn subnet(location: &str) -> Self {
+    pub fn subnet(namespace: &ResourceNamespace, location: &str) -> Self {
         Self::build_in_resource_group(
-            &build_resource_group_name(location),
+            &build_resource_group_name(namespace, location),
             NETWORK_PROVIDER,
             "virtualNetworks",
-            format!("{VNET_NAME}/subnets/{SUBNET_NAME}"),
+            format!(
+                "{}/subnets/{}",
+                namespace.build_resource_name(VNET_NAME_SUFFIX),
+                namespace.build_resource_name(SUBNET_NAME_SUFFIX)
+            ),
             API_VERSION_NETWORK,
         )
     }

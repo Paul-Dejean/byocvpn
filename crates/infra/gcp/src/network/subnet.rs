@@ -13,7 +13,7 @@ use crate::{
     operations::await_compute_operation,
 };
 
-const SUBNET_NAME: &str = "byocvpn-subnet";
+const SUBNET_NAME_SUFFIX: &str = "subnet";
 const SUBNET_DESCRIPTION: &str = "byocvpn WireGuard subnet";
 
 pub async fn ensure_subnet(client: &GcpClient, region: &str) -> Result<String> {
@@ -35,7 +35,7 @@ async fn get_subnet(client: &GcpClient, region: &str) -> Result<Option<Subnetwor
         .get()
         .set_project(&client.project_id)
         .set_region(region)
-        .set_subnetwork(SUBNET_NAME)
+        .set_subnetwork(build_subnet_name(client))
         .send()
         .await
         .label_operation("compute.subnetworks.get");
@@ -51,7 +51,8 @@ async fn upgrade_subnet_to_dual_stack(
     region: &str,
     existing: &Subnetwork,
 ) -> Result<()> {
-    debug!(subnet = SUBNET_NAME, %region, "upgrading subnet to dual stack");
+    let subnet_name = build_subnet_name(client);
+    debug!(subnet = %subnet_name, %region, "upgrading subnet to dual stack");
     let patch_body = Subnetwork::new()
         .set_stack_type(StackType::Ipv4Ipv6)
         .set_ipv_6_access_type(Ipv6AccessType::External)
@@ -61,17 +62,18 @@ async fn upgrade_subnet_to_dual_stack(
         .patch()
         .set_project(&client.project_id)
         .set_region(region)
-        .set_subnetwork(SUBNET_NAME)
+        .set_subnetwork(&subnet_name)
         .set_body(patch_body)
         .poller();
     await_compute_operation("compute.subnetworks.update", patch).await?;
-    info!(subnet = SUBNET_NAME, %region, "subnet upgraded to dual stack");
+    info!(subnet = %subnet_name, %region, "subnet upgraded to dual stack");
     Ok(())
 }
 
 async fn create_subnet(client: &GcpClient, region: &str) -> Result<String> {
+    let subnet_name = build_subnet_name(client);
     let subnetwork = Subnetwork::new()
-        .set_name(SUBNET_NAME)
+        .set_name(&subnet_name)
         .set_network(build_vpc_link(client))
         .set_region(client.build_resource_link(&format!("regions/{region}")))
         .set_ip_cidr_range(find_available_subnet_cidr(client).await?)
@@ -93,11 +95,11 @@ async fn create_subnet(client: &GcpClient, region: &str) -> Result<String> {
         .get()
         .set_project(&client.project_id)
         .set_region(region)
-        .set_subnetwork(SUBNET_NAME)
+        .set_subnetwork(&subnet_name)
         .send()
         .await
         .label_operation("compute.subnetworks.get")?;
-    info!(subnet = SUBNET_NAME, %region, "subnet created");
+    info!(subnet = %subnet_name, %region, "subnet created");
     extract_self_link(&subnet)
 }
 
@@ -121,6 +123,10 @@ async fn find_available_subnet_cidr(client: &GcpClient) -> Result<String> {
         .map(|(second_octet, third_octet)| format!("10.{second_octet}.{third_octet}.0/20"))
         .find(|candidate| !used_cidrs.contains(candidate))
         .ok_or(GcpError::NoSubnetCidrAvailable)
+}
+
+fn build_subnet_name(client: &GcpClient) -> String {
+    client.namespace.build_resource_name(SUBNET_NAME_SUFFIX)
 }
 
 fn extract_self_link(subnet: &Subnetwork) -> Result<String> {

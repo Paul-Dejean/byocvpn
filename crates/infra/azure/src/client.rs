@@ -1,6 +1,9 @@
 use std::sync::Arc;
 
-use byocvpn_core::retry::{RetryPolicy, retry_if};
+use byocvpn_core::{
+    managed_resources::ResourceNamespace,
+    retry::{RetryPolicy, retry_if},
+};
 use reqwest::{Client as HttpClient, Method, Response};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::from_str;
@@ -25,6 +28,7 @@ pub struct AzureClient {
     token_source: Arc<dyn AccessTokenSource>,
     subscription_id: String,
     endpoints: AzureEndpoints,
+    namespace: ResourceNamespace,
 }
 
 impl AzureClient {
@@ -42,7 +46,18 @@ impl AzureClient {
             token_source,
             subscription_id,
             endpoints,
+            namespace: ResourceNamespace::default(),
         })
+    }
+
+    #[must_use]
+    pub fn in_namespace(mut self, namespace: ResourceNamespace) -> Self {
+        self.namespace = namespace;
+        self
+    }
+
+    pub const fn get_namespace(&self) -> &ResourceNamespace {
+        &self.namespace
     }
 
     pub fn build_arm_url(&self, path: &str, api_version: &str) -> String {

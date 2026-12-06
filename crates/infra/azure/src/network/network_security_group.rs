@@ -1,4 +1,4 @@
-use byocvpn_core::managed_resources::{WIREGUARD_PORT, build_managed_tags};
+use byocvpn_core::managed_resources::WIREGUARD_PORT;
 use tracing::{debug, info};
 
 use crate::{
@@ -10,7 +10,7 @@ use crate::{
 };
 
 pub async fn ensure_network_security_group(client: &AzureClient, location: &str) -> Result<String> {
-    let resource = ArmResource::network_security_group(location);
+    let resource = ArmResource::network_security_group(client.get_namespace(), location);
     let desired_rules = build_wireguard_security_rules();
 
     match get_existing::<NsgResponse>(client, &resource).await? {
@@ -21,7 +21,9 @@ pub async fn ensure_network_security_group(client: &AzureClient, location: &str)
             info!(%resource, "security rules drifted, patching");
             let body = NsgRequest {
                 location: existing.location.unwrap_or_else(|| location.to_string()),
-                tags: existing.tags.unwrap_or_else(build_managed_tags),
+                tags: existing
+                    .tags
+                    .unwrap_or_else(|| client.get_namespace().build_managed_tags()),
                 properties: NsgProperties {
                     security_rules: desired_rules,
                 },
@@ -33,7 +35,7 @@ pub async fn ensure_network_security_group(client: &AzureClient, location: &str)
             debug!(%resource, %location, "creating");
             let body = NsgRequest {
                 location: location.to_string(),
-                tags: build_managed_tags(),
+                tags: client.get_namespace().build_managed_tags(),
                 properties: NsgProperties {
                     security_rules: desired_rules,
                 },

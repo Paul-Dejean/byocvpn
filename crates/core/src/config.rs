@@ -11,6 +11,7 @@ use tracing::{debug, warn};
 use crate::{
     cloud_provider::CloudProviderName,
     error::{ConfigurationError, Result},
+    managed_resources::ResourceNamespace,
 };
 
 static DATA_DIRECTORY_OVERRIDE: OnceLock<PathBuf> = OnceLock::new();
@@ -120,6 +121,16 @@ pub fn get_data_directory() -> Result<PathBuf> {
     if let Some(data_directory) = DATA_DIRECTORY_OVERRIDE.get() {
         return Ok(data_directory.clone());
     }
-    let home_dir = dirs::home_dir().ok_or(ConfigurationError::HomeDirectoryNotAvailable)?;
-    Ok(home_dir.join(".byocvpn"))
+    let home_directory = dirs::home_dir().ok_or(ConfigurationError::HomeDirectoryNotAvailable)?;
+    Ok(locate_data_directory(
+        &home_directory,
+        &ResourceNamespace::from_environment()?,
+    ))
 }
+
+pub fn locate_data_directory(home_directory: &Path, namespace: &ResourceNamespace) -> PathBuf {
+    home_directory.join(format!(".{namespace}"))
+}
+
+#[cfg(test)]
+mod tests;

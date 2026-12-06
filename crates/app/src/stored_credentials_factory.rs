@@ -8,6 +8,7 @@ use byocvpn_core::{
     cloud_relay::{get_relay_address, is_traffic_relayed},
     credentials::{CredentialStore, StoredCredentials},
     error::{DaemonError, Result},
+    managed_resources::ResourceNamespace,
     provider_factory::ProviderFactory,
 };
 use byocvpn_gcp::{GcpCredentials, GcpProvider};
@@ -29,6 +30,7 @@ const ALL_PROVIDERS: [CloudProviderName; 4] = [
 pub struct StoredCredentialsProviderFactory {
     data_directory: PathBuf,
     endpoints: CloudEndpoints,
+    namespace: ResourceNamespace,
 }
 
 impl StoredCredentialsProviderFactory {
@@ -36,11 +38,18 @@ impl StoredCredentialsProviderFactory {
         Self::with_endpoints(data_directory, CloudEndpoints::default())
     }
 
-    pub const fn with_endpoints(data_directory: PathBuf, endpoints: CloudEndpoints) -> Self {
+    pub fn with_endpoints(data_directory: PathBuf, endpoints: CloudEndpoints) -> Self {
         Self {
             data_directory,
             endpoints,
+            namespace: ResourceNamespace::default(),
         }
+    }
+
+    #[must_use]
+    pub fn in_namespace(mut self, namespace: ResourceNamespace) -> Self {
+        self.namespace = namespace;
+        self
     }
 }
 
@@ -60,26 +69,37 @@ impl ProviderFactory for StoredCredentialsProviderFactory {
             ensure_cloud_relay_is_reachable().await?;
         }
         let store = CredentialStore::open_in(&self.data_directory).await?;
+        let namespace = self.namespace.clone();
         let cloud_provider: Box<dyn CloudProvider> = match provider {
-            CloudProviderName::Aws => Box::new(AwsProvider::with_endpoints(
-                AwsCredentials::from_store(&store)?,
-                self.endpoints.aws.clone(),
-            )),
-            CloudProviderName::Azure => Box::new(AzureProvider::with_client_secret(
-                AzureCredentials::from_store(&store)?,
-                self.endpoints.azure.clone(),
-            )?),
+            CloudProviderName::Aws => Box::new(
+                AwsProvider::with_endpoints(
+                    AwsCredentials::from_store(&store)?,
+                    self.endpoints.aws.clone(),
+                )
+                .in_namespace(namespace),
+            ),
+            CloudProviderName::Azure => Box::new(
+                AzureProvider::with_client_secret(
+                    AzureCredentials::from_store(&store)?,
+                    self.endpoints.azure.clone(),
+                )?
+                .in_namespace(namespace),
+            ),
             CloudProviderName::Gcp => Box::new(
                 GcpProvider::connect_with_endpoints(
                     GcpCredentials::from_store(&store)?,
                     self.endpoints.gcp.clone(),
                 )
-                .await?,
+                .await?
+                .in_namespace(namespace),
             ),
-            CloudProviderName::Oracle => Box::new(OracleProvider::with_endpoints(
-                OracleCredentials::from_store(&store)?,
-                self.endpoints.oracle.clone(),
-            )),
+            CloudProviderName::Oracle => Box::new(
+                OracleProvider::with_endpoints(
+                    OracleCredentials::from_store(&store)?,
+                    self.endpoints.oracle.clone(),
+                )
+                .in_namespace(namespace),
+            ),
         };
         Ok(cloud_provider)
     }

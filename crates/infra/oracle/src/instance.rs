@@ -3,9 +3,7 @@ use std::collections::HashMap;
 use base64::{Engine, engine::general_purpose::STANDARD as BASE64};
 use byocvpn_core::{
     cloud_provider::{CapacityMode, CloudProviderName, InstanceInfo, SpawnInstanceParams},
-    managed_resources::{
-        MANAGED_BY_TAG_KEY, MANAGED_BY_TAG_VALUE, SPAWN_ID_TAG_KEY, build_managed_tags,
-    },
+    managed_resources::{MANAGED_BY_TAG_KEY, ResourceNamespace, SPAWN_ID_TAG_KEY},
     retry::{RetryPolicy, retry_if},
     server_startup::{PackageManager, generate_server_startup_script},
 };
@@ -28,7 +26,7 @@ use crate::{
 const INSTANCE_SHAPE: &str = "VM.Standard.A1.Flex";
 pub const INSTANCE_OCPUS: f32 = 1.0;
 pub const INSTANCE_MEMORY_GB: f32 = 6.0;
-const INSTANCE_DISPLAY_NAME: &str = "byocvpn-server";
+const INSTANCE_NAME_SUFFIX: &str = "server";
 const INSTANCE_RUNNING_POLL_POLICY: RetryPolicy = RetryPolicy::fixed(36, Duration::from_secs(5));
 const MAX_CONSECUTIVE_LOOKUP_FAILURES: u32 = 6;
 
@@ -80,7 +78,7 @@ pub async fn list_instances(client: &OciClient, region: &str) -> Result<Vec<Inst
 
     let mut instances: Vec<InstanceInfo> = response
         .iter()
-        .filter(|instance| is_managed_instance(instance))
+        .filter(|instance| is_managed_instance(instance, client.get_namespace()))
         .map(|instance| build_instance_info(instance, region))
         .collect();
 
@@ -109,12 +107,14 @@ async fn build_launch_request(
         params.server_private_key,
         params.client_public_key,
     )?;
-    let mut freeform_tags = build_managed_tags();
+    let mut freeform_tags = client.get_namespace().build_managed_tags();
     freeform_tags.insert(SPAWN_ID_TAG_KEY.to_string(), params.spawn_id.to_string());
 
     Ok(LaunchInstanceRequest {
         compartment_id: client.get_compartment_ocid().to_string(),
-        display_name: INSTANCE_DISPLAY_NAME.to_string(),
+        display_name: client
+            .get_namespace()
+            .build_resource_name(INSTANCE_NAME_SUFFIX),
         availability_domain: get_first_availability_domain(client, params.region).await?,
         shape: INSTANCE_SHAPE.to_string(),
         shape_config: ShapeConfig {
@@ -243,16 +243,16 @@ async fn get_public_ips(client: &OciClient, instance_ocid: &str) -> (String, Str
     (public_ip_v4, public_ip_v6)
 }
 
-fn is_managed_instance(instance: &InstanceResponse) -> bool {
+fn is_managed_instance(instance: &InstanceResponse, namespace: &ResourceNamespace) -> bool {
     let has_managed_name = instance
         .display_name
         .as_deref()
-        .is_some_and(|name| name.contains(MANAGED_BY_TAG_VALUE));
+        .is_some_and(|name| name == namespace.build_resource_name(INSTANCE_NAME_SUFFIX));
     let has_managed_tag = instance
         .freeform_tags
         .as_ref()
         .and_then(|tags| tags.get(MANAGED_BY_TAG_KEY))
-        .is_some_and(|value| value == MANAGED_BY_TAG_VALUE);
+        .is_some_and(|value| value == namespace.as_str());
     has_managed_name || has_managed_tag
 }
 

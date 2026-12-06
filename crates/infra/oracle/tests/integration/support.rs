@@ -1,4 +1,8 @@
-use byocvpn_core::cloud_provider::{CapacityMode, SpawnInstanceParams};
+use byocvpn_core::{
+    cloud_provider::{CapacityMode, SpawnInstanceParams},
+    error::Result,
+    managed_resources::ResourceNamespace,
+};
 use byocvpn_infra_test_support::ScriptedHttpServer;
 use byocvpn_oracle::{OracleCredentials, OracleEndpoints, OracleProvider};
 
@@ -13,6 +17,10 @@ pub fn build_provider(server: &ScriptedHttpServer) -> OracleProvider {
         },
         OracleEndpoints::rooted_at(&server.get_url()),
     )
+}
+
+pub fn build_end_to_end_provider(server: &ScriptedHttpServer) -> Result<OracleProvider> {
+    Ok(build_provider(server).in_namespace(ResourceNamespace::new("byocvpn-e2e")?))
 }
 
 pub const fn build_spawn_params() -> SpawnInstanceParams<'static> {
@@ -111,5 +119,30 @@ pub fn script_server_addresses(server: &ScriptedHttpServer, region: &str) {
         &format!("GET /iaas.{region}/20160918/vnics/ocid1.vnic.oc1..interface"),
         200,
         r#"{"publicIp":"203.0.113.10","ipv6Addresses":["2603:c020:4000:a100::10"]}"#,
+    );
+}
+
+pub fn script_existing_end_to_end_network(server: &ScriptedHttpServer, region: &str) {
+    let core = format!("GET /iaas.{region}/20160918");
+    let tenancy = "compartmentId=ocid1.tenancy.oc1..example";
+    server.respond(
+        &format!("{core}/vcns?{tenancy}&displayName=byocvpn-e2e-vcn"),
+        200,
+        r#"[{"id":"ocid1.vcn.oc1..vcn","defaultRouteTableId":"ocid1.routetable.oc1..routes","ipv6CidrBlocks":["2603:c020:4000:a100::/56"],"lifecycleState":"AVAILABLE"}]"#,
+    );
+    script_existing_internet_gateway(server, region);
+    server.respond(
+        &format!(
+            "{core}/securityLists?{tenancy}&vcnId=ocid1.vcn.oc1..vcn&displayName=byocvpn-e2e-security-list"
+        ),
+        200,
+        r#"[{"id":"ocid1.securitylist.oc1..rules","ingressSecurityRules":[{"protocol":"17","source":"0.0.0.0/0","sourceType":"CIDR_BLOCK","isStateless":false,"udpOptions":{"destinationPortRange":{"min":51820,"max":51820}}},{"protocol":"6","source":"0.0.0.0/0","sourceType":"CIDR_BLOCK","isStateless":false,"tcpOptions":{"destinationPortRange":{"min":51820,"max":51820}}},{"protocol":"17","source":"::/0","sourceType":"CIDR_BLOCK","isStateless":false,"udpOptions":{"destinationPortRange":{"min":51820,"max":51820}}},{"protocol":"6","source":"::/0","sourceType":"CIDR_BLOCK","isStateless":false,"tcpOptions":{"destinationPortRange":{"min":51820,"max":51820}}}],"egressSecurityRules":[{"protocol":"all","destination":"0.0.0.0/0","destinationType":"CIDR_BLOCK","isStateless":false},{"protocol":"all","destination":"::/0","destinationType":"CIDR_BLOCK","isStateless":false}]}]"#,
+    );
+    server.respond(
+        &format!(
+            "{core}/subnets?{tenancy}&vcnId=ocid1.vcn.oc1..vcn&displayName=byocvpn-e2e-subnet"
+        ),
+        200,
+        r#"[{"id":"ocid1.subnet.oc1..subnet","lifecycleState":"AVAILABLE","securityListIds":["ocid1.securitylist.oc1..rules"]}]"#,
     );
 }

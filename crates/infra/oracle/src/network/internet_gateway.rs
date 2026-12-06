@@ -1,4 +1,4 @@
-use byocvpn_core::managed_resources::{ANY_IPV4_CIDR, ANY_IPV6_CIDR, build_managed_tags};
+use byocvpn_core::managed_resources::{ANY_IPV4_CIDR, ANY_IPV6_CIDR};
 use tracing::{debug, info};
 
 use crate::{
@@ -11,7 +11,7 @@ use crate::{
     network::vcn::Vcn,
 };
 
-const INTERNET_GATEWAY_NAME: &str = "byocvpn-igw";
+const INTERNET_GATEWAY_NAME_SUFFIX: &str = "igw";
 const CIDR_BLOCK_DESTINATION_TYPE: &str = "CIDR_BLOCK";
 
 pub async fn ensure_internet_gateway(client: &OciClient, vcn: &Vcn) -> Result<String> {
@@ -37,9 +37,11 @@ async fn create_internet_gateway(client: &OciClient, vcn: &Vcn) -> Result<String
     let body = CreateInternetGatewayRequest {
         compartment_id: client.get_compartment_ocid().to_string(),
         vcn_id: vcn.id.clone(),
-        display_name: INTERNET_GATEWAY_NAME.to_string(),
+        display_name: client
+            .get_namespace()
+            .build_resource_name(INTERNET_GATEWAY_NAME_SUFFIX),
         is_enabled: true,
-        freeform_tags: build_managed_tags(),
+        freeform_tags: client.get_namespace().build_managed_tags(),
     };
     let gateway: InternetGatewayResponse = client
         .post(&client.build_core_url("/internetGateways"), &body)

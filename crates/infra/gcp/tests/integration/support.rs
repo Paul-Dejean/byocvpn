@@ -1,6 +1,7 @@
 use byocvpn_core::{
     cloud_provider::{CapacityMode, SpawnInstanceParams},
     error::Result,
+    managed_resources::ResourceNamespace,
 };
 use byocvpn_gcp::{GcpCredentials, GcpEndpoints, GcpProvider};
 use byocvpn_infra_test_support::ScriptedHttpServer;
@@ -14,6 +15,15 @@ pub async fn connect_provider(server: &ScriptedHttpServer) -> Result<GcpProvider
         GcpEndpoints::rooted_at(&server.get_url()),
     )
     .await
+}
+
+pub async fn connect_provider_in_namespace(
+    server: &ScriptedHttpServer,
+    namespace_name: &str,
+) -> Result<GcpProvider> {
+    Ok(connect_provider(server)
+        .await?
+        .in_namespace(ResourceNamespace::new(namespace_name)?))
 }
 
 pub const fn build_spawn_params() -> SpawnInstanceParams<'static> {

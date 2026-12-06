@@ -5,6 +5,7 @@
 
 mod account_setup;
 mod listing;
+mod namespace;
 mod pricing;
 mod region_setup;
 mod regions;

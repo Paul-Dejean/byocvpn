@@ -1,3 +1,4 @@
+use byocvpn_core::managed_resources::ResourceNamespace;
 use google_cloud_auth::credentials::Credentials;
 use google_cloud_compute_v1::client::{
     Firewalls, Images, Instances, Networks, Regions, Subnetworks,
@@ -22,6 +23,7 @@ pub struct GcpClient {
     pub credentials: Credentials,
     pub project_id: String,
     pub endpoints: GcpEndpoints,
+    pub namespace: ResourceNamespace,
     pub instances: Instances,
     pub networks: Networks,
     pub subnetworks: Subnetworks,
@@ -73,6 +75,7 @@ impl GcpClient {
             credentials,
             project_id,
             endpoints,
+            namespace: ResourceNamespace::default(),
             instances,
             networks,
             subnetworks,

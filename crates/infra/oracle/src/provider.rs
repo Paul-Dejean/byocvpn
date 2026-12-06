@@ -5,6 +5,7 @@ use byocvpn_core::{
         PricingInfo, Region, SpawnInstanceParams, TerminateInstanceParams,
     },
     error::{InternalError, Result},
+    managed_resources::ResourceNamespace,
 };
 use futures::future::join_all;
 use tracing::{instrument, warn};
@@ -22,6 +23,7 @@ use crate::{
 pub struct OracleProvider {
     credentials: OracleCredentials,
     endpoints: OracleEndpoints,
+    namespace: ResourceNamespace,
 }
 
 impl OracleProvider {
@@ -29,19 +31,28 @@ impl OracleProvider {
         Self::with_endpoints(credentials, OracleEndpoints::default())
     }
 
-    pub const fn with_endpoints(
-        credentials: OracleCredentials,
-        endpoints: OracleEndpoints,
-    ) -> Self {
+    pub fn with_endpoints(credentials: OracleCredentials, endpoints: OracleEndpoints) -> Self {
         Self {
             credentials,
             endpoints,
+            namespace: ResourceNamespace::default(),
         }
+    }
+
+    #[must_use]
+    pub fn in_namespace(mut self, namespace: ResourceNamespace) -> Self {
+        self.namespace = namespace;
+        self
     }
 
     fn build_client(&self, region: Option<&str>) -> OciClient {
         let region = region.unwrap_or(&self.credentials.region).to_string();
-        OciClient::new(self.credentials.clone(), region, self.endpoints.clone())
+        OciClient::new(
+            self.credentials.clone(),
+            region,
+            self.endpoints.clone(),
+            self.namespace.clone(),
+        )
     }
 
     async fn list_instances_in_subscribed_regions(&self) -> Result<Vec<InstanceInfo>> {

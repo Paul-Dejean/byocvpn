@@ -5,6 +5,7 @@
 
 mod identity;
 mod listing;
+mod namespace;
 mod permissions;
 mod pricing;
 mod region_setup;

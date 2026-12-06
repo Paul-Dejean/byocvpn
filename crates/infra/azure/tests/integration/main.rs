@@ -6,6 +6,7 @@
 mod access_token;
 mod async_operations;
 mod listing;
+mod namespace;
 mod permissions;
 mod pricing;
 mod region_setup;

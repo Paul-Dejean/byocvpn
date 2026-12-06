@@ -1,4 +1,4 @@
-use byocvpn_core::error::Result;
+use byocvpn_core::{error::Result, managed_resources::ResourceNamespace};
 use tracing::{debug, instrument};
 
 use crate::{
@@ -14,7 +14,7 @@ pub async fn resolve_account_id_with_endpoints(
     credentials: &AwsCredentials,
     endpoints: &AwsEndpoints,
 ) -> Result<String> {
-    let client = AwsClient::new(credentials, None, endpoints);
+    let client = AwsClient::new(credentials, None, endpoints, &ResourceNamespace::default());
     let identity = client
         .sts
         .get_caller_identity()

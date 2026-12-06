@@ -11,7 +11,7 @@ use byocvpn_core::{
     cloud_provider::{
         CapacityMode, CloudProviderName, InstanceInfo, InstanceState, SpawnInstanceParams,
     },
-    managed_resources::{MANAGED_BY_TAG_KEY, MANAGED_BY_TAG_VALUE, SPAWN_ID_TAG_KEY},
+    managed_resources::{MANAGED_BY_TAG_KEY, SPAWN_ID_TAG_KEY},
     server_startup::{PackageManager, generate_server_startup_script},
 };
 use jiff::Timestamp;
@@ -25,7 +25,7 @@ use crate::{
     state::Ec2InstanceState,
 };
 
-const SERVER_INSTANCE_NAME: &str = "byocvpn-server";
+const SERVER_INSTANCE_NAME_SUFFIX: &str = "server";
 const SERVER_INSTANCE_TYPE: &str = "t3.micro";
 const NAME_TAG_KEY: &str = "Name";
 const INSTANCE_RUNNING_TIMEOUT: Duration = Duration::from_secs(60);
@@ -54,7 +54,7 @@ pub async fn spawn_instance(
         .user_data(BASE64.encode(startup_script))
         .min_count(1)
         .max_count(1)
-        .tag_specifications(build_instance_tags(params.spawn_id))
+        .tag_specifications(build_instance_tags(client, params.spawn_id))
         .set_instance_market_options(build_market_options(params.capacity_mode))
         .send()
         .await?;
@@ -80,7 +80,11 @@ pub async fn spawn_instance(
 
     Ok(InstanceInfo {
         id: instance_id,
-        name: Some(SERVER_INSTANCE_NAME.to_string()),
+        name: Some(
+            client
+                .namespace
+                .build_resource_name(SERVER_INSTANCE_NAME_SUFFIX),
+        ),
         region: region.to_string(),
         state: InstanceState::Running,
         error_reason: None,
@@ -114,7 +118,7 @@ pub async fn list_instances(client: &AwsClient, region: &str) -> Result<Vec<Inst
         .filters(
             Filter::builder()
                 .name(format!("tag:{MANAGED_BY_TAG_KEY}"))
-                .values(MANAGED_BY_TAG_VALUE)
+                .values(client.namespace.as_str())
                 .build(),
         )
         .send()
@@ -147,21 +151,20 @@ fn build_market_options(capacity_mode: CapacityMode) -> Option<InstanceMarketOpt
     }
 }
 
-fn build_instance_tags(spawn_id: &str) -> TagSpecification {
+fn build_instance_tags(client: &AwsClient, spawn_id: &str) -> TagSpecification {
     TagSpecification::builder()
         .resource_type(ResourceType::Instance)
         .tags(
             Tag::builder()
                 .key(NAME_TAG_KEY)
-                .value(SERVER_INSTANCE_NAME)
+                .value(
+                    client
+                        .namespace
+                        .build_resource_name(SERVER_INSTANCE_NAME_SUFFIX),
+                )
                 .build(),
         )
-        .tags(
-            Tag::builder()
-                .key(MANAGED_BY_TAG_KEY)
-                .value(MANAGED_BY_TAG_VALUE)
-                .build(),
-        )
+        .tags(client.build_managed_tag())
         .tags(Tag::builder().key(SPAWN_ID_TAG_KEY).value(spawn_id).build())
         .build()
 }

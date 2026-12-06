@@ -1,6 +1,8 @@
 use std::collections::HashSet;
 
-use aws_sdk_ec2::types::{Filter, IpPermission, IpRange, Ipv6Range, SecurityGroup};
+use aws_sdk_ec2::types::{
+    Filter, IpPermission, IpRange, Ipv6Range, ResourceType, SecurityGroup, TagSpecification,
+};
 use byocvpn_core::managed_resources::{ANY_IPV4_CIDR, ANY_IPV6_CIDR, WIREGUARD_PORT};
 use tracing::info;
 
@@ -9,7 +11,7 @@ use crate::{
     error::{AwsError, Result},
 };
 
-const SECURITY_GROUP_NAME: &str = "byocvpn-security-group";
+const SECURITY_GROUP_NAME_SUFFIX: &str = "security-group";
 const SECURITY_GROUP_DESCRIPTION: &str = "BYOC VPN server";
 
 pub async fn ensure_security_group(client: &AwsClient, vpc_id: &str) -> Result<String> {
@@ -27,7 +29,11 @@ async fn get_security_group_in_vpc(client: &AwsClient, vpc_id: &str) -> Result<O
         .filters(
             Filter::builder()
                 .name("group-name")
-                .values(SECURITY_GROUP_NAME)
+                .values(
+                    client
+                        .namespace
+                        .build_resource_name(SECURITY_GROUP_NAME_SUFFIX),
+                )
                 .build(),
         )
         .filters(Filter::builder().name("vpc-id").values(vpc_id).build())
@@ -46,8 +52,18 @@ async fn create_security_group(client: &AwsClient, vpc_id: &str) -> Result<Strin
         .ec2
         .create_security_group()
         .vpc_id(vpc_id)
-        .group_name(SECURITY_GROUP_NAME)
+        .group_name(
+            client
+                .namespace
+                .build_resource_name(SECURITY_GROUP_NAME_SUFFIX),
+        )
         .description(SECURITY_GROUP_DESCRIPTION)
+        .tag_specifications(
+            TagSpecification::builder()
+                .resource_type(ResourceType::SecurityGroup)
+                .tags(client.build_managed_tag())
+                .build(),
+        )
         .send()
         .await?;
 

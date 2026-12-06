@@ -1,4 +1,3 @@
-use byocvpn_core::managed_resources::build_managed_tags;
 mod vm_network;
 mod vm_sizes;
 
@@ -9,9 +8,7 @@ use byocvpn_core::{
     cloud_provider::{
         CapacityMode, CloudProviderName, InstanceInfo, InstanceState, SpawnInstanceParams,
     },
-    managed_resources::{
-        MANAGED_BY_TAG_KEY, MANAGED_BY_TAG_VALUE, RESOURCE_NAME_PREFIX, SPAWN_ID_TAG_KEY,
-    },
+    managed_resources::{MANAGED_BY_TAG_KEY, ResourceNamespace, SPAWN_ID_TAG_KEY},
     server_startup::{PackageManager, generate_server_startup_script},
 };
 use futures::future::join_all;
@@ -57,8 +54,8 @@ pub async fn spawn_instance(
 ) -> Result<InstanceInfo> {
     let location = params.region;
     debug!(%location, "spawning instance");
-    let vm_name = build_vm_name();
-    let resource_group = build_resource_group_name(location);
+    let vm_name = build_vm_name(client.get_namespace());
+    let resource_group = build_resource_group_name(client.get_namespace(), location);
 
     match provision_virtual_machine(client, region_network, &resource_group, &vm_name, params).await
     {
@@ -126,7 +123,7 @@ pub async fn list_all_instances(client: &AzureClient) -> Result<Vec<InstanceInfo
         .value
         .unwrap_or_default()
         .into_iter()
-        .filter(is_managed_vm)
+        .filter(|virtual_machine| is_managed_vm(virtual_machine, client.get_namespace()))
         .filter_map(ManagedVm::from_response)
         .collect();
     let addresses_by_resource_group = list_addresses_by_resource_group(client, &managed_vms).await;
@@ -169,6 +166,7 @@ async fn provision_virtual_machine(
         admin_password: &build_admin_password(),
         spawn_id: params.spawn_id,
         capacity_mode: params.capacity_mode,
+        managed_tags: client.get_namespace().build_managed_tags(),
     };
 
     let vm_url = client.build_resource_url(&ArmResource::virtual_machine(resource_group, vm_name));
@@ -240,6 +238,7 @@ struct VmLaunchSpec<'a> {
     admin_password: &'a str,
     spawn_id: &'a str,
     capacity_mode: CapacityMode,
+    managed_tags: HashMap<String, String>,
 }
 
 async fn create_vm_with_size_fallback<'a>(
@@ -277,7 +276,7 @@ const fn select_network_lifetime(capacity_mode: CapacityMode) -> NetworkLifetime
 
 fn build_vm_request(launch_spec: &VmLaunchSpec<'_>, vm_size: &VmSize) -> VmRequest {
     let is_spot = launch_spec.capacity_mode == CapacityMode::Spot;
-    let mut tags = build_managed_tags();
+    let mut tags = launch_spec.managed_tags.clone();
     tags.insert(
         SPAWN_ID_TAG_KEY.to_string(),
         launch_spec.spawn_id.to_string(),
@@ -358,11 +357,8 @@ fn parse_creation_time(virtual_machine: &VmResponse) -> Option<Timestamp> {
         .and_then(|timestamp| timestamp.parse::<Timestamp>().ok())
 }
 
-fn build_vm_name() -> String {
-    format!(
-        "{RESOURCE_NAME_PREFIX}-{}",
-        build_random_suffix(VM_NAME_RANDOM_LENGTH).to_lowercase()
-    )
+fn build_vm_name(namespace: &ResourceNamespace) -> String {
+    namespace.build_resource_name(&build_random_suffix(VM_NAME_RANDOM_LENGTH).to_lowercase())
 }
 
 fn build_admin_password() -> String {
@@ -404,12 +400,12 @@ async fn list_addresses_by_resource_group<'a>(
     resource_groups.into_iter().zip(addresses).collect()
 }
 
-fn is_managed_vm(virtual_machine: &VmResponse) -> bool {
+fn is_managed_vm(virtual_machine: &VmResponse, namespace: &ResourceNamespace) -> bool {
     virtual_machine
         .tags
         .as_ref()
         .and_then(|tags| tags.get(MANAGED_BY_TAG_KEY))
-        .is_some_and(|tag_value| tag_value == MANAGED_BY_TAG_VALUE)
+        .is_some_and(|tag_value| tag_value == namespace.as_str())
 }
 
 struct ManagedVm {

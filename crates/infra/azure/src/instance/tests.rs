@@ -15,6 +15,7 @@ fn build_launch_spec(capacity_mode: CapacityMode) -> VmLaunchSpec<'static> {
         admin_password: "",
         spawn_id: "spawn-1",
         capacity_mode,
+        managed_tags: HashMap::from([("created-by".to_string(), "byocvpn".to_string())]),
     }
 }
 

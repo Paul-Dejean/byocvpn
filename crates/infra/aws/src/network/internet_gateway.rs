@@ -7,8 +7,8 @@ use crate::{
     error::{AwsError, Result},
 };
 
-const INTERNET_GATEWAY_NAME: &str = "byocvpn-igw";
-const MAIN_ROUTE_TABLE_NAME: &str = "byocvpn-main-route-table";
+const INTERNET_GATEWAY_NAME_SUFFIX: &str = "igw";
+const MAIN_ROUTE_TABLE_NAME_SUFFIX: &str = "main-route-table";
 const ROUTE_ALREADY_EXISTS_CODE: &str = "RouteAlreadyExists";
 
 pub async fn ensure_internet_gateway(client: &AwsClient, vpc_id: &str) -> Result<String> {
@@ -21,8 +21,8 @@ pub async fn ensure_internet_gateway(client: &AwsClient, vpc_id: &str) -> Result
         return Ok(internet_gateway_id);
     }
     let internet_gateway_id = create_internet_gateway(client, vpc_id).await?;
-    tag_resource_with_name(client, &route_table_id, MAIN_ROUTE_TABLE_NAME).await?;
-    tag_resource_with_name(client, &internet_gateway_id, INTERNET_GATEWAY_NAME).await?;
+    tag_managed_resource(client, &route_table_id, MAIN_ROUTE_TABLE_NAME_SUFFIX).await?;
+    tag_managed_resource(client, &internet_gateway_id, INTERNET_GATEWAY_NAME_SUFFIX).await?;
     add_default_routes(client, &route_table_id, &internet_gateway_id).await?;
     Ok(internet_gateway_id)
 }
@@ -166,12 +166,22 @@ fn tolerate_existing_route(error: AwsError) -> Result<()> {
     }
 }
 
-async fn tag_resource_with_name(client: &AwsClient, resource_id: &str, name: &str) -> Result<()> {
+async fn tag_managed_resource(
+    client: &AwsClient,
+    resource_id: &str,
+    name_suffix: &str,
+) -> Result<()> {
     client
         .ec2
         .create_tags()
         .resources(resource_id)
-        .tags(Tag::builder().key("Name").value(name).build())
+        .tags(
+            Tag::builder()
+                .key("Name")
+                .value(client.namespace.build_resource_name(name_suffix))
+                .build(),
+        )
+        .tags(client.build_managed_tag())
         .send()
         .await?;
     Ok(())

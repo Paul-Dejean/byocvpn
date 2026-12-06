@@ -47,6 +47,8 @@ async fn creates_a_dual_stack_network_when_the_region_has_none() -> StdResult<()
             "TagSpecification.1.ResourceType=vpc",
             "TagSpecification.1.Tag.1.Key=Name",
             "TagSpecification.1.Tag.1.Value=byocvpn-vpc",
+            "TagSpecification.1.Tag.2.Key=created-by",
+            "TagSpecification.1.Tag.2.Value=byocvpn",
             "Version=2016-11-15",
         ]
     );
@@ -194,6 +196,8 @@ async fn names_the_route_table_and_the_internet_gateway_after_the_app_when_it_cr
                 "ResourceId.1=rtb-1",
                 "Tag.1.Key=Name",
                 "Tag.1.Value=byocvpn-main-route-table",
+                "Tag.2.Key=created-by",
+                "Tag.2.Value=byocvpn",
                 "Version=2016-11-15",
             ],
             vec![
@@ -201,6 +205,8 @@ async fn names_the_route_table_and_the_internet_gateway_after_the_app_when_it_cr
                 "ResourceId.1=igw-1",
                 "Tag.1.Key=Name",
                 "Tag.1.Value=byocvpn-igw",
+                "Tag.2.Key=created-by",
+                "Tag.2.Value=byocvpn",
                 "Version=2016-11-15",
             ],
         ]
@@ -459,6 +465,8 @@ async fn creates_a_subnet_in_the_first_zone_with_the_first_ipv6_block_of_the_net
             "TagSpecification.1.ResourceType=subnet",
             "TagSpecification.1.Tag.1.Key=Name",
             "TagSpecification.1.Tag.1.Value=byocvpn-subnet",
+            "TagSpecification.1.Tag.2.Key=created-by",
+            "TagSpecification.1.Tag.2.Value=byocvpn",
             "Version=2016-11-15",
             "VpcId=vpc-1",
         ]
@@ -726,6 +734,9 @@ async fn creates_the_security_group_of_the_app_in_the_network_when_there_is_none
             "Action=CreateSecurityGroup",
             "GroupDescription=BYOC VPN server",
             "GroupName=byocvpn-security-group",
+            "TagSpecification.1.ResourceType=security-group",
+            "TagSpecification.1.Tag.1.Key=created-by",
+            "TagSpecification.1.Tag.1.Value=byocvpn",
             "Version=2016-11-15",
             "VpcId=vpc-1",
         ]
@@ -876,6 +887,9 @@ async fn creates_a_security_group_when_the_only_one_with_that_name_is_in_another
             "Action=CreateSecurityGroup",
             "GroupDescription=BYOC VPN server",
             "GroupName=byocvpn-security-group",
+            "TagSpecification.1.ResourceType=security-group",
+            "TagSpecification.1.Tag.1.Key=created-by",
+            "TagSpecification.1.Tag.1.Value=byocvpn",
             "Version=2016-11-15",
             "VpcId=vpc-1",
         ]
