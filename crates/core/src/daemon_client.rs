@@ -1,9 +1,10 @@
-use std::net::SocketAddr;
+use std::{net::SocketAddr, path::Path, time::Duration};
 
 use async_trait::async_trait;
 use ipnet::IpNet;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use tokio::time::timeout;
 use tracing::debug;
 
 use crate::{
@@ -12,6 +13,9 @@ use crate::{
     ipc::{IpcStream, socket_path},
     tunnel::VpnStatus,
 };
+
+const COMMAND_TIMEOUT: Duration = Duration::from_secs(30);
+const HEALTH_CHECK_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct VpnConnectParams {
@@ -71,56 +75,72 @@ impl DaemonClient for IpcDaemonClient {
         if !self.is_daemon_running().await {
             return Err(DaemonError::NotRunning.into());
         }
-        let daemon_socket_path = socket_path();
-        let mut stream = IpcStream::connect(&daemon_socket_path).await?;
-        debug!(
-            "connected to daemon at {}",
-            daemon_socket_path.to_string_lossy()
-        );
-
-        let serialized_command = serde_json::to_string(&command)?;
-        stream.send_message(&serialized_command).await?;
-
-        let raw_response = stream
-            .read_message()
-            .await?
-            .ok_or(DaemonError::EmptyResponse)?;
-
-        match serde_json::from_str::<DaemonResponse>(&raw_response)? {
-            DaemonResponse::Ok(value) => Ok(value),
-            DaemonResponse::Err(payload) => Err(Error::Remote(payload)),
-        }
+        request_daemon(&socket_path(), &command, COMMAND_TIMEOUT).await
     }
 
     async fn is_daemon_running(&self) -> bool {
-        let daemon_socket_path = socket_path();
+        is_daemon_answering(&socket_path(), HEALTH_CHECK_TIMEOUT).await
+    }
+}
 
-        match IpcStream::connect(&daemon_socket_path).await {
-            Ok(mut stream) => {
-                let health_command = DaemonCommand::HealthCheck;
-                let Ok(health_message) = serde_json::to_string(&health_command) else {
-                    return false;
-                };
+pub async fn request_daemon(
+    daemon_socket_path: &Path,
+    command: &DaemonCommand,
+    answer_timeout: Duration,
+) -> Result<Value> {
+    let Ok(response) = timeout(
+        answer_timeout,
+        exchange_with_daemon(daemon_socket_path, command),
+    )
+    .await
+    else {
+        return Err(DaemonError::Timeout.into());
+    };
+    response
+}
 
-                if stream.send_message(&health_message).await.is_err() {
-                    return false;
-                }
-
-                if let Ok(Some(_)) = stream.read_message().await {
-                    debug!(
-                        "daemon is healthy at {}",
-                        daemon_socket_path.to_string_lossy()
-                    );
-                    true
-                } else {
-                    debug!("daemon did not respond to health check");
-                    false
-                }
-            }
-            Err(error) => {
-                debug!(?error, "daemon connection error");
-                false
-            }
+pub async fn is_daemon_answering(daemon_socket_path: &Path, answer_timeout: Duration) -> bool {
+    match request_daemon(
+        daemon_socket_path,
+        &DaemonCommand::HealthCheck,
+        answer_timeout,
+    )
+    .await
+    {
+        Ok(_) => {
+            debug!(
+                "daemon is healthy at {}",
+                daemon_socket_path.to_string_lossy()
+            );
+            true
+        }
+        Err(error) => {
+            debug!(%error, "daemon did not respond to health check");
+            false
         }
     }
 }
+
+async fn exchange_with_daemon(daemon_socket_path: &Path, command: &DaemonCommand) -> Result<Value> {
+    let mut stream = IpcStream::connect(daemon_socket_path).await?;
+    debug!(
+        "connected to daemon at {}",
+        daemon_socket_path.to_string_lossy()
+    );
+
+    let serialized_command = serde_json::to_string(command)?;
+    stream.send_message(&serialized_command).await?;
+
+    let raw_response = stream
+        .read_message()
+        .await?
+        .ok_or(DaemonError::EmptyResponse)?;
+
+    match serde_json::from_str::<DaemonResponse>(&raw_response)? {
+        DaemonResponse::Ok(value) => Ok(value),
+        DaemonResponse::Err(payload) => Err(Error::Remote(payload)),
+    }
+}
+
+#[cfg(test)]
+mod tests;
