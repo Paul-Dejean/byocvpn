@@ -21,6 +21,7 @@ const RELAY_TIMEOUT: Duration = Duration::from_secs(20);
 const HTTPS_PORT: u16 = 443;
 pub const LOOPBACK_SERVER_ADDRESS: &str = "10.99.99.1";
 const WINDOWS_LOOPBACK_INTERFACE: &str = "Loopback Pseudo-Interface 1";
+const WINDOWS_PREFER_LOOPBACK_SCRIPT: &str = "Get-NetRoute -DestinationPrefix 0.0.0.0/0 | ForEach-Object { Set-NetIPInterface -InterfaceIndex $_.ifIndex -AddressFamily IPv4 -InterfaceMetric 5000 }";
 const RELAY_STATUS_LINE_LENGTH: usize = 12;
 
 pub async fn can_reach_the_internet() -> bool {
@@ -100,6 +101,10 @@ fn add_windows_loopback_address() -> IoResult<IpAddr> {
             LOOPBACK_SERVER_ADDRESS,
             "255.255.255.255",
         ],
+    );
+    run_ignoring_failure(
+        "powershell",
+        &["-NoProfile", "-Command", WINDOWS_PREFER_LOOPBACK_SCRIPT],
     );
     LOOPBACK_SERVER_ADDRESS
         .parse()
