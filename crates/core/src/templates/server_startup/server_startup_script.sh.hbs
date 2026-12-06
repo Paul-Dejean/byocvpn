@@ -69,6 +69,7 @@ else
     echo "[byocvpn] IPv6 default route intact."
 fi
 
+systemctl start wg-quick@wg0
 systemctl enable wg-quick@wg0
 echo "[byocvpn] wg-quick status:"
 systemctl status wg-quick@wg0 --no-pager || true
