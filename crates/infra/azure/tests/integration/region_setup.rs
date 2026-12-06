@@ -1032,3 +1032,25 @@ async fn rejects_a_region_step_given_to_the_spawn_job() -> StdResult<(), Box<dyn
     assert_eq!(message, "azure has no job step with id region_vnet");
     Ok(())
 }
+
+#[tokio::test]
+async fn creates_no_resource_group_when_the_cloud_answers_with_an_empty_body()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let server = ScriptedHttpServer::start().await?;
+    server.respond(
+        "GET /subscriptions/sub-1/resourceGroups/byocvpn-westeurope?api-version=2021-04-01",
+        200,
+        "",
+    );
+    let provider = build_provider(&server)?;
+
+    // When
+    provider
+        .run_enable_region_step("region_resource_group", "westeurope")
+        .await?;
+
+    // Then
+    assert_eq!(server.requests_received_with_method("PUT"), []);
+    Ok(())
+}

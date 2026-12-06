@@ -714,11 +714,6 @@ async fn creates_the_cheapest_reference_size_when_the_region_reports_no_usable_s
         200,
         r#"{"value":[{"resourceType":"virtualMachines","name":"Standard_E2s_v5","capabilities":[{"name":"vCPUs","value":"2"},{"name":"MemoryGB","value":"16"},{"name":"HyperVGenerations","value":"V1,V2"},{"name":"CpuArchitectureType","value":"x64"},{"name":"LowPriorityCapable","value":"True"}],"restrictions":[]}]}"#,
     );
-    server.respond(
-        "GET /api/retail/prices?api-version=2023-01-01-preview&%24filter=serviceName+eq+%27Virtual+Machines%27+and+armRegionName+eq+%27westeurope%27+and+priceType+eq+%27Consumption%27+and+%28%29",
-        200,
-        r#"{"Items":[]}"#,
-    );
     let provider = build_provider(&server)?;
 
     // When
