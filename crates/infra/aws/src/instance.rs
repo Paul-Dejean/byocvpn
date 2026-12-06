@@ -28,7 +28,6 @@ use crate::{
 const SERVER_INSTANCE_NAME: &str = "byocvpn-server";
 const SERVER_INSTANCE_TYPE: &str = "t3.micro";
 const NAME_TAG_KEY: &str = "Name";
-const LISTED_INSTANCE_STATE_NAMES: [&str; 3] = ["running", "stopping", "stopped"];
 const INSTANCE_RUNNING_TIMEOUT: Duration = Duration::from_secs(60);
 
 pub async fn spawn_instance(
@@ -116,17 +115,6 @@ pub async fn list_instances(client: &AwsClient, region: &str) -> Result<Vec<Inst
             Filter::builder()
                 .name(format!("tag:{MANAGED_BY_TAG_KEY}"))
                 .values(MANAGED_BY_TAG_VALUE)
-                .build(),
-        )
-        .filters(
-            Filter::builder()
-                .name("instance-state-name")
-                .set_values(Some(
-                    LISTED_INSTANCE_STATE_NAMES
-                        .iter()
-                        .map(ToString::to_string)
-                        .collect(),
-                ))
                 .build(),
         )
         .send()
@@ -223,8 +211,8 @@ fn build_instance_info(instance: &Instance, region: &str) -> Option<InstanceInfo
         region: region.to_string(),
         state: Ec2InstanceState::from_state_name(state_name).into(),
         error_reason: None,
-        public_ip_v4: instance.public_ip_address()?.to_string(),
-        public_ip_v6: instance.ipv6_address()?.to_string(),
+        public_ip_v4: instance.public_ip_address().unwrap_or_default().to_string(),
+        public_ip_v6: instance.ipv6_address().unwrap_or_default().to_string(),
         provider: CloudProviderName::Aws,
         instance_type: instance
             .instance_type()

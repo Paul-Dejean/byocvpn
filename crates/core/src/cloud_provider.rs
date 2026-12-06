@@ -100,6 +100,8 @@ pub enum InstanceState {
     Running,
     Stopping,
     Stopped,
+    Terminating,
+    Terminated,
     Unknown,
 }
 
@@ -109,6 +111,10 @@ impl InstanceState {
             self,
             Self::Running | Self::Stopping | Self::Stopped | Self::Error
         )
+    }
+
+    pub const fn is_gone(&self) -> bool {
+        matches!(self, Self::Terminating | Self::Terminated)
     }
 }
 

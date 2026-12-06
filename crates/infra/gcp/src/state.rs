@@ -9,9 +9,19 @@ pub const fn map_instance_state(status: Option<&GcpInstanceStatus>) -> InstanceS
         Some(
             GcpInstanceStatus::Stopping
             | GcpInstanceStatus::Suspending
-            | GcpInstanceStatus::PendingStop,
+            | GcpInstanceStatus::PendingStop
+            | GcpInstanceStatus::Deprovisioning,
         ) => InstanceState::Stopping,
-        Some(GcpInstanceStatus::Suspended | GcpInstanceStatus::Stopped) => InstanceState::Stopped,
+        Some(
+            GcpInstanceStatus::Suspended
+            | GcpInstanceStatus::Stopped
+            | GcpInstanceStatus::Terminated,
+        ) => InstanceState::Stopped,
+        Some(
+            GcpInstanceStatus::Pending
+            | GcpInstanceStatus::Provisioning
+            | GcpInstanceStatus::Staging,
+        ) => InstanceState::Spawning,
         Some(GcpInstanceStatus::Repairing) => InstanceState::Error,
         _ => InstanceState::Unknown,
     }

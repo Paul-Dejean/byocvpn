@@ -124,7 +124,7 @@ export type InstanceInfo = {
 	capacityMode?: CapacityMode,
 };
 
-export type InstanceState = "SPAWNING" | "INSTALLING" | "ERROR" | "RUNNING" | "STOPPING" | "STOPPED" | "UNKNOWN";
+export type InstanceState = "SPAWNING" | "INSTALLING" | "ERROR" | "RUNNING" | "STOPPING" | "STOPPED" | "TERMINATING" | "TERMINATED" | "UNKNOWN";
 
 export type JobStep = {
 	id: string,

@@ -1054,3 +1054,41 @@ async fn creates_no_resource_group_when_the_cloud_answers_with_an_empty_body()
     assert_eq!(server.requests_received_with_method("PUT"), []);
     Ok(())
 }
+
+#[tokio::test]
+async fn fails_at_once_when_the_registration_of_a_resource_provider_cannot_be_followed()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let server = ScriptedHttpServer::start().await?;
+    server.respond(
+        "GET /subscriptions/sub-1/providers/Microsoft.Network?api-version=2021-04-01",
+        200,
+        r#"{"registrationState":"NotRegistered"}"#,
+    );
+    server.respond(
+        "GET /subscriptions/sub-1/providers/Microsoft.Network?api-version=2021-04-01",
+        403,
+        r#"{"error":{"code":"AuthorizationFailed","message":"Not allowed to read providers."}}"#,
+    );
+    server.respond(
+        "POST /subscriptions/sub-1/providers/Microsoft.Network/register?api-version=2021-04-01",
+        200,
+        r#"{"registrationState":"Registering"}"#,
+    );
+    let provider = build_provider(&server)?;
+
+    // When
+    let message = provider
+        .run_spawn_step("setup_network", "westeurope")
+        .await
+        .err()
+        .map_or_else(String::new, |error| error.to_string())
+        .replace(&server.get_url(), "http://cloud");
+
+    // Then
+    assert_eq!(
+        message,
+        "GET http://cloud/subscriptions/sub-1/providers/Microsoft.Network?api-version=2021-04-01 rejected with HTTP 403 AuthorizationFailed: Not allowed to read providers."
+    );
+    Ok(())
+}

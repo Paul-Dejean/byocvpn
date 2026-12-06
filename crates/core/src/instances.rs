@@ -78,11 +78,13 @@ pub async fn list_instances(
 
     let running_ids: HashSet<&str> = instances
         .iter()
+        .filter(|instance| !instance.state.is_gone())
         .map(|instance| instance.id.as_str())
         .collect();
     context
         .ledger
         .reconcile_terminated(&running_ids, &queried_providers);
+    instances.retain(|instance| instance.state.is_listed());
 
     refresh_instance_states(context, &mut instances).await;
 

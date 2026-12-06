@@ -162,3 +162,108 @@ async fn classifies_the_failure_by_the_http_status_when_the_error_code_is_not_a_
     assert_eq!(kind, Some(ErrorKind::Quota));
     Ok(())
 }
+
+#[tokio::test]
+async fn reports_the_operation_and_the_http_status_when_a_rejection_cannot_be_read()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let server = ScriptedHttpServer::start().await?;
+    server.respond_when_body_contains(
+        "POST /ec2.us-east-1/",
+        "Action=DescribeRegions&",
+        400,
+        "the gateway is confused",
+    );
+    let provider = build_provider(&server);
+
+    // When
+    let message = provider
+        .get_regions()
+        .await
+        .err()
+        .map_or_else(String::new, |error| error.to_string());
+
+    // Then
+    assert_eq!(
+        message,
+        "ec2:DescribeRegions returned an answer that could not be read (HTTP 400)"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn reports_the_operation_and_the_http_status_when_a_successful_answer_cannot_be_read()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let server = ScriptedHttpServer::start().await?;
+    server.respond_when_body_contains(
+        "POST /ec2.us-east-1/",
+        "Action=DescribeRegions&",
+        200,
+        "the gateway is confused",
+    );
+    let provider = build_provider(&server);
+
+    // When
+    let message = provider
+        .get_regions()
+        .await
+        .err()
+        .map_or_else(String::new, |error| error.to_string());
+
+    // Then
+    assert_eq!(
+        message,
+        "ec2:DescribeRegions returned an answer that could not be read (HTTP 200)"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn keeps_the_internals_of_the_sdk_out_of_the_error_detail_when_the_rejection_cannot_be_read()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let server = ScriptedHttpServer::start().await?;
+    server.respond_when_body_contains(
+        "POST /ec2.us-east-1/",
+        "Action=DescribeRegions&",
+        400,
+        "the gateway is confused",
+    );
+    let provider = build_provider(&server);
+
+    // When
+    let description = provider
+        .get_regions()
+        .await
+        .err()
+        .map_or_else(String::new, |error| error.describe());
+
+    // Then
+    assert_eq!(
+        description,
+        "ec2:DescribeRegions returned an answer that could not be read (HTTP 400)"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn classifies_the_failure_by_the_http_status_when_the_rejection_cannot_be_read()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let server = ScriptedHttpServer::start().await?;
+    server.respond_when_body_contains(
+        "POST /ec2.us-east-1/",
+        "Action=DescribeRegions&",
+        403,
+        "the gateway is confused",
+    );
+    let provider = build_provider(&server);
+
+    // When
+    let kind = provider.get_regions().await.err().map(|error| error.kind());
+
+    // Then
+    assert_eq!(kind, Some(ErrorKind::Authorization));
+    Ok(())
+}

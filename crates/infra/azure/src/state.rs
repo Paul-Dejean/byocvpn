@@ -60,13 +60,12 @@ impl From<String> for AzureRegistrationState {
 impl From<AzureProvisioningState> for InstanceState {
     fn from(state: AzureProvisioningState) -> Self {
         match state {
-            AzureProvisioningState::Succeeded => Self::Running,
+            AzureProvisioningState::Creating => Self::Spawning,
+            AzureProvisioningState::Succeeded | AzureProvisioningState::Updating => Self::Running,
             AzureProvisioningState::Failed | AzureProvisioningState::Canceled => Self::Error,
-            AzureProvisioningState::Creating
-            | AzureProvisioningState::Updating
-            | AzureProvisioningState::Deleting
-            | AzureProvisioningState::Deleted
-            | AzureProvisioningState::Other(_) => Self::Unknown,
+            AzureProvisioningState::Deleting => Self::Terminating,
+            AzureProvisioningState::Deleted => Self::Terminated,
+            AzureProvisioningState::Other(_) => Self::Unknown,
         }
     }
 }

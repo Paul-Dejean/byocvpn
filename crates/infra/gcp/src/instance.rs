@@ -219,7 +219,6 @@ async fn list_managed_instances(
             }
             build_instance_info(&instance, &zone, &region)
         })
-        .filter(|instance| instance.state.is_listed())
         .collect())
 }
 

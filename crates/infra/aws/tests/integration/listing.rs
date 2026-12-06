@@ -46,7 +46,7 @@ async fn lists_the_server_with_its_public_addresses_when_a_region_is_given()
 }
 
 #[tokio::test]
-async fn asks_only_for_the_servers_of_the_app_that_are_running_stopping_or_stopped()
+async fn asks_for_every_server_tagged_by_the_app_whatever_its_state()
 -> StdResult<(), Box<dyn StdError>> {
     // Given
     let server = ScriptedHttpServer::start().await?;
@@ -70,10 +70,6 @@ async fn asks_only_for_the_servers_of_the_app_that_are_running_stopping_or_stopp
             "Action=DescribeInstances",
             "Filter.1.Name=tag:created-by",
             "Filter.1.Value.1=byocvpn",
-            "Filter.2.Name=instance-state-name",
-            "Filter.2.Value.1=running",
-            "Filter.2.Value.2=stopping",
-            "Filter.2.Value.3=stopped",
             "Version=2016-11-15",
         ]
     );
@@ -208,7 +204,7 @@ async fn lists_the_server_as_stopping_when_the_cloud_reports_it_stopping()
 }
 
 #[tokio::test]
-async fn lists_the_server_as_stopping_when_the_cloud_reports_it_shutting_down()
+async fn lists_the_server_as_terminating_when_the_cloud_reports_it_shutting_down()
 -> StdResult<(), Box<dyn StdError>> {
     // Given
     let server = ScriptedHttpServer::start().await?;
@@ -229,13 +225,40 @@ async fn lists_the_server_as_stopping_when_the_cloud_reports_it_shutting_down()
             .iter()
             .map(|instance| instance.state)
             .collect::<Vec<InstanceState>>(),
-        [InstanceState::Stopping]
+        [InstanceState::Terminating]
     );
     Ok(())
 }
 
 #[tokio::test]
-async fn lists_the_server_as_unknown_when_the_cloud_reports_it_pending()
+async fn lists_the_server_as_terminated_when_the_cloud_reports_it_terminated()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let server = ScriptedHttpServer::start().await?;
+    server.respond_when_body_contains(
+        "POST /ec2.eu-west-3/",
+        "Action=DescribeInstances&",
+        200,
+        "<DescribeInstancesResponse><reservationSet><item><instancesSet><item><instanceId>i-0123456789abcdef0</instanceId><instanceState><name>terminated</name></instanceState><instanceType>t3.micro</instanceType><launchTime>2026-01-01T00:00:00.000Z</launchTime><ipAddress>203.0.113.10</ipAddress><ipv6Address>2a05:d012:abc:de00::10</ipv6Address><tagSet><item><key>Name</key><value>byocvpn-server</value></item><item><key>created-by</key><value>byocvpn</value></item><item><key>byocvpn-spawn-id</key><value>spawn-1</value></item></tagSet></item></instancesSet></item></reservationSet></DescribeInstancesResponse>",
+    );
+    let provider = build_provider(&server);
+
+    // When
+    let instances = provider.list_instances(Some("eu-west-3")).await?;
+
+    // Then
+    assert_eq!(
+        instances
+            .iter()
+            .map(|instance| instance.state)
+            .collect::<Vec<InstanceState>>(),
+        [InstanceState::Terminated]
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn lists_the_server_as_spawning_when_the_cloud_reports_it_pending()
 -> StdResult<(), Box<dyn StdError>> {
     // Given
     let server = ScriptedHttpServer::start().await?;
@@ -256,13 +279,14 @@ async fn lists_the_server_as_unknown_when_the_cloud_reports_it_pending()
             .iter()
             .map(|instance| instance.state)
             .collect::<Vec<InstanceState>>(),
-        [InstanceState::Unknown]
+        [InstanceState::Spawning]
     );
     Ok(())
 }
 
 #[tokio::test]
-async fn leaves_out_a_server_that_has_no_public_ipv4_address() -> StdResult<(), Box<dyn StdError>> {
+async fn lists_the_server_with_an_empty_ipv4_address_when_it_has_no_public_ipv4_address()
+-> StdResult<(), Box<dyn StdError>> {
     // Given
     let server = ScriptedHttpServer::start().await?;
     server.respond_when_body_contains(
@@ -277,12 +301,29 @@ async fn leaves_out_a_server_that_has_no_public_ipv4_address() -> StdResult<(), 
     let instances = provider.list_instances(Some("eu-west-3")).await?;
 
     // Then
-    assert_eq!(instances, []);
+    assert_eq!(
+        instances,
+        [InstanceInfo {
+            id: "i-0123456789abcdef0".to_string(),
+            name: Some("byocvpn-server".to_string()),
+            region: "eu-west-3".to_string(),
+            state: InstanceState::Running,
+            error_reason: None,
+            public_ip_v4: String::new(),
+            public_ip_v6: "2a05:d012:abc:de00::10".to_string(),
+            provider: CloudProviderName::Aws,
+            instance_type: "t3.micro".to_string(),
+            launched_at: Some("2026-01-01T00:00:00Z".parse()?),
+            spawn_id: Some("spawn-1".to_string()),
+            capacity_mode: CapacityMode::OnDemand,
+        }]
+    );
     Ok(())
 }
 
 #[tokio::test]
-async fn leaves_out_a_server_that_has_no_public_ipv6_address() -> StdResult<(), Box<dyn StdError>> {
+async fn lists_the_server_with_an_empty_ipv6_address_when_it_has_no_public_ipv6_address()
+-> StdResult<(), Box<dyn StdError>> {
     // Given
     let server = ScriptedHttpServer::start().await?;
     server.respond_when_body_contains(
@@ -297,7 +338,23 @@ async fn leaves_out_a_server_that_has_no_public_ipv6_address() -> StdResult<(), 
     let instances = provider.list_instances(Some("eu-west-3")).await?;
 
     // Then
-    assert_eq!(instances, []);
+    assert_eq!(
+        instances,
+        [InstanceInfo {
+            id: "i-0123456789abcdef0".to_string(),
+            name: Some("byocvpn-server".to_string()),
+            region: "eu-west-3".to_string(),
+            state: InstanceState::Running,
+            error_reason: None,
+            public_ip_v4: "203.0.113.10".to_string(),
+            public_ip_v6: String::new(),
+            provider: CloudProviderName::Aws,
+            instance_type: "t3.micro".to_string(),
+            launched_at: Some("2026-01-01T00:00:00Z".parse()?),
+            spawn_id: Some("spawn-1".to_string()),
+            capacity_mode: CapacityMode::OnDemand,
+        }]
+    );
     Ok(())
 }
 

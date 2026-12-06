@@ -63,15 +63,14 @@ impl From<String> for OciRegionSubscriptionStatus {
 impl From<OciLifecycleState> for InstanceState {
     fn from(state: OciLifecycleState) -> Self {
         match state {
+            OciLifecycleState::Provisioning | OciLifecycleState::Starting => Self::Spawning,
             OciLifecycleState::Running => Self::Running,
             OciLifecycleState::Stopping => Self::Stopping,
             OciLifecycleState::Stopped => Self::Stopped,
+            OciLifecycleState::Terminating => Self::Terminating,
+            OciLifecycleState::Terminated => Self::Terminated,
             OciLifecycleState::Moving
-            | OciLifecycleState::Provisioning
-            | OciLifecycleState::Starting
             | OciLifecycleState::CreatingImage
-            | OciLifecycleState::Terminating
-            | OciLifecycleState::Terminated
             | OciLifecycleState::Other(_) => Self::Unknown,
         }
     }

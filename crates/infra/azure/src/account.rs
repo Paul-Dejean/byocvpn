@@ -1,4 +1,4 @@
-use byocvpn_core::retry::{RetryPolicy, retry};
+use byocvpn_core::retry::{RetryPolicy, retry_if};
 use tokio::time::Duration;
 use tracing::{debug, info, warn};
 
@@ -41,7 +41,7 @@ pub async fn ensure_providers_registered(client: &AzureClient) -> Result<()> {
             .post::<_, ProviderRegistrationResponse>(&register_url, &EmptyRequest {})
             .await?;
 
-        retry(
+        retry_if(
             || {
                 let status_url = status_url.clone();
                 async move {
@@ -60,6 +60,7 @@ pub async fn ensure_providers_registered(client: &AzureClient) -> Result<()> {
                 }
             },
             PROVIDER_REGISTRATION_POLL_POLICY,
+            |error| matches!(error, AzureError::ProviderRegistrationTimedOut { .. }),
         )
         .await?;
     }

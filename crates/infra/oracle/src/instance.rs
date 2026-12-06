@@ -82,14 +82,14 @@ pub async fn list_instances(client: &OciClient, region: &str) -> Result<Vec<Inst
         .iter()
         .filter(|instance| is_managed_instance(instance))
         .map(|instance| build_instance_info(instance, region))
-        .filter(|instance| instance.state.is_listed())
         .collect();
 
-    let public_ips = join_all(
-        instances
-            .iter()
-            .map(|instance| get_public_ips(client, &instance.id)),
-    )
+    let public_ips = join_all(instances.iter().map(|instance| async move {
+        if instance.state.is_gone() {
+            return (String::new(), String::new());
+        }
+        get_public_ips(client, &instance.id).await
+    }))
     .await;
     for (instance, (public_ip_v4, public_ip_v6)) in instances.iter_mut().zip(public_ips) {
         instance.public_ip_v4 = public_ip_v4;

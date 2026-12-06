@@ -30,24 +30,30 @@ use byocvpn_core::{
     error::{CloudError, Error as CoreError, ErrorKind},
 };
 use thiserror::Error;
+use tracing::debug;
 
 pub type Result<T> = StdResult<T, AwsError>;
 
 #[derive(Debug, Error)]
 pub enum AwsError {
-    #[error("{operation} rejected with {}: {}", .code.as_deref().unwrap_or("no error code"), .message.as_deref().unwrap_or(.detail.as_str()))]
+    #[error("{operation} rejected with {}", describe_rejection(.code.as_deref(), .message.as_deref(), *.status))]
     Rejected {
         operation: &'static str,
         status: u16,
         code: Option<String>,
         message: Option<String>,
-        detail: String,
     },
 
-    #[error("{operation} could not reach AWS: {detail}")]
+    #[error("{operation} returned an answer that could not be read (HTTP {status})")]
+    UnreadableResponse {
+        operation: &'static str,
+        status: u16,
+    },
+
+    #[error("{operation} could not reach AWS: {reason}")]
     Transport {
         operation: &'static str,
-        detail: String,
+        reason: String,
     },
 
     #[error("{resource} is missing {field}")]
@@ -107,6 +113,7 @@ impl CloudError for AwsError {
                 .as_deref()
                 .and_then(classify_aws_code)
                 .unwrap_or_else(|| ErrorKind::from_http_status(*status)),
+            Self::UnreadableResponse { status, .. } => ErrorKind::from_http_status(*status),
             Self::Transport { .. } | Self::InstanceNotRunning(_) => ErrorKind::Transient,
             Self::AmiNotFound { .. } => ErrorKind::NotFound,
             Self::InvalidPricingFilter(_) | Self::Core(_) => ErrorKind::Unknown,
@@ -123,9 +130,9 @@ impl CloudError for AwsError {
 
     fn operation(&self) -> Option<String> {
         match self {
-            Self::Rejected { operation, .. } | Self::Transport { operation, .. } => {
-                Some((*operation).to_string())
-            }
+            Self::Rejected { operation, .. }
+            | Self::UnreadableResponse { operation, .. }
+            | Self::Transport { operation, .. } => Some((*operation).to_string()),
             _ => None,
         }
     }
@@ -216,26 +223,50 @@ fn convert_sdk_error<E>(operation: &'static str, sdk_error: SdkError<E>) -> AwsE
 where
     E: ProvideErrorMetadata + StdError + Send + Sync + 'static,
 {
-    let detail = DisplayErrorContext(&sdk_error).to_string();
+    debug!(operation, detail = %DisplayErrorContext(&sdk_error), "aws request failed");
     match sdk_error {
         SdkError::ServiceError(service_error) => {
             let status = service_error.raw().status().as_u16();
             let error = service_error.into_err();
+            if error.code().is_none() && error.message().is_none() {
+                return AwsError::UnreadableResponse { operation, status };
+            }
             AwsError::Rejected {
                 operation,
                 status,
                 code: error.code().map(str::to_string),
                 message: error.message().map(str::to_string),
-                detail,
             }
         }
-        SdkError::ResponseError(response_error) => AwsError::Rejected {
+        SdkError::ResponseError(response_error) => AwsError::UnreadableResponse {
             operation,
             status: response_error.raw().status().as_u16(),
-            code: None,
-            message: None,
-            detail,
         },
-        _ => AwsError::Transport { operation, detail },
+        other => AwsError::Transport {
+            operation,
+            reason: describe_error_chain(&other),
+        },
     }
 }
+
+fn describe_rejection(code: Option<&str>, message: Option<&str>, status: u16) -> String {
+    match (code, message) {
+        (Some(code), Some(message)) => format!("{code}: {message}"),
+        (Some(code), None) => format!("{code} (HTTP {status})"),
+        (None, Some(message)) => format!("HTTP {status}: {message}"),
+        (None, None) => format!("HTTP {status}"),
+    }
+}
+
+fn describe_error_chain(error: &dyn StdError) -> String {
+    let mut descriptions = vec![error.to_string()];
+    let mut current = error.source();
+    while let Some(source) = current {
+        descriptions.push(source.to_string());
+        current = source.source();
+    }
+    descriptions.join(": ")
+}
+
+#[cfg(test)]
+mod tests;

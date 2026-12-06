@@ -493,7 +493,10 @@ async fn fails_when_the_launch_operation_ends_with_an_error() -> StdResult<(), B
         .replace(&server.get_url(), "http://cloud");
 
     // Then
-    assert_eq!(message, "compute.instances.create did not complete");
+    assert_eq!(
+        message,
+        "compute.instances.create did not complete: Quota CPUS exceeded (QUOTA_EXCEEDED)"
+    );
     Ok(())
 }
 

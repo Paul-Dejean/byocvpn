@@ -13,14 +13,14 @@ const SECURITY_GROUP_NAME: &str = "byocvpn-security-group";
 const SECURITY_GROUP_DESCRIPTION: &str = "BYOC VPN server";
 
 pub async fn ensure_security_group(client: &AwsClient, vpc_id: &str) -> Result<String> {
-    if let Some(security_group_id) = get_security_group_by_name(client).await? {
+    if let Some(security_group_id) = get_security_group_in_vpc(client, vpc_id).await? {
         reconcile_ingress_rules(client, &security_group_id).await?;
         return Ok(security_group_id);
     }
     create_security_group(client, vpc_id).await
 }
 
-async fn get_security_group_by_name(client: &AwsClient) -> Result<Option<String>> {
+async fn get_security_group_in_vpc(client: &AwsClient, vpc_id: &str) -> Result<Option<String>> {
     let response = client
         .ec2
         .describe_security_groups()
@@ -30,6 +30,7 @@ async fn get_security_group_by_name(client: &AwsClient) -> Result<Option<String>
                 .values(SECURITY_GROUP_NAME)
                 .build(),
         )
+        .filters(Filter::builder().name("vpc-id").values(vpc_id).build())
         .send()
         .await?;
 

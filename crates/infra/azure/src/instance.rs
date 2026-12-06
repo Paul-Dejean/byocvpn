@@ -69,7 +69,7 @@ pub async fn spawn_instance(
         Err(error) => {
             warn!(%location, %vm_name, "spawn failed, cleaning up vm");
             if let Err(cleanup_error) =
-                cleanup_vm_resources(client, &resource_group, &vm_name).await
+                cleanup_failed_spawn(client, &resource_group, &vm_name).await
             {
                 warn!(%vm_name, error = %cleanup_error, "failed to clean up after the failed spawn");
             }
@@ -91,6 +91,21 @@ pub async fn terminate_instance(client: &AzureClient, instance_id: &str) -> Resu
     }
     cleanup_vm_resources(client, resource_group, vm_name).await?;
     vm_deletion
+}
+
+async fn cleanup_failed_spawn(
+    client: &AzureClient,
+    resource_group: &str,
+    vm_name: &str,
+) -> Result<()> {
+    let vm_url = client.build_resource_url(&ArmResource::virtual_machine(resource_group, vm_name));
+    match delete_virtual_machine(client, &vm_url).await {
+        Err(error) if !error.is_not_found() => {
+            warn!(%vm_name, error = %error, "failed to delete the vm of the failed spawn");
+        }
+        _ => debug!(%vm_name, "vm of the failed spawn removed"),
+    }
+    cleanup_vm_resources(client, resource_group, vm_name).await
 }
 
 pub async fn list_instances(client: &AzureClient, location: &str) -> Result<Vec<InstanceInfo>> {
@@ -122,7 +137,6 @@ pub async fn list_all_instances(client: &AzureClient) -> Result<Vec<InstanceInfo
             let addresses = addresses_by_resource_group.get(managed_vm.resource_group.as_str())?;
             Some(managed_vm.build_instance_info(addresses))
         })
-        .filter(|instance| instance.state.is_listed())
         .collect();
     debug!(count = instances.len(), "instances listed");
     Ok(instances)

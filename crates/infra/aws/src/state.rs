@@ -22,12 +22,13 @@ impl Ec2InstanceState {
 impl From<Ec2InstanceState> for InstanceState {
     fn from(state: Ec2InstanceState) -> Self {
         match state {
+            Ec2InstanceState::Pending => Self::Spawning,
             Ec2InstanceState::Running => Self::Running,
-            Ec2InstanceState::ShuttingDown | Ec2InstanceState::Stopping => Self::Stopping,
+            Ec2InstanceState::Stopping => Self::Stopping,
             Ec2InstanceState::Stopped => Self::Stopped,
-            Ec2InstanceState::Pending
-            | Ec2InstanceState::Terminated
-            | Ec2InstanceState::Unknown => Self::Unknown,
+            Ec2InstanceState::ShuttingDown => Self::Terminating,
+            Ec2InstanceState::Terminated => Self::Terminated,
+            Ec2InstanceState::Unknown => Self::Unknown,
         }
     }
 }
