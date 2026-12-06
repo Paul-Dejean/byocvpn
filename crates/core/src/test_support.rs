@@ -202,6 +202,10 @@ impl TestProvider {
         self
     }
 
+    pub fn start_failing(&self, operation: ProviderOperation, message: &str) {
+        self.lock().failures.insert(operation, message.to_string());
+    }
+
     pub fn instances(&self) -> Vec<InstanceInfo> {
         self.lock().instances.clone()
     }
