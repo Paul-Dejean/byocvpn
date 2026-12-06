@@ -2,8 +2,6 @@ use std::{io::Result as IoResult, net::IpAddr};
 
 use async_trait::async_trait;
 use ipnet::IpNet;
-#[cfg(test)]
-use mockall::automock;
 use net_route::{Handle, Route};
 
 pub type SystemRouteTable = NetRouteTable;
@@ -20,7 +18,6 @@ pub struct RouteEntry {
     pub target: RouteTarget,
 }
 
-#[cfg_attr(test, automock)]
 #[async_trait]
 pub trait RouteTable: Send + Sync {
     async fn default_gateway(&self) -> IoResult<Option<IpAddr>>;
@@ -56,14 +53,40 @@ impl RouteTable for NetRouteTable {
     }
 
     async fn add(&self, route: &RouteEntry) -> IoResult<()> {
-        Handle::new()?.add(&route.build_native_route()).await
+        let handle = Handle::new()?;
+        let native_route = bind_gateway_route_to_its_interface(&handle, route).await?;
+        handle.add(&native_route).await
     }
 
     async fn delete(&self, route: &RouteEntry) -> IoResult<()> {
-        Handle::new()?.delete(&route.build_native_route()).await
+        let handle = Handle::new()?;
+        let native_route = bind_gateway_route_to_its_interface(&handle, route).await?;
+        handle.delete(&native_route).await
     }
 }
 
 pub const fn system_route_table() -> SystemRouteTable {
     NetRouteTable
+}
+
+async fn bind_gateway_route_to_its_interface(
+    handle: &Handle,
+    route: &RouteEntry,
+) -> IoResult<Route> {
+    let native_route = route.build_native_route();
+    let RouteTarget::Gateway(gateway) = route.target else {
+        return Ok(native_route);
+    };
+    if !cfg!(windows) {
+        return Ok(native_route);
+    }
+    let gateway_interface_index = handle
+        .default_route()
+        .await?
+        .filter(|default_route| default_route.gateway == Some(gateway))
+        .and_then(|default_route| default_route.ifindex);
+    Ok(match gateway_interface_index {
+        Some(interface_index) => native_route.with_ifindex(interface_index),
+        None => native_route,
+    })
 }

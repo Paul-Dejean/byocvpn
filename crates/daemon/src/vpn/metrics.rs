@@ -15,11 +15,4 @@ pub async fn get_current_metrics() -> Option<TunnelMetrics> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn metrics_without_a_tunnel_are_absent() {
-        assert_eq!(get_current_metrics().await, None);
-    }
-}
+mod tests;

@@ -57,7 +57,7 @@ tun-rs = { version = "2.8.18", features = ["async_tokio"] }
 windows-sys = "0.61.2"
 tauri = "2.12.7"
 strum = { version = "0.28.0", features = ["derive"] }
-mockall = "0.15.0"
+pretty_assertions = "1.4.1"
 
 
 [workspace.lints.rust]
@@ -137,7 +137,7 @@ map_with_unused_argument_over_ranges = "deny"
 tests_outside_test_module = "deny"
 missing_assert_message = "deny"
 assertions_on_result_states = "deny"
-self_named_module_files = "deny"
+mod_module_files = "deny"
 large_include_file = "deny"
 disallowed_script_idents = "deny"
 min_ident_chars = "deny"

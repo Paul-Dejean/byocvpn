@@ -21,6 +21,9 @@ tracing = { workspace = true }
 futures = { workspace = true }
 hickory-resolver = { version = "0.26.4", default-features = false, features = ["tokio"] }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+system-configuration = "0.8.0"
+
 [target.'cfg(windows)'.dependencies]
 windows-service = "0.8.1"
 windows-sys = { workspace = true, features = [
@@ -34,7 +37,8 @@ windows-sys = { workspace = true, features = [
 ] }
 
 [dev-dependencies]
-mockall = { workspace = true }
+boringtun = "0.7.1"
+pretty_assertions = { workspace = true }
 
 [lints]
 workspace = true

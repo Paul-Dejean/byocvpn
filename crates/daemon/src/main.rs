@@ -1,24 +1,64 @@
+use std::env::args;
 #[cfg(windows)]
 use std::process::ExitCode;
 
 #[cfg(not(windows))]
-use byocvpn_core::error::Result;
-use byocvpn_daemon::daemon::run_daemon;
+use byocvpn_core::{
+    error::Result,
+    logging::{LoggingFormat, initialize_logging},
+};
+#[cfg(not(windows))]
+use byocvpn_daemon::vpn::restore::recover_interrupted_dns_override;
+use byocvpn_daemon::{
+    daemon::run_daemon,
+    firewall::{Firewall, system_firewall},
+};
 #[cfg(windows)]
 use tokio::runtime::Builder as RuntimeBuilder;
 
 #[cfg(not(windows))]
+const RESTORE_DNS_ARGUMENT: &str = "restore-dns";
+const REMOVE_KILL_SWITCH_ARGUMENT: &str = "remove-kill-switch";
+
+#[cfg(not(windows))]
 #[tokio::main]
 async fn main() -> Result<()> {
+    if args().nth(1).as_deref() == Some(RESTORE_DNS_ARGUMENT) {
+        initialize_logging("info", LoggingFormat::DETAILED);
+        recover_interrupted_dns_override();
+        return Ok(());
+    }
+    if args().nth(1).as_deref() == Some(REMOVE_KILL_SWITCH_ARGUMENT) {
+        initialize_logging("info", LoggingFormat::DETAILED);
+        return system_firewall().remove_rules();
+    }
     run_daemon().await
 }
 
 #[cfg(windows)]
 fn main() -> ExitCode {
+    if args().nth(1).as_deref() == Some(REMOVE_KILL_SWITCH_ARGUMENT) {
+        return remove_kill_switch();
+    }
     if windows_service_impl::start_as_service().is_ok() {
         return ExitCode::SUCCESS;
     }
     run_daemon_in_foreground()
+}
+
+#[cfg(windows)]
+#[expect(
+    clippy::print_stderr,
+    reason = "the logger is only initialized once the daemon runs, so the failure can only reach stderr"
+)]
+fn remove_kill_switch() -> ExitCode {
+    match system_firewall().remove_rules() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("Failed to remove the kill switch: {error}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 #[cfg(windows)]
@@ -54,7 +94,10 @@ mod windows_service_impl {
         time::Duration,
     };
 
-    use byocvpn_daemon::daemon::run_daemon;
+    use byocvpn_daemon::{
+        daemon::run_daemon,
+        firewall::{Firewall, system_firewall},
+    };
     use tokio::{runtime::Builder as RuntimeBuilder, task::spawn_blocking};
     use tracing::{debug, error, info, warn};
     use windows_service::{
@@ -146,6 +189,9 @@ mod windows_service_impl {
                 }
                 _ = spawn_blocking(move || shutdown_receiver.recv()) => {
                     info!("service stop signal received");
+                    if let Err(error) = system_firewall().remove_rules() {
+                        warn!(%error, "kill switch not removed on service stop");
+                    }
                 }
             }
         });

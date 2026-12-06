@@ -193,23 +193,4 @@ struct PriceDimension {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_spot_rate_is_the_dearest_zone_so_the_estimate_never_runs_low() {
-        assert_eq!(
-            select_highest_spot_price(["0.0031", "0.0044", "0.0038"].into_iter()),
-            Some(0.0044)
-        );
-    }
-
-    #[test]
-    fn unreadable_spot_prices_are_skipped() {
-        assert_eq!(
-            select_highest_spot_price(["not a price", "0.0031"].into_iter()),
-            Some(0.0031)
-        );
-        assert_eq!(select_highest_spot_price(Vec::new().into_iter()), None);
-    }
-}
+mod tests;

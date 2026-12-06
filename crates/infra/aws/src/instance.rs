@@ -254,48 +254,4 @@ fn find_tag_value(instance: &Instance, key: &str) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn on_demand_servers_carry_no_market_options() {
-        assert_eq!(build_market_options(CapacityMode::OnDemand), None);
-    }
-
-    #[test]
-    fn spot_servers_are_one_time_requests_terminated_on_interruption() {
-        let spot_options = build_market_options(CapacityMode::Spot)
-            .and_then(|market_options| {
-                (market_options.market_type() == Some(&MarketType::Spot))
-                    .then(|| market_options.spot_options().cloned())
-            })
-            .flatten();
-
-        assert_eq!(
-            spot_options
-                .as_ref()
-                .and_then(SpotMarketOptions::spot_instance_type),
-            Some(&SpotInstanceType::OneTime)
-        );
-        assert_eq!(
-            spot_options
-                .as_ref()
-                .and_then(SpotMarketOptions::instance_interruption_behavior),
-            Some(&InstanceInterruptionBehavior::Terminate)
-        );
-    }
-
-    #[test]
-    fn a_listed_instance_is_spot_only_when_its_lifecycle_says_so() {
-        let spot_instance = Instance::builder()
-            .instance_lifecycle(InstanceLifecycleType::Spot)
-            .build();
-        let on_demand_instance = Instance::builder().build();
-
-        assert_eq!(read_capacity_mode(&spot_instance), CapacityMode::Spot);
-        assert_eq!(
-            read_capacity_mode(&on_demand_instance),
-            CapacityMode::OnDemand
-        );
-    }
-}
+mod tests;

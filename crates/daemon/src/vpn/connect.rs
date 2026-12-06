@@ -28,13 +28,16 @@ use tun_rs::{AsyncDevice, DeviceBuilder};
 use crate::{
     firewall::TunnelPassage,
     routing::{
-        dns::{DnsConfigurator, SystemDnsOverride, system_dns_configurator},
+        dns::{
+            DnsConfigurator, SystemDnsOverride, monitor::MonitoredDnsOverride,
+            system_dns_configurator, watch_system_dns_settings,
+        },
         route_table::{RouteTable, system_route_table},
         routes::{add_vpn_routes, update_server_host_route},
     },
     tunnel_manager::{TunnelHandle, lock_tunnel_manager},
     vpn::{
-        disconnect::tear_down_tunnel,
+        disconnect::{stop_tunnel_tasks, tear_down_tunnel},
         protection,
         session::{self, PersistedSession},
     },
@@ -171,7 +174,20 @@ async fn establish_tunnel(tunnel_setup: TunnelSetup) -> Result<()> {
         shutdown_sender,
     );
 
-    let routing = setup_routing(interface_index, &interface_name, &server_ip, &dns_servers).await?;
+    let routing =
+        match setup_routing(interface_index, &interface_name, &server_ip, &dns_servers).await {
+            Ok(routing) => routing,
+            Err(error) => {
+                stop_tunnel_tasks(
+                    running_tunnel.shutdown,
+                    running_tunnel.task,
+                    running_tunnel.metrics_shutdown,
+                    running_tunnel.metrics_task,
+                )
+                .await;
+                return Err(error);
+            }
+        };
 
     register_tunnel_handle(TunnelHandle {
         shutdown: running_tunnel.shutdown,
@@ -391,7 +407,10 @@ fn apply_dns_servers(interface_name: &str, dns_servers: &[String]) -> Option<Sys
     match system_dns_configurator().override_system_dns(interface_name, &as_refs) {
         Ok(guard) => {
             info!(servers = ?dns_servers, "dns servers applied");
-            Some(guard)
+            Some(MonitoredDnsOverride::start(
+                guard,
+                watch_system_dns_settings(),
+            ))
         }
         Err(error) => {
             warn!(%error, "failed to apply DNS servers");

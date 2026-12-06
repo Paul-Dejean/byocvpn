@@ -41,3 +41,6 @@ specta = ["dep:specta"]
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+pretty_assertions = { workspace = true }

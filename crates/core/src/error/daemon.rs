@@ -13,6 +13,9 @@ pub enum DaemonError {
     #[error("daemon closed the connection without a response")]
     EmptyResponse,
 
+    #[error("daemon did not answer in time")]
+    Timeout,
+
     #[error("VPN service call failed")]
     Plugin(#[source] Box<dyn StdError + Send + Sync>),
 

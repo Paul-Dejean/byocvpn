@@ -28,25 +28,4 @@ pub fn format_duration_compact(duration: Duration) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn formats_zero_as_seconds() {
-        assert_eq!(format_duration_compact(Duration::ZERO), "0s");
-    }
-
-    #[test]
-    fn skips_empty_units() {
-        assert_eq!(
-            format_duration_compact(Duration::from_secs(SECONDS_PER_HOUR * 2 + 3)),
-            "2h 3s"
-        );
-    }
-
-    #[test]
-    fn formats_every_unit() {
-        let duration = Duration::from_secs(SECONDS_PER_DAY + SECONDS_PER_HOUR * 5 + 7 * 60 + 9);
-        assert_eq!(format_duration_compact(duration), "1d 5h 7m 9s");
-    }
-}
+mod tests;
