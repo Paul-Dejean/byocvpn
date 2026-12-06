@@ -1,11 +1,20 @@
 use byocvpn_core::error::Result;
 use tracing::{debug, instrument};
 
-use crate::{client::AwsClient, credentials::AwsCredentials, error::AwsError};
+use crate::{
+    client::AwsClient, credentials::AwsCredentials, endpoints::AwsEndpoints, error::AwsError,
+};
+
+pub async fn resolve_account_id(credentials: &AwsCredentials) -> Result<String> {
+    resolve_account_id_with_endpoints(credentials, &AwsEndpoints::default()).await
+}
 
 #[instrument(level = "debug", skip_all, err(level = "debug"))]
-pub async fn resolve_account_id(credentials: &AwsCredentials) -> Result<String> {
-    let client = AwsClient::new(credentials, None);
+pub async fn resolve_account_id_with_endpoints(
+    credentials: &AwsCredentials,
+    endpoints: &AwsEndpoints,
+) -> Result<String> {
+    let client = AwsClient::new(credentials, None, endpoints);
     let identity = client
         .sts
         .get_caller_identity()

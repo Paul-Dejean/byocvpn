@@ -7,23 +7,28 @@ use tracing::{debug, instrument};
 use crate::{
     auth::build_signed_headers,
     credentials::OracleCredentials,
+    endpoints::OracleEndpoints,
     error::{ApiRequest, OracleError, Result},
 };
 
 const API_VERSION: &str = "20160918";
+const CORE_SERVICE: &str = "iaas";
+const IDENTITY_SERVICE: &str = "identity";
 
 pub struct OciClient {
     http: HttpClient,
     credentials: OracleCredentials,
     region: String,
+    endpoints: OracleEndpoints,
 }
 
 impl OciClient {
-    pub fn new(credentials: OracleCredentials, region: String) -> Self {
+    pub fn new(credentials: OracleCredentials, region: String, endpoints: OracleEndpoints) -> Self {
         Self {
             http: HttpClient::new(),
             credentials,
             region,
+            endpoints,
         }
     }
 
@@ -37,15 +42,16 @@ impl OciClient {
 
     pub fn build_core_url(&self, path: &str) -> String {
         format!(
-            "https://iaas.{}.oraclecloud.com/{API_VERSION}{path}",
-            self.region
+            "{}/{API_VERSION}{path}",
+            self.endpoints.build_service_url(CORE_SERVICE, &self.region)
         )
     }
 
     pub fn build_identity_url(&self, path: &str) -> String {
         format!(
-            "https://identity.{}.oraclecloud.com/{API_VERSION}{path}",
-            self.region
+            "{}/{API_VERSION}{path}",
+            self.endpoints
+                .build_service_url(IDENTITY_SERVICE, &self.region)
         )
     }
 

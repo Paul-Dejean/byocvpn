@@ -54,6 +54,13 @@ pub struct SpawnRequest {
 pub struct TestCloudError {
     provider: CloudProviderName,
     message: String,
+    kind: ErrorKind,
+}
+
+#[derive(Debug, Clone)]
+struct ScriptedFailure {
+    message: String,
+    kind: ErrorKind,
 }
 
 #[derive(Debug, Clone)]
@@ -71,7 +78,7 @@ struct TestProviderState {
     spawn_steps: Vec<JobStep>,
     provision_account_steps: Vec<JobStep>,
     enable_region_steps: Vec<JobStep>,
-    failures: BTreeMap<ProviderOperation, String>,
+    failures: BTreeMap<ProviderOperation, ScriptedFailure>,
     spawn_requests: Vec<SpawnRequest>,
     steps_run: Vec<String>,
     pricing_lookup_count: u32,
@@ -198,12 +205,30 @@ impl TestProvider {
 
     #[must_use]
     pub fn failing(self, operation: ProviderOperation, message: &str) -> Self {
-        self.lock().failures.insert(operation, message.to_string());
+        self.start_failing(operation, message);
+        self
+    }
+
+    #[must_use]
+    pub fn failing_as_not_found(self, operation: ProviderOperation, message: &str) -> Self {
+        self.lock().failures.insert(
+            operation,
+            ScriptedFailure {
+                message: message.to_string(),
+                kind: ErrorKind::NotFound,
+            },
+        );
         self
     }
 
     pub fn start_failing(&self, operation: ProviderOperation, message: &str) {
-        self.lock().failures.insert(operation, message.to_string());
+        self.lock().failures.insert(
+            operation,
+            ScriptedFailure {
+                message: message.to_string(),
+                kind: ErrorKind::Cloud,
+            },
+        );
     }
 
     pub fn instances(&self) -> Vec<InstanceInfo> {
@@ -228,10 +253,11 @@ impl TestProvider {
 
     fn fail_if_scripted(&self, operation: &ProviderOperation) -> Result<()> {
         let state = self.lock();
-        state.failures.get(operation).map_or(Ok(()), |message| {
+        state.failures.get(operation).map_or(Ok(()), |failure| {
             Err(Error::Cloud(Box::new(TestCloudError {
                 provider: state.name,
-                message: message.clone(),
+                message: failure.message.clone(),
+                kind: failure.kind,
             })))
         })
     }
@@ -361,7 +387,7 @@ impl CloudError for TestCloudError {
     }
 
     fn kind(&self) -> ErrorKind {
-        ErrorKind::Cloud
+        self.kind
     }
 }
 

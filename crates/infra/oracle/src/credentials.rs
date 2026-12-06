@@ -84,3 +84,6 @@ impl StoredCredentials for OracleCredentials {
         store.set(Self::CREDENTIALS_SECTION, REGION_FIELD, &self.region);
     }
 }
+
+#[cfg(test)]
+mod tests;

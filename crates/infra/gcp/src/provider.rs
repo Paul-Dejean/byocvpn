@@ -13,6 +13,7 @@ use crate::{
     auth::parse_credentials_from_service_account_json,
     client::GcpClient,
     credentials::GcpCredentials,
+    endpoints::GcpEndpoints,
     image, instance, network, permissions, pricing, regions,
     steps::{self, GcpStepId, parse_step_id},
 };
@@ -24,9 +25,16 @@ pub struct GcpProvider {
 
 impl GcpProvider {
     pub async fn connect(credentials: GcpCredentials) -> Result<Self> {
+        Self::connect_with_endpoints(credentials, GcpEndpoints::default()).await
+    }
+
+    pub async fn connect_with_endpoints(
+        credentials: GcpCredentials,
+        endpoints: GcpEndpoints,
+    ) -> Result<Self> {
         let (service_account_credentials, project_id) =
             parse_credentials_from_service_account_json(&credentials.service_account_json)?;
-        let client = GcpClient::connect(service_account_credentials, project_id).await?;
+        let client = GcpClient::connect(service_account_credentials, project_id, endpoints).await?;
         Ok(Self { client })
     }
 }

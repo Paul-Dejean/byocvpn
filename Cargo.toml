@@ -10,6 +10,7 @@ members = [
     "crates/infra/oracle",
     "crates/infra/gcp",
     "crates/infra/azure",
+    "crates/infra/test_support",
     "crates/android",
 ]
 

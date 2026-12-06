@@ -51,4 +51,6 @@ specta = ["dep:specta"]
 workspace = true
 
 [dev-dependencies]
+byocvpn_infra_test_support = { path = "../test_support" }
 pretty_assertions = { workspace = true }
+url = "2.5.9"

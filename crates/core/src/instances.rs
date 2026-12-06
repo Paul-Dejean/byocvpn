@@ -121,12 +121,18 @@ pub async fn terminate_instance(
     disconnect_if_connected_to(context, instance_id).await?;
 
     let provider = context.providers.create(provider_name).await?;
-    provider
+    match provider
         .terminate_instance(&TerminateInstanceParams {
             region,
             instance_id,
         })
-        .await?;
+        .await
+    {
+        Err(error) if error.is_not_found() => {
+            info!(%instance_id, "instance already gone at the provider");
+        }
+        outcome => outcome?,
+    }
 
     let wireguard_file_path =
         locate_wireguard_config_file(&context.data_directory, &provider_name, region, instance_id)

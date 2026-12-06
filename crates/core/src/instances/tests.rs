@@ -690,6 +690,72 @@ mod terminate {
     }
 
     #[tokio::test]
+    async fn succeeds_when_the_provider_no_longer_has_the_instance()
+    -> StdResult<(), Box<dyn StdError>> {
+        // Given
+        let directory = tempdir()?;
+        let provider = TestProvider::new(CloudProviderName::Aws).failing_as_not_found(
+            ProviderOperation::TerminateInstance,
+            "instance i-0123456789abcdef0 does not exist",
+        );
+        let daemon = TestDaemonClient::new();
+        let context = AppContext::open_in(
+            directory.path().to_path_buf(),
+            Arc::new(TestProviderFactory::new().with_provider(&provider)),
+            Arc::new(daemon.clone()),
+            Arc::new(TestReadinessProbe::new()),
+        )?;
+        context.ledger.insert_entry(build_ledger_entry());
+
+        // When
+        let outcome = terminate_instance(
+            &context,
+            CloudProviderName::Aws,
+            "eu-west-3",
+            "i-0123456789abcdef0",
+        )
+        .await;
+
+        // Then
+        assert_eq!(outcome.map_err(|error| error.to_string()), Ok(()));
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn closes_the_ledger_entry_when_the_provider_no_longer_has_the_instance()
+    -> StdResult<(), Box<dyn StdError>> {
+        // Given
+        let directory = tempdir()?;
+        let provider = TestProvider::new(CloudProviderName::Aws).failing_as_not_found(
+            ProviderOperation::TerminateInstance,
+            "instance i-0123456789abcdef0 does not exist",
+        );
+        let daemon = TestDaemonClient::new();
+        let context = AppContext::open_in(
+            directory.path().to_path_buf(),
+            Arc::new(TestProviderFactory::new().with_provider(&provider)),
+            Arc::new(daemon.clone()),
+            Arc::new(TestReadinessProbe::new()),
+        )?;
+        context.ledger.insert_entry(build_ledger_entry());
+
+        // When
+        drop(
+            terminate_instance(
+                &context,
+                CloudProviderName::Aws,
+                "eu-west-3",
+                "i-0123456789abcdef0",
+            )
+            .await,
+        );
+
+        // Then
+        assert_eq!(context.ledger.running_entries(), []);
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn keeps_the_ledger_entry_open_when_the_provider_cannot_terminate()
     -> StdResult<(), Box<dyn StdError>> {
         // Given

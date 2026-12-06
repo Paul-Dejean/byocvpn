@@ -5,11 +5,11 @@ use serde_json::from_str;
 use tokio::time::Duration;
 
 use crate::{
+    endpoints::OracleEndpoints,
     error::{ApiRequest, OracleError, Result},
     instance::{INSTANCE_MEMORY_GB, INSTANCE_OCPUS},
 };
 
-const PRICE_LIST_URL: &str = "https://apexapps.oracle.com/pls/apex/cetools/api/v1/products/";
 const REQUEST_TIMEOUT_SECS: u64 = 15;
 const CURRENCY_CODE: &str = "USD";
 const PAY_AS_YOU_GO_MODEL: &str = "PAY_AS_YOU_GO";
@@ -60,7 +60,11 @@ struct ShapeParts {
     memory: &'static str,
 }
 
-pub async fn fetch_pricing(region: &str, shape: &str) -> Result<PricingInfo> {
+pub async fn fetch_pricing(
+    endpoints: &OracleEndpoints,
+    region: &str,
+    shape: &str,
+) -> Result<PricingInfo> {
     let shape_parts = SHAPE_PARTS
         .iter()
         .find(|(name, _)| *name == shape)
@@ -74,12 +78,13 @@ pub async fn fetch_pricing(region: &str, shape: &str) -> Result<PricingInfo> {
         .build()
         .map_err(OracleError::HttpClientBuild)?;
 
+    let price_list_url = endpoints.get_price_list_url();
     let (ocpu_rate, memory_rate, storage_rate, performance_rate, egress_rate) = tokio::try_join!(
-        fetch_pay_as_you_go_rate(&http, shape_parts.ocpu),
-        fetch_pay_as_you_go_rate(&http, shape_parts.memory),
-        fetch_pay_as_you_go_rate(&http, BLOCK_VOLUME_STORAGE_PART),
-        fetch_pay_as_you_go_rate(&http, BLOCK_VOLUME_PERFORMANCE_PART),
-        fetch_pay_as_you_go_rate(&http, select_egress_part(region)),
+        fetch_pay_as_you_go_rate(&http, price_list_url, shape_parts.ocpu),
+        fetch_pay_as_you_go_rate(&http, price_list_url, shape_parts.memory),
+        fetch_pay_as_you_go_rate(&http, price_list_url, BLOCK_VOLUME_STORAGE_PART),
+        fetch_pay_as_you_go_rate(&http, price_list_url, BLOCK_VOLUME_PERFORMANCE_PART),
+        fetch_pay_as_you_go_rate(&http, price_list_url, select_egress_part(region)),
     )?;
 
     Ok(PricingInfo {
@@ -105,10 +110,14 @@ fn select_egress_part(region: &str) -> &'static str {
     }
 }
 
-async fn fetch_pay_as_you_go_rate(http: &HttpClient, part_number: &str) -> Result<f64> {
-    let request = ApiRequest::new(Method::GET, PRICE_LIST_URL);
+async fn fetch_pay_as_you_go_rate(
+    http: &HttpClient,
+    price_list_url: &str,
+    part_number: &str,
+) -> Result<f64> {
+    let request = ApiRequest::new(Method::GET, price_list_url);
     let response = http
-        .get(PRICE_LIST_URL)
+        .get(price_list_url)
         .query(&[("partNumber", part_number)])
         .send()
         .await
