@@ -28,13 +28,9 @@ pub async fn add_vpn_routes<T: RouteTable>(
 ) -> Result<()> {
     let server_address = parse_server_address(server_ip)?;
 
-    if let Err(error) = add_server_host_route(table, server_address).await {
-        warn!(%error, %server_ip, "server host route not added");
-    }
-    for route in build_tunnel_routes(interface_index) {
-        if let Err(error) = add_route(table, &route).await {
-            warn!(%error, ?route, "tunnel route not added");
-        }
+    if let Err(error) = add_every_vpn_route(table, interface_index, server_address).await {
+        remove_vpn_routes(table, interface_index, server_ip).await;
+        return Err(error);
     }
 
     debug!(interface_index, "vpn routes added");
@@ -113,6 +109,18 @@ pub fn build_tunnel_routes(interface_index: u32) -> Vec<RouteEntry> {
         .into_iter()
         .map(|destination| RouteEntry::new(destination, RouteTarget::Interface(interface_index)))
         .collect()
+}
+
+async fn add_every_vpn_route<T: RouteTable>(
+    table: &T,
+    interface_index: u32,
+    server_address: IpAddr,
+) -> Result<()> {
+    add_server_host_route(table, server_address).await?;
+    for route in build_tunnel_routes(interface_index) {
+        add_route(table, &route).await?;
+    }
+    Ok(())
 }
 
 async fn add_server_host_route<T: RouteTable>(table: &T, server_address: IpAddr) -> Result<()> {

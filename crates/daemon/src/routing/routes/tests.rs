@@ -141,24 +141,38 @@ async fn keeps_one_copy_of_each_route_when_adding_twice() -> StdResult<(), Box<d
 }
 
 #[tokio::test]
-async fn installs_only_the_tunnel_routes_when_there_is_no_default_gateway()
--> StdResult<(), Box<dyn StdError>> {
+async fn fails_and_installs_nothing_when_there_is_no_default_gateway() {
     // Given
     let table = InMemoryRouteTable::new();
 
     // When
-    add_vpn_routes(&table, 12, "203.0.113.10").await?;
+    let message = add_vpn_routes(&table, 12, "203.0.113.10")
+        .await
+        .err()
+        .map_or_else(String::new, |error| error.to_string());
 
     // Then
-    assert_eq!(
-        table.routes(),
-        [
-            "0.0.0.0/1 via Interface(12)",
-            "128.0.0.0/1 via Interface(12)",
-            "::/1 via Interface(12)",
-            "8000::/1 via Interface(12)",
-        ]
-    );
+    assert_eq!(message, "no default gateway found");
+    assert_eq!(table.routes().len(), 0);
+}
+
+#[tokio::test]
+async fn fails_and_removes_the_routes_already_added_when_a_tunnel_route_is_rejected()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let table = InMemoryRouteTable::new()
+        .with_default_gateway(GATEWAY)
+        .rejecting_destination("::/1".parse()?);
+
+    // When
+    let message = add_vpn_routes(&table, 12, "203.0.113.10")
+        .await
+        .err()
+        .map_or_else(String::new, |error| error.to_string());
+
+    // Then
+    assert_eq!(message, "route addition failed");
+    assert_eq!(table.routes().len(), 0);
     Ok(())
 }
 

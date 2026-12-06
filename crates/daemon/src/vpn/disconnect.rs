@@ -69,7 +69,7 @@ fn restore_dns(dns_override_guard: Option<SystemDnsOverride>) {
     }
 }
 
-async fn stop_tunnel_tasks(
+pub(crate) async fn stop_tunnel_tasks(
     shutdown: Sender<()>,
     task: JoinHandle<()>,
     metrics_shutdown: Sender<()>,

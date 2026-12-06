@@ -12,6 +12,7 @@ use std::{
 
 use async_trait::async_trait;
 use byocvpn_core::error::{Result, TunnelError};
+use ipnet::IpNet;
 use tokio::io::DuplexStream;
 
 use super::{
@@ -39,6 +40,7 @@ pub struct ScriptedCommandRunner {
 #[derive(Debug, Default)]
 pub struct InMemoryRouteTable {
     default_gateway: Option<IpAddr>,
+    rejected_destination: Option<IpNet>,
     routes: Mutex<Vec<RouteEntry>>,
 }
 
@@ -150,6 +152,12 @@ impl InMemoryRouteTable {
     #[must_use]
     pub const fn with_default_gateway(mut self, gateway: IpAddr) -> Self {
         self.default_gateway = Some(gateway);
+        self
+    }
+
+    #[must_use]
+    pub const fn rejecting_destination(mut self, destination: IpNet) -> Self {
+        self.rejected_destination = Some(destination);
         self
     }
 
@@ -288,6 +296,12 @@ impl RouteTable for InMemoryRouteTable {
     }
 
     async fn add(&self, route: &RouteEntry) -> IoResult<()> {
+        if self.rejected_destination == Some(route.destination) {
+            return Err(IoError::new(
+                ErrorKind::PermissionDenied,
+                format!("{} was rejected", route.destination),
+            ));
+        }
         let mut routes = self.routes.lock().unwrap_or_else(PoisonError::into_inner);
         let is_already_present = routes.contains(route);
         if !is_already_present {

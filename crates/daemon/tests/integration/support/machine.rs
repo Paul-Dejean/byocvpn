@@ -4,7 +4,7 @@ use std::{
     io::Result as IoResult,
 };
 
-use super::{commands::read_output, network::MACOS_SERVER_ADDRESS};
+use super::{commands::read_output, network::LOOPBACK_SERVER_ADDRESS};
 
 const TUNNEL_ADDRESS: &str = "10.66.66.2";
 const KILL_SWITCH_MARKER: &str = "byocvpn";
@@ -171,7 +171,7 @@ fn describe_macos_route(line: &str) -> Option<String> {
     };
     let is_header = *destination == "Destination";
     let is_learned = flags.contains('L') || flags.contains('W');
-    let is_for_the_test_server = line.contains(MACOS_SERVER_ADDRESS);
+    let is_for_the_test_server = line.contains(LOOPBACK_SERVER_ADDRESS);
     if is_header || is_learned || is_for_the_test_server {
         return None;
     }
