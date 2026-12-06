@@ -20,6 +20,7 @@ use serde_json::{Value, from_value};
 use tokio::{
     runtime::Builder as RuntimeBuilder,
     sync::{Mutex, MutexGuard},
+    task::spawn_blocking,
     time::{sleep, timeout},
 };
 
@@ -84,7 +85,8 @@ impl RunningDaemon {
     }
 
     pub async fn send(&self, command: DaemonCommand) -> StdResult<Value, Box<dyn StdError>> {
-        Ok(IpcDaemonClient.send_command(command).await?)
+        let response = spawn_blocking(move || send_on_a_runtime_of_its_own(command)).await?;
+        Ok(response?)
     }
 
     pub async fn read_state(&self) -> StdResult<TunnelState, Box<dyn StdError>> {
@@ -152,7 +154,7 @@ impl RunningDaemon {
             if let Some(status) = self.process.try_wait()? {
                 return Err(format!("the daemon exited during startup with {status}").into());
             }
-            if IpcDaemonClient.is_daemon_running().await {
+            if spawn_blocking(is_daemon_listening).await? {
                 return Ok(());
             }
             sleep(POLL_INTERVAL).await;
@@ -213,6 +215,23 @@ fn remove_state_left_in_the_real_home() {
         drop(remove_file(data_directory.join("session.json")));
         drop(remove_dir_all(data_directory.join("configs")));
     }
+}
+
+fn send_on_a_runtime_of_its_own(command: DaemonCommand) -> StdResult<Value, String> {
+    let runtime = RuntimeBuilder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|error| error.to_string())?;
+    runtime
+        .block_on(IpcDaemonClient.send_command(command))
+        .map_err(|error| error.to_string())
+}
+
+fn is_daemon_listening() -> bool {
+    RuntimeBuilder::new_current_thread()
+        .enable_all()
+        .build()
+        .is_ok_and(|runtime| runtime.block_on(IpcDaemonClient.is_daemon_running()))
 }
 
 fn ask_daemon_to_restore_the_machine() {
