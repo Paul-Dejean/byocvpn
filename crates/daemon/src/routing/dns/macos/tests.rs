@@ -1,9 +1,9 @@
-use std::{error::Error as StdError, result::Result as StdResult, sync::Arc};
+use std::{error::Error as StdError, path::PathBuf, result::Result as StdResult, sync::Arc};
 
 use pretty_assertions::assert_eq;
 
 use super::*;
-use crate::system::test_support::ScriptedCommandRunner;
+use crate::system::test_support::{InMemoryFileSystem, ScriptedCommandRunner};
 
 #[test]
 fn skips_the_header_and_disabled_services_when_listing_services() {
@@ -85,7 +85,11 @@ fn sets_the_new_servers_on_every_enabled_service_when_overriding()
 -> StdResult<(), Box<dyn StdError>> {
     // Given
     let runner = Arc::new(build_runner_with_two_services());
-    let configurator = NetworksetupDns::new(Arc::clone(&runner));
+    let configurator = NetworksetupDns::new(
+        Arc::clone(&runner),
+        Arc::new(InMemoryFileSystem::new()),
+        Some(PathBuf::from("/state/dns-recovery.json")),
+    );
 
     // When
     let mut dns_override = configurator.override_system_dns("utun7", &["10.8.0.1", "fd00::1"])?;
@@ -110,7 +114,11 @@ fn restores_the_servers_each_service_had_when_the_override_is_dropped()
 -> StdResult<(), Box<dyn StdError>> {
     // Given
     let runner = Arc::new(build_runner_with_two_services());
-    let configurator = NetworksetupDns::new(Arc::clone(&runner));
+    let configurator = NetworksetupDns::new(
+        Arc::clone(&runner),
+        Arc::new(InMemoryFileSystem::new()),
+        Some(PathBuf::from("/state/dns-recovery.json")),
+    );
     let dns_override = configurator.override_system_dns("utun7", &["10.8.0.1", "fd00::1"])?;
 
     // When
@@ -136,7 +144,11 @@ fn restores_the_servers_each_service_had_when_the_override_is_dropped()
 fn restores_only_once_when_restored_and_then_dropped() -> StdResult<(), Box<dyn StdError>> {
     // Given
     let runner = Arc::new(build_runner_with_two_services());
-    let configurator = NetworksetupDns::new(Arc::clone(&runner));
+    let configurator = NetworksetupDns::new(
+        Arc::clone(&runner),
+        Arc::new(InMemoryFileSystem::new()),
+        Some(PathBuf::from("/state/dns-recovery.json")),
+    );
     let mut dns_override = configurator.override_system_dns("utun7", &["10.8.0.1", "fd00::1"])?;
 
     // When
@@ -163,7 +175,11 @@ fn changes_no_service_when_a_dns_lookup_fails() {
                 "iPhone USB is not a recognized network service",
             ),
     );
-    let configurator = NetworksetupDns::new(Arc::clone(&runner));
+    let configurator = NetworksetupDns::new(
+        Arc::clone(&runner),
+        Arc::new(InMemoryFileSystem::new()),
+        Some(PathBuf::from("/state/dns-recovery.json")),
+    );
 
     // When
     let message = configurator
@@ -190,7 +206,11 @@ fn fails_when_the_service_listing_is_rejected() {
         ScriptedCommandRunner::new()
             .with_rejection("networksetup -listallnetworkservices", "permission denied"),
     );
-    let configurator = NetworksetupDns::new(Arc::clone(&runner));
+    let configurator = NetworksetupDns::new(
+        Arc::clone(&runner),
+        Arc::new(InMemoryFileSystem::new()),
+        Some(PathBuf::from("/state/dns-recovery.json")),
+    );
 
     // When
     let message = configurator
@@ -206,7 +226,11 @@ fn fails_when_the_service_listing_is_rejected() {
 fn fails_before_running_any_command_when_no_server_is_given() {
     // Given
     let runner = Arc::new(ScriptedCommandRunner::new());
-    let configurator = NetworksetupDns::new(Arc::clone(&runner));
+    let configurator = NetworksetupDns::new(
+        Arc::clone(&runner),
+        Arc::new(InMemoryFileSystem::new()),
+        Some(PathBuf::from("/state/dns-recovery.json")),
+    );
 
     // When
     let message = configurator
@@ -217,4 +241,183 @@ fn fails_before_running_any_command_when_no_server_is_given() {
     // Then
     assert!(message.contains("no servers"), "{message}");
     assert_eq!(runner.commands_run().len(), 0);
+}
+
+#[test]
+fn saves_the_original_servers_to_the_recovery_file_when_overriding()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let runner = Arc::new(build_runner_with_two_services());
+    let files = Arc::new(InMemoryFileSystem::new());
+    let configurator = NetworksetupDns::new(
+        Arc::clone(&runner),
+        Arc::clone(&files),
+        Some(PathBuf::from("/state/dns-recovery.json")),
+    );
+
+    // When
+    let _dns_override = configurator.override_system_dns("utun7", &["10.8.0.1", "fd00::1"])?;
+
+    // Then
+    assert_eq!(
+        files.content_of("/state/dns-recovery.json"),
+        Some(r#"{"Wi-Fi":["1.1.1.1","8.8.8.8"],"iPhone USB":null}"#.to_string())
+    );
+    Ok(())
+}
+
+#[test]
+fn removes_the_recovery_file_when_the_override_is_restored() -> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let runner = Arc::new(build_runner_with_two_services());
+    let files = Arc::new(InMemoryFileSystem::new());
+    let configurator = NetworksetupDns::new(
+        Arc::clone(&runner),
+        Arc::clone(&files),
+        Some(PathBuf::from("/state/dns-recovery.json")),
+    );
+    let mut dns_override = configurator.override_system_dns("utun7", &["10.8.0.1", "fd00::1"])?;
+
+    // When
+    dns_override.restore_previous_dns_configuration()?;
+
+    // Then
+    assert_eq!(files.content_of("/state/dns-recovery.json"), None);
+    Ok(())
+}
+
+#[test]
+fn restores_the_saved_servers_when_recovering_an_interrupted_override()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let runner = Arc::new(ScriptedCommandRunner::new());
+    let files = Arc::new(InMemoryFileSystem::new().with_file(
+        "/state/dns-recovery.json",
+        r#"{"Wi-Fi":["1.1.1.1","8.8.8.8"],"iPhone USB":null}"#,
+    ));
+    let configurator = NetworksetupDns::new(
+        Arc::clone(&runner),
+        Arc::clone(&files),
+        Some(PathBuf::from("/state/dns-recovery.json")),
+    );
+
+    // When
+    configurator.recover_interrupted_override()?;
+
+    // Then
+    assert_eq!(
+        runner.commands_run(),
+        [
+            "networksetup -setdnsservers Wi-Fi 1.1.1.1 8.8.8.8",
+            "networksetup -setdnsservers iPhone USB Empty",
+        ]
+    );
+    Ok(())
+}
+
+#[test]
+fn removes_the_recovery_file_when_an_interrupted_override_is_recovered()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let runner = Arc::new(ScriptedCommandRunner::new());
+    let files = Arc::new(InMemoryFileSystem::new().with_file(
+        "/state/dns-recovery.json",
+        r#"{"Wi-Fi":["1.1.1.1","8.8.8.8"],"iPhone USB":null}"#,
+    ));
+    let configurator = NetworksetupDns::new(
+        Arc::clone(&runner),
+        Arc::clone(&files),
+        Some(PathBuf::from("/state/dns-recovery.json")),
+    );
+
+    // When
+    configurator.recover_interrupted_override()?;
+
+    // Then
+    assert_eq!(files.content_of("/state/dns-recovery.json"), None);
+    Ok(())
+}
+
+#[test]
+fn runs_no_command_when_recovering_and_no_override_was_interrupted()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let runner = Arc::new(ScriptedCommandRunner::new());
+    let files = Arc::new(InMemoryFileSystem::new());
+    let configurator = NetworksetupDns::new(
+        Arc::clone(&runner),
+        Arc::clone(&files),
+        Some(PathBuf::from("/state/dns-recovery.json")),
+    );
+
+    // When
+    configurator.recover_interrupted_override()?;
+
+    // Then
+    assert_eq!(runner.commands_run().len(), 0);
+    Ok(())
+}
+
+#[test]
+fn keeps_the_recovery_file_when_a_saved_server_cannot_be_restored() {
+    // Given
+    let runner = Arc::new(ScriptedCommandRunner::new().with_rejection(
+        "networksetup -setdnsservers Wi-Fi 1.1.1.1 8.8.8.8",
+        "Wi-Fi is not a recognized network service",
+    ));
+    let files = Arc::new(InMemoryFileSystem::new().with_file(
+        "/state/dns-recovery.json",
+        r#"{"Wi-Fi":["1.1.1.1","8.8.8.8"],"iPhone USB":null}"#,
+    ));
+    let configurator = NetworksetupDns::new(
+        Arc::clone(&runner),
+        Arc::clone(&files),
+        Some(PathBuf::from("/state/dns-recovery.json")),
+    );
+
+    // When
+    let message = configurator
+        .recover_interrupted_override()
+        .err()
+        .map_or_else(String::new, |error| error.to_string());
+
+    // Then
+    assert!(
+        message.contains("not a recognized network service"),
+        "{message}"
+    );
+    assert_eq!(
+        files.content_of("/state/dns-recovery.json"),
+        Some(r#"{"Wi-Fi":["1.1.1.1","8.8.8.8"],"iPhone USB":null}"#.to_string())
+    );
+}
+
+#[test]
+fn restores_the_servers_saved_before_the_crash_when_overriding_again_after_one()
+-> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let runner = Arc::new(ScriptedCommandRunner::new());
+    let files = Arc::new(InMemoryFileSystem::new().with_file(
+        "/state/dns-recovery.json",
+        r#"{"Wi-Fi":["1.1.1.1","8.8.8.8"]}"#,
+    ));
+    let configurator = NetworksetupDns::new(
+        Arc::clone(&runner),
+        Arc::clone(&files),
+        Some(PathBuf::from("/state/dns-recovery.json")),
+    );
+    let dns_override = configurator.override_system_dns("utun7", &["10.8.0.1"])?;
+
+    // When
+    drop(dns_override);
+
+    // Then
+    assert_eq!(
+        runner.commands_run(),
+        [
+            "networksetup -setdnsservers Wi-Fi 10.8.0.1",
+            "networksetup -setdnsservers Wi-Fi 1.1.1.1 8.8.8.8",
+        ]
+    );
+    Ok(())
 }

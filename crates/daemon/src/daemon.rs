@@ -22,7 +22,7 @@ use crate::{
         disconnect::disconnect_vpn,
         metrics::get_current_metrics,
         protection::{is_lockdown_enabled, restore_lockdown, set_lockdown},
-        restore::try_restore_session,
+        restore::{recover_interrupted_dns_override, try_restore_session},
         status::get_vpn_status,
     },
 };
@@ -44,6 +44,7 @@ pub async fn run_daemon() -> Result<()> {
     let mut listener = IpcSocket::bind(socket_path.clone()).await?;
     drop(tokio::spawn(run_cloud_relay()));
 
+    recover_interrupted_dns_override();
     try_restore_session().await;
 
     info!(socket = %socket_path.to_string_lossy(), pid = process_id(), "daemon listening");

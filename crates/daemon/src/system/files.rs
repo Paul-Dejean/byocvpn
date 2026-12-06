@@ -1,6 +1,7 @@
 use std::{
     fs::{read_to_string, remove_file, write},
     io::Result as IoResult,
+    sync::Arc,
 };
 
 pub trait FileSystem: Send + Sync {
@@ -27,6 +28,20 @@ impl FileSystem for SystemFileSystem {
 }
 
 impl<T: FileSystem + ?Sized> FileSystem for &T {
+    fn read_to_string(&self, path: &str) -> IoResult<String> {
+        (**self).read_to_string(path)
+    }
+
+    fn write(&self, path: &str, content: &str) -> IoResult<()> {
+        (**self).write(path, content)
+    }
+
+    fn remove_file(&self, path: &str) -> IoResult<()> {
+        (**self).remove_file(path)
+    }
+}
+
+impl<T: FileSystem + ?Sized> FileSystem for Arc<T> {
     fn read_to_string(&self, path: &str) -> IoResult<String> {
         (**self).read_to_string(path)
     }

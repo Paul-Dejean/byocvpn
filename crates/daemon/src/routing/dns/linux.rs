@@ -78,6 +78,10 @@ impl<R: CommandRunner + Clone + 'static> DnsConfigurator for ResolvectlDns<R> {
             dns_override_active: true,
         })
     }
+
+    fn recover_interrupted_override(&self) -> IoResult<()> {
+        Ok(())
+    }
 }
 
 impl<R: CommandRunner> DnsOverride for ResolvectlDnsOverride<R> {

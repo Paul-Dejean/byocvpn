@@ -5,11 +5,20 @@ use byocvpn_core::{
 };
 use tracing::{info, warn};
 
-use crate::vpn::{
-    connect::connect_vpn,
-    protection,
-    session::{self, PersistedSession},
+use crate::{
+    routing::dns::{DnsConfigurator, system_dns_configurator},
+    vpn::{
+        connect::connect_vpn,
+        protection,
+        session::{self, PersistedSession},
+    },
 };
+
+pub fn recover_interrupted_dns_override() {
+    if let Err(error) = system_dns_configurator().recover_interrupted_override() {
+        warn!(%error, "failed to recover the dns configuration");
+    }
+}
 
 pub async fn try_restore_session() {
     let Some(persisted_session) = session::read_session() else {

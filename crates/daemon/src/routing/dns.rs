@@ -5,13 +5,17 @@ pub mod windows;
 
 use std::io::Result as IoResult;
 
+#[cfg(target_os = "macos")]
+use byocvpn_core::config::dns_recovery_file_path;
 use byocvpn_core::error::Result;
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 use crate::system::command::SystemCommandRunner;
+#[cfg(target_os = "macos")]
+use crate::system::files::SystemFileSystem;
 
 #[cfg(target_os = "macos")]
-pub type SystemDnsConfigurator = macos::NetworksetupDns<SystemCommandRunner>;
+pub type SystemDnsConfigurator = macos::NetworksetupDns<SystemCommandRunner, SystemFileSystem>;
 #[cfg(target_os = "linux")]
 pub type SystemDnsConfigurator = linux::ResolvectlDns<SystemCommandRunner>;
 #[cfg(windows)]
@@ -27,13 +31,24 @@ pub trait DnsConfigurator: Send + Sync {
         interface_name: &str,
         dns_servers: &[&str],
     ) -> Result<Self::Override>;
+
+    fn recover_interrupted_override(&self) -> IoResult<()>;
 }
 
 pub trait DnsOverride: Send {
     fn restore_previous_dns_configuration(&mut self) -> IoResult<()>;
 }
 
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[cfg(target_os = "macos")]
+pub fn system_dns_configurator() -> SystemDnsConfigurator {
+    SystemDnsConfigurator::new(
+        SystemCommandRunner,
+        SystemFileSystem,
+        dns_recovery_file_path().ok(),
+    )
+}
+
+#[cfg(target_os = "linux")]
 pub const fn system_dns_configurator() -> SystemDnsConfigurator {
     SystemDnsConfigurator::new(SystemCommandRunner)
 }

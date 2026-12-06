@@ -1,13 +1,17 @@
 use std::{
     collections::BTreeMap,
-    io::{Error as IoError, Result as IoResult},
+    io::{Error as IoError, ErrorKind, Result as IoResult},
+    path::{Path, PathBuf},
 };
 
 use byocvpn_core::error::{Result, TunnelError};
-use tracing::{debug, warn};
+use tracing::{debug, info, warn};
 
 use super::{DnsConfigurator, DnsOverride};
-use crate::system::command::{CommandRunner, build_arguments};
+use crate::system::{
+    command::{CommandRunner, build_arguments},
+    files::FileSystem,
+};
 
 const NETWORKSETUP_COMMAND: &str = "networksetup";
 const LIST_SERVICES_COMMAND: &str = "networksetup -listallnetworkservices";
@@ -16,21 +20,62 @@ const SET_DNS_COMMAND: &str = "networksetup -setdnsservers";
 const NO_DNS_SERVERS_MARKER: &str = "aren't any DNS Servers set";
 const CLEAR_DNS_ARGUMENT: &str = "Empty";
 
+pub type DnsServersByService = BTreeMap<String, Option<Vec<String>>>;
+
 #[derive(Debug)]
-pub struct NetworksetupDns<R> {
+pub struct NetworksetupDns<R, F> {
     runner: R,
+    files: F,
+    recovery_path: Option<PathBuf>,
 }
 
 #[derive(Debug)]
-pub struct NetworksetupDnsOverride<R: CommandRunner> {
+pub struct NetworksetupDnsOverride<R: CommandRunner, F: FileSystem> {
     runner: R,
-    original_dns_servers_by_service: BTreeMap<String, Option<Vec<String>>>,
+    files: F,
+    recovery_path: Option<PathBuf>,
+    original_dns_servers_by_service: DnsServersByService,
     dns_override_active: bool,
 }
 
-impl<R: CommandRunner + Clone + 'static> NetworksetupDns<R> {
-    pub const fn new(runner: R) -> Self {
-        Self { runner }
+impl<R: CommandRunner + Clone + 'static, F: FileSystem + Clone + 'static> NetworksetupDns<R, F> {
+    pub const fn new(runner: R, files: F, recovery_path: Option<PathBuf>) -> Self {
+        Self {
+            runner,
+            files,
+            recovery_path,
+        }
+    }
+
+    fn read_current_dns_servers(&self) -> Result<DnsServersByService> {
+        let service_names = self.list_enabled_network_services()?;
+        debug!(services = ?service_names, "network services found");
+
+        let mut dns_servers_by_service = BTreeMap::new();
+        for service_name in service_names {
+            let dns_servers =
+                self.get_dns_servers_for_service(&service_name)
+                    .map_err(|source| TunnelError::DnsCommand {
+                        command: GET_DNS_COMMAND,
+                        source,
+                    })?;
+            debug!(service = %service_name, ?dns_servers, "original dns servers");
+            dns_servers_by_service.insert(service_name, dns_servers);
+        }
+        Ok(dns_servers_by_service)
+    }
+
+    fn save_original_dns_servers(&self, original_dns_servers_by_service: &DnsServersByService) {
+        let Some(recovery_path) = self.recovery_path.as_deref() else {
+            warn!("no dns recovery file, the original dns servers are only kept in memory");
+            return;
+        };
+        let saved = serde_json::to_string(original_dns_servers_by_service)
+            .map_err(IoError::other)
+            .and_then(|json| self.files.write(&recovery_path.to_string_lossy(), &json));
+        if let Err(error) = saved {
+            warn!(%error, path = %recovery_path.display(), "failed to save the original dns servers");
+        }
     }
 
     fn list_enabled_network_services(&self) -> Result<Vec<String>> {
@@ -70,8 +115,10 @@ impl<R: CommandRunner + Clone + 'static> NetworksetupDns<R> {
     }
 }
 
-impl<R: CommandRunner + Clone + 'static> DnsConfigurator for NetworksetupDns<R> {
-    type Override = NetworksetupDnsOverride<R>;
+impl<R: CommandRunner + Clone + 'static, F: FileSystem + Clone + 'static> DnsConfigurator
+    for NetworksetupDns<R, F>
+{
+    type Override = NetworksetupDnsOverride<R, F>;
 
     fn override_system_dns(
         &self,
@@ -82,22 +129,14 @@ impl<R: CommandRunner + Clone + 'static> DnsConfigurator for NetworksetupDns<R> 
             return Err(TunnelError::NoDnsServers.into());
         }
 
-        let service_names = self.list_enabled_network_services()?;
-        debug!(services = ?service_names, "network services found");
+        let original_dns_servers_by_service =
+            match read_saved_dns_servers(&self.files, self.recovery_path.as_deref()) {
+                Some(saved_dns_servers_by_service) => saved_dns_servers_by_service,
+                None => self.read_current_dns_servers()?,
+            };
+        self.save_original_dns_servers(&original_dns_servers_by_service);
 
-        let mut original_dns_servers_by_service = BTreeMap::new();
-        for service_name in &service_names {
-            let original = self
-                .get_dns_servers_for_service(service_name)
-                .map_err(|source| TunnelError::DnsCommand {
-                    command: GET_DNS_COMMAND,
-                    source,
-                })?;
-            debug!(service = %service_name, ?original, "original dns servers");
-            original_dns_servers_by_service.insert(service_name.clone(), original);
-        }
-
-        for service_name in &service_names {
+        for service_name in original_dns_servers_by_service.keys() {
             set_dns_for_service(&self.runner, service_name, Some(dns_servers)).map_err(
                 |source| TunnelError::DnsCommand {
                     command: SET_DNS_COMMAND,
@@ -108,30 +147,40 @@ impl<R: CommandRunner + Clone + 'static> DnsConfigurator for NetworksetupDns<R> 
 
         Ok(NetworksetupDnsOverride {
             runner: self.runner.clone(),
+            files: self.files.clone(),
+            recovery_path: self.recovery_path.clone(),
             original_dns_servers_by_service,
             dns_override_active: true,
         })
     }
+
+    fn recover_interrupted_override(&self) -> IoResult<()> {
+        let Some(saved_dns_servers_by_service) =
+            read_saved_dns_servers(&self.files, self.recovery_path.as_deref())
+        else {
+            return Ok(());
+        };
+        restore_dns_servers(&self.runner, &saved_dns_servers_by_service)?;
+        remove_recovery_file(&self.files, self.recovery_path.as_deref());
+        info!("dns restored after an interrupted session");
+        Ok(())
+    }
 }
 
-impl<R: CommandRunner> DnsOverride for NetworksetupDnsOverride<R> {
+impl<R: CommandRunner, F: FileSystem> DnsOverride for NetworksetupDnsOverride<R, F> {
     fn restore_previous_dns_configuration(&mut self) -> IoResult<()> {
         if !self.dns_override_active {
             return Ok(());
         }
-        for (service_name, original) in &self.original_dns_servers_by_service {
-            let restored: Option<Vec<&str>> = original
-                .as_ref()
-                .map(|servers| servers.iter().map(String::as_str).collect());
-            set_dns_for_service(&self.runner, service_name, restored.as_deref())?;
-        }
+        restore_dns_servers(&self.runner, &self.original_dns_servers_by_service)?;
+        remove_recovery_file(&self.files, self.recovery_path.as_deref());
         self.dns_override_active = false;
         debug!("dns restored on every network service");
         Ok(())
     }
 }
 
-impl<R: CommandRunner> Drop for NetworksetupDnsOverride<R> {
+impl<R: CommandRunner, F: FileSystem> Drop for NetworksetupDnsOverride<R, F> {
     fn drop(&mut self) {
         if let Err(error) = self.restore_previous_dns_configuration() {
             warn!(%error, "failed to restore dns on drop");
@@ -161,6 +210,54 @@ pub fn parse_dns_servers(output: &str) -> Option<Vec<String>> {
             .map(ToString::to_string)
             .collect(),
     )
+}
+
+fn read_saved_dns_servers<F: FileSystem>(
+    files: &F,
+    recovery_path: Option<&Path>,
+) -> Option<DnsServersByService> {
+    let recovery_path = recovery_path?;
+    let json = match files.read_to_string(&recovery_path.to_string_lossy()) {
+        Ok(json) => json,
+        Err(error) if error.kind() == ErrorKind::NotFound => return None,
+        Err(error) => {
+            warn!(%error, path = %recovery_path.display(), "failed to read the dns recovery file");
+            return None;
+        }
+    };
+    match serde_json::from_str(&json) {
+        Ok(saved_dns_servers_by_service) => Some(saved_dns_servers_by_service),
+        Err(error) => {
+            warn!(%error, path = %recovery_path.display(), "ignoring unreadable dns recovery file");
+            None
+        }
+    }
+}
+
+fn restore_dns_servers<R: CommandRunner>(
+    runner: &R,
+    dns_servers_by_service: &DnsServersByService,
+) -> IoResult<()> {
+    for (service_name, original) in dns_servers_by_service {
+        let restored: Option<Vec<&str>> = original
+            .as_ref()
+            .map(|servers| servers.iter().map(String::as_str).collect());
+        set_dns_for_service(runner, service_name, restored.as_deref())?;
+    }
+    Ok(())
+}
+
+fn remove_recovery_file<F: FileSystem>(files: &F, recovery_path: Option<&Path>) {
+    let Some(recovery_path) = recovery_path else {
+        return;
+    };
+    match files.remove_file(&recovery_path.to_string_lossy()) {
+        Ok(()) => {}
+        Err(error) if error.kind() == ErrorKind::NotFound => {}
+        Err(error) => {
+            warn!(%error, path = %recovery_path.display(), "failed to remove the dns recovery file");
+        }
+    }
 }
 
 fn set_dns_for_service<R: CommandRunner>(

@@ -62,6 +62,12 @@ impl DnsConfigurator for NrptDns {
             dns_override_active: true,
         })
     }
+
+    fn recover_interrupted_override(&self) -> IoResult<()> {
+        remove_nrpt_rule()?;
+        flush_dns_resolver_cache();
+        Ok(())
+    }
 }
 
 impl DnsOverride for NrptDnsOverride {
