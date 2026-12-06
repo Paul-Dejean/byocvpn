@@ -92,6 +92,7 @@ jobs:
           case "$RUNNER_OS" in
             Windows)
               taskkill //F //IM byocvpn_daemon.exe || true
+              ./target/debug/byocvpn_daemon.exe remove-kill-switch || true
               ;;
             macOS)
               sudo pkill -x byocvpn_daemon || true

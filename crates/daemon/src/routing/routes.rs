@@ -11,6 +11,8 @@ use tracing::{debug, error, info, warn};
 use super::route_table::{RouteEntry, RouteTable, RouteTarget};
 
 const ROUTE_NOT_FOUND_OS_ERROR: i32 = 3;
+const ROUTE_EXISTS_OS_ERROR: i32 = 17;
+const NETLINK_ROUTE_EXISTS_MESSAGE: &str = "File exists";
 const TUNNEL_DESTINATIONS: [IpNet; 4] = [
     IpNet::V4(Ipv4Net::new_assert(Ipv4Addr::UNSPECIFIED, 1)),
     IpNet::V4(Ipv4Net::new_assert(Ipv4Addr::new(128, 0, 0, 0), 1)),
@@ -147,7 +149,7 @@ async fn add_route<T: RouteTable>(table: &T, route: &RouteEntry) -> Result<()> {
             debug!(?route, "route added");
             Ok(())
         }
-        Err(error) if error.kind() == ErrorKind::AlreadyExists => {
+        Err(error) if is_existing_route_error(&error) => {
             debug!(?route, "route already present");
             Ok(())
         }
@@ -167,6 +169,12 @@ async fn delete_route<T: RouteTable>(table: &T, route: &RouteEntry) -> Result<()
         }
         Err(source) => Err(TunnelError::route("deletion")(source).into()),
     }
+}
+
+pub fn is_existing_route_error(error: &IoError) -> bool {
+    error.kind() == ErrorKind::AlreadyExists
+        || error.raw_os_error() == Some(ROUTE_EXISTS_OS_ERROR)
+        || error.to_string().contains(NETLINK_ROUTE_EXISTS_MESSAGE)
 }
 
 pub fn is_missing_route_error(error: &IoError) -> bool {

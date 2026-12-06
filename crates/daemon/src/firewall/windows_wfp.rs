@@ -5,13 +5,9 @@ use std::{
     net::IpAddr,
     os::windows::ffi::OsStrExt,
     ptr::{from_mut, null, null_mut},
-    sync::{
-        Mutex, MutexGuard,
-        atomic::{AtomicU32, Ordering},
-    },
 };
 
-use byocvpn_core::error::{InternalError, Result, TunnelError};
+use byocvpn_core::error::{Result, TunnelError};
 use tracing::info;
 use windows_sys::{
     Win32::{
@@ -25,10 +21,11 @@ use windows_sys::{
             FWPM_CONDITION_IP_PROTOCOL, FWPM_CONDITION_IP_REMOTE_ADDRESS,
             FWPM_CONDITION_IP_REMOTE_PORT, FWPM_FILTER_CONDITION0, FWPM_FILTER0,
             FWPM_LAYER_ALE_AUTH_CONNECT_V4, FWPM_LAYER_ALE_AUTH_CONNECT_V6,
-            FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V4, FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V6,
-            FWPM_SESSION_FLAG_DYNAMIC, FWPM_SESSION0, FWPM_SUBLAYER0, FwpmEngineClose0,
-            FwpmEngineOpen0, FwpmFilterAdd0, FwpmFreeMemory0, FwpmGetAppIdFromFileName0,
-            FwpmSubLayerAdd0, FwpmTransactionAbort0, FwpmTransactionBegin0, FwpmTransactionCommit0,
+            FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V4, FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V6, FWPM_SESSION0,
+            FWPM_SUBLAYER0, FwpmEngineClose0, FwpmEngineOpen0, FwpmFilterAdd0,
+            FwpmFilterDeleteByKey0, FwpmFreeMemory0, FwpmGetAppIdFromFileName0, FwpmSubLayerAdd0,
+            FwpmSubLayerDeleteByKey0, FwpmTransactionAbort0, FwpmTransactionBegin0,
+            FwpmTransactionCommit0,
         },
         System::Rpc::RPC_C_AUTHN_WINNT,
     },
@@ -45,13 +42,20 @@ use super::{
 
 const SUBLAYER_NAME: &str = "ByocVPN kill switch";
 const SUBLAYER_WEIGHT: u16 = u16::MAX;
-const SUBLAYER_KEY_DATA2: u16 = 0x6279;
-const SUBLAYER_KEY_DATA3: u16 = 0x6f63;
-const SUBLAYER_KEY_DATA4: [u8; 8] = *b"vpn-kill";
+const SUBLAYER_KEY: GUID = GUID {
+    data1: 0x6279_6f63,
+    data2: 0x6279,
+    data3: 0x6f63,
+    data4: *b"vpn-kill",
+};
+const FILTER_KEY_DATA2: u16 = 0x6279;
+const FILTER_KEY_DATA3: u16 = 0x6f63;
+const FILTER_KEY_DATA4: [u8; 8] = *b"vpn-filt";
+const RESERVED_FILTER_KEY_COUNT: u32 = 128;
 const WFP_SUCCESS: u32 = 0;
-
-static ACTIVE_ENGINE: Mutex<Option<FilterEngine>> = Mutex::new(None);
-static SUBLAYER_SEQUENCE: AtomicU32 = AtomicU32::new(1);
+const FILTER_NOT_FOUND: u32 = 0x8032_0003;
+const SUBLAYER_NOT_FOUND: u32 = 0x8032_0007;
+const ALREADY_EXISTS: u32 = 0x8032_0009;
 
 type AddressStorage = Vec<Box<FWP_BYTE_ARRAY16>>;
 
@@ -94,25 +98,29 @@ impl Firewall for WfpFirewall {
 fn apply_closed_rules(passage: Option<&TunnelPassage>) -> Result<()> {
     let specifications = build_filter_specifications(passage);
     let engine = open_filter_engine()?;
-    install_filters(&engine, &specifications)?;
-
-    let previous_engine = lock_active_engine()?.replace(engine);
-    drop(previous_engine);
+    run_filter_transaction(&engine, |engine| {
+        delete_filters(engine)?;
+        add_sublayer(engine)?;
+        add_filters(engine, &specifications)
+    })?;
 
     info!(has_tunnel = passage.is_some(), "kill switch applied");
     Ok(())
 }
 
 fn remove_rules() -> Result<()> {
-    let previous_engine = lock_active_engine()?.take();
-    drop(previous_engine);
+    let engine = open_filter_engine()?;
+    run_filter_transaction(&engine, |engine| {
+        delete_filters(engine)?;
+        delete_sublayer(engine)
+    })?;
+
     info!("kill switch removed");
     Ok(())
 }
 
 fn open_filter_engine() -> Result<FilterEngine> {
-    let mut session: FWPM_SESSION0 = unsafe { zeroed() };
-    session.flags = FWPM_SESSION_FLAG_DYNAMIC;
+    let session: FWPM_SESSION0 = unsafe { zeroed() };
     let mut handle: HANDLE = null_mut();
     let code = unsafe {
         FwpmEngineOpen0(
@@ -127,11 +135,14 @@ fn open_filter_engine() -> Result<FilterEngine> {
     Ok(FilterEngine { handle })
 }
 
-fn install_filters(engine: &FilterEngine, specifications: &[FilterSpecification]) -> Result<()> {
+fn run_filter_transaction(
+    engine: &FilterEngine,
+    change_filters: impl FnOnce(&FilterEngine) -> Result<()>,
+) -> Result<()> {
     let begin_code = unsafe { FwpmTransactionBegin0(engine.handle, 0) };
     check_filter_code("begin the filter transaction", begin_code)?;
 
-    if let Err(error) = add_sublayer_and_filters(engine, specifications) {
+    if let Err(error) = change_filters(engine) {
         let _abort_code = unsafe { FwpmTransactionAbort0(engine.handle) };
         return Err(error);
     }
@@ -140,34 +151,69 @@ fn install_filters(engine: &FilterEngine, specifications: &[FilterSpecification]
     check_filter_code("commit the filter transaction", commit_code)
 }
 
-fn add_sublayer_and_filters(
-    engine: &FilterEngine,
-    specifications: &[FilterSpecification],
-) -> Result<()> {
-    let sublayer_key = GUID {
-        data1: SUBLAYER_SEQUENCE.fetch_add(1, Ordering::SeqCst),
-        data2: SUBLAYER_KEY_DATA2,
-        data3: SUBLAYER_KEY_DATA3,
-        data4: SUBLAYER_KEY_DATA4,
-    };
-    add_sublayer(engine, sublayer_key)?;
-
-    let application_identifier = read_daemon_application_identifier()?;
-    for specification in specifications {
-        add_filter(engine, sublayer_key, specification, &application_identifier)?;
+fn delete_filters(engine: &FilterEngine) -> Result<()> {
+    for filter_index in 0..RESERVED_FILTER_KEY_COUNT {
+        let filter_key = build_filter_key(filter_index);
+        let code = unsafe { FwpmFilterDeleteByKey0(engine.handle, &raw const filter_key) };
+        if code != FILTER_NOT_FOUND {
+            check_filter_code("delete a filter", code)?;
+        }
     }
     Ok(())
 }
 
-fn add_sublayer(engine: &FilterEngine, sublayer_key: GUID) -> Result<()> {
+fn delete_sublayer(engine: &FilterEngine) -> Result<()> {
+    let sublayer_key = SUBLAYER_KEY;
+    let code = unsafe { FwpmSubLayerDeleteByKey0(engine.handle, &raw const sublayer_key) };
+    if code == SUBLAYER_NOT_FOUND {
+        return Ok(());
+    }
+    check_filter_code("delete the filter sublayer", code)
+}
+
+fn add_sublayer(engine: &FilterEngine) -> Result<()> {
     let mut sublayer_name = encode_wide(SUBLAYER_NAME);
     let mut sublayer: FWPM_SUBLAYER0 = unsafe { zeroed() };
-    sublayer.subLayerKey = sublayer_key;
+    sublayer.subLayerKey = SUBLAYER_KEY;
     sublayer.displayData.name = sublayer_name.as_mut_ptr();
     sublayer.weight = SUBLAYER_WEIGHT;
 
     let code = unsafe { FwpmSubLayerAdd0(engine.handle, &raw const sublayer, null_mut()) };
+    if code == ALREADY_EXISTS {
+        return Ok(());
+    }
     check_filter_code("add the filter sublayer", code)
+}
+
+fn add_filters(engine: &FilterEngine, specifications: &[FilterSpecification]) -> Result<()> {
+    let specification_count = u32::try_from(specifications.len()).unwrap_or(u32::MAX);
+    if specification_count > RESERVED_FILTER_KEY_COUNT {
+        return Err(TunnelError::KillSwitchFilter {
+            operation: "fit the filters in the reserved keys",
+            code: specification_count,
+        }
+        .into());
+    }
+
+    let application_identifier = read_daemon_application_identifier()?;
+    for (filter_index, specification) in (0..RESERVED_FILTER_KEY_COUNT).zip(specifications) {
+        add_filter(
+            engine,
+            build_filter_key(filter_index),
+            specification,
+            &application_identifier,
+        )?;
+    }
+    Ok(())
+}
+
+const fn build_filter_key(filter_index: u32) -> GUID {
+    GUID {
+        data1: filter_index,
+        data2: FILTER_KEY_DATA2,
+        data3: FILTER_KEY_DATA3,
+        data4: FILTER_KEY_DATA4,
+    }
 }
 
 fn read_daemon_application_identifier() -> Result<ApplicationIdentifier> {
@@ -186,7 +232,7 @@ fn read_daemon_application_identifier() -> Result<ApplicationIdentifier> {
 
 fn add_filter(
     engine: &FilterEngine,
-    sublayer_key: GUID,
+    filter_key: GUID,
     specification: &FilterSpecification,
     application_identifier: &ApplicationIdentifier,
 ) -> Result<()> {
@@ -203,7 +249,8 @@ fn add_filter(
     let mut filter: FWPM_FILTER0 = unsafe { zeroed() };
     filter.displayData.name = filter_name.as_mut_ptr();
     filter.layerKey = select_layer_key(specification.family, specification.direction);
-    filter.subLayerKey = sublayer_key;
+    filter.filterKey = filter_key;
+    filter.subLayerKey = SUBLAYER_KEY;
     filter.weight = FWP_VALUE0 {
         r#type: FWP_UINT8,
         Anonymous: FWP_VALUE0_0 {
@@ -336,17 +383,4 @@ fn check_filter_code(operation: &'static str, code: u32) -> Result<()> {
 
 fn encode_wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(once(0)).collect()
-}
-
-#[expect(
-    clippy::map_err_ignore,
-    reason = "a PoisonError carries the guard, not a cause worth chaining"
-)]
-fn lock_active_engine() -> Result<MutexGuard<'static, Option<FilterEngine>>> {
-    ACTIVE_ENGINE.lock().map_err(|_| {
-        InternalError::MutexPoisoned {
-            lock_name: "ACTIVE_ENGINE",
-        }
-        .into()
-    })
 }

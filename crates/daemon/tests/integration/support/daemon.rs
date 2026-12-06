@@ -290,6 +290,9 @@ fn restore_dns_by_hand(dns_servers_before: &[(String, Vec<String>)]) {
 }
 
 fn open_firewall_by_hand() {
+    if cfg!(windows) {
+        run_ignoring_failure(DAEMON_BINARY, &["remove-kill-switch"]);
+    }
     if cfg!(target_os = "macos") {
         run_ignoring_failure("sudo", &["-n", "pfctl", "-a", "byocvpn", "-F", "all"]);
     }

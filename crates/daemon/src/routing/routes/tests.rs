@@ -68,6 +68,27 @@ fn tunnel_routes_split_each_default_route_in_two_halves() {
 }
 
 #[test]
+fn route_exists_when_the_error_is_already_exists() {
+    assert!(is_existing_route_error(&IoError::from(
+        ErrorKind::AlreadyExists
+    )));
+}
+
+#[test]
+fn route_exists_when_netlink_reports_file_exists() {
+    assert!(is_existing_route_error(&IoError::other(
+        "Received a netlink error message File exists (os error 17)"
+    )));
+}
+
+#[test]
+fn route_does_not_exist_when_permission_is_denied() {
+    assert!(!is_existing_route_error(&IoError::from(
+        ErrorKind::PermissionDenied
+    )));
+}
+
+#[test]
 fn route_is_missing_when_the_error_is_not_found() {
     assert!(is_missing_route_error(&IoError::from(ErrorKind::NotFound)));
 }
