@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, path::Path};
 
 use serde::{Deserialize, Serialize};
 
@@ -98,9 +98,9 @@ pub struct Settings {
 impl Settings {
     pub const FILE_NAME: &'static str = "app-settings.json";
 
-    pub fn open() -> Result<Self> {
+    pub fn open_in(directory: &Path) -> Result<Self> {
         Ok(Self {
-            store: JsonFileStore::open(Self::FILE_NAME)?,
+            store: JsonFileStore::open_in(directory, Self::FILE_NAME)?,
         })
     }
 

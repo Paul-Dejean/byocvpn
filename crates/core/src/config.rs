@@ -1,4 +1,7 @@
-use std::{path::PathBuf, sync::OnceLock};
+use std::{
+    path::{Path, PathBuf},
+    sync::OnceLock,
+};
 
 use handlebars::Handlebars;
 use serde::Serialize;
@@ -46,15 +49,24 @@ pub async fn get_wireguard_config_file_path(
     region: &str,
     instance_id: &str,
 ) -> Result<PathBuf> {
+    locate_wireguard_config_file(&get_data_directory()?, provider_name, region, instance_id).await
+}
+
+pub async fn locate_wireguard_config_file(
+    data_directory: &Path,
+    provider_name: &CloudProviderName,
+    region: &str,
+    instance_id: &str,
+) -> Result<PathBuf> {
     let file_name = get_wireguard_config_file_name(*provider_name, region, instance_id);
-    let directory = get_configs_path().await?;
+    let directory = ensure_configs_directory(data_directory).await?;
     let path = directory.join(file_name);
     debug!("resolved WireGuard config file path: {}", path.display());
     Ok(path)
 }
 
-async fn get_configs_path() -> Result<PathBuf> {
-    let byocvpn_dir = get_data_directory()?.join("configs");
+async fn ensure_configs_directory(data_directory: &Path) -> Result<PathBuf> {
+    let byocvpn_dir = data_directory.join("configs");
 
     if !try_exists(&byocvpn_dir)
         .await

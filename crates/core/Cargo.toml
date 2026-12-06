@@ -30,6 +30,7 @@ specta = { workspace = true, optional = true }
 
 [features]
 specta = ["dep:specta"]
+fakes = []
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true, features = [
@@ -42,3 +43,4 @@ workspace = true
 
 [dev-dependencies]
 pretty_assertions = { workspace = true }
+tempfile = { workspace = true }

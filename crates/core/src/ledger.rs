@@ -1,4 +1,7 @@
-use std::collections::{BTreeMap, HashSet};
+use std::{
+    collections::{BTreeMap, HashSet},
+    path::Path,
+};
 
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -9,7 +12,7 @@ use crate::{
     json_store::JsonFileStore,
 };
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct LedgerEntry {
@@ -93,9 +96,9 @@ pub struct Ledger {
 impl Ledger {
     pub const FILE_NAME: &'static str = "ledger.json";
 
-    pub fn open() -> Result<Self> {
+    pub fn open_in(directory: &Path) -> Result<Self> {
         Ok(Self {
-            store: JsonFileStore::open(Self::FILE_NAME)?,
+            store: JsonFileStore::open_in(directory, Self::FILE_NAME)?,
         })
     }
 

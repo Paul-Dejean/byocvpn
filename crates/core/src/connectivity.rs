@@ -1,3 +1,4 @@
+use async_trait::async_trait;
 use serde::Deserialize;
 use tokio::{
     io::AsyncReadExt,
@@ -26,14 +27,57 @@ struct ServerStatus {
     reason: Option<String>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ProbeStatus {
     Ready,
     Installing,
     Error(String),
 }
 
-pub async fn probe_status(ip_address: &str) -> ProbeStatus {
+#[async_trait]
+pub trait ReadinessProbe: Send + Sync {
+    async fn probe_status(&self, ip_address: &str) -> ProbeStatus;
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct StatusPortProbe;
+
+#[async_trait]
+impl ReadinessProbe for StatusPortProbe {
+    async fn probe_status(&self, ip_address: &str) -> ProbeStatus {
+        probe_status_port(ip_address).await
+    }
+}
+
+pub async fn wait_until_ready(probe: &dyn ReadinessProbe, ip_address: &str) -> Result<()> {
+    retry_if(
+        || async move {
+            match probe.probe_status(ip_address).await {
+                ProbeStatus::Ready => {
+                    debug!("instance ready");
+                    Ok(())
+                }
+                ProbeStatus::Error(reason) => {
+                    Err(InstanceError::ReadinessProbeFailed { reason }.into())
+                }
+                ProbeStatus::Installing => {
+                    debug!("not ready yet, retrying");
+                    Err(InstanceError::ReadinessProbeTimedOut.into())
+                }
+            }
+        },
+        PROBE_RETRY_POLICY,
+        |error| {
+            matches!(
+                error,
+                Error::Instance(InstanceError::ReadinessProbeTimedOut)
+            )
+        },
+    )
+    .await
+}
+
+async fn probe_status_port(ip_address: &str) -> ProbeStatus {
     let address = format!("{ip_address}:{WIREGUARD_PORT}");
 
     let connect = timeout(
@@ -63,32 +107,4 @@ pub async fn probe_status(ip_address: &str) -> ProbeStatus {
         }
         _ => ProbeStatus::Installing,
     }
-}
-
-pub async fn wait_until_ready(ip_address: &str) -> Result<()> {
-    retry_if(
-        || async move {
-            match probe_status(ip_address).await {
-                ProbeStatus::Ready => {
-                    debug!("instance ready");
-                    Ok(())
-                }
-                ProbeStatus::Error(reason) => {
-                    Err(InstanceError::ReadinessProbeFailed { reason }.into())
-                }
-                ProbeStatus::Installing => {
-                    debug!("not ready yet, retrying");
-                    Err(InstanceError::ReadinessProbeTimedOut.into())
-                }
-            }
-        },
-        PROBE_RETRY_POLICY,
-        |error| {
-            matches!(
-                error,
-                Error::Instance(InstanceError::ReadinessProbeTimedOut)
-            )
-        },
-    )
-    .await
 }

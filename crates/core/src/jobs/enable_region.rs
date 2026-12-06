@@ -63,3 +63,6 @@ impl JobSteps for EnableRegionSteps<'_> {
             .await
     }
 }
+
+#[cfg(test)]
+mod tests;

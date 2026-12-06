@@ -56,3 +56,6 @@ impl JobSteps for ProvisionAccountSteps<'_> {
         self.provider.run_provision_account_step(&step.id).await
     }
 }
+
+#[cfg(test)]
+mod tests;

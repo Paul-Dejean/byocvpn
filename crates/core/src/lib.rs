@@ -25,5 +25,7 @@ pub mod server_monitor;
 pub mod server_startup;
 pub mod session;
 pub mod settings;
+#[cfg(any(test, feature = "fakes"))]
+pub mod test_support;
 pub mod tunnel;
 pub mod wireguard_config;

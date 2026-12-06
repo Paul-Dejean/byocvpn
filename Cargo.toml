@@ -58,6 +58,7 @@ windows-sys = "0.61.2"
 tauri = "2.12.7"
 strum = { version = "0.28.0", features = ["derive"] }
 pretty_assertions = "1.4.1"
+tempfile = "3.27.0"
 
 
 [workspace.lints.rust]

@@ -1,8 +1,9 @@
 use tracing::debug;
 
 use crate::{
+    app_context::AppContext,
     cloud_provider::CloudProviderName,
-    config::get_wireguard_config_file_path,
+    config::locate_wireguard_config_file,
     daemon_client::{DaemonClient, DaemonCommand, VpnConnectParams, fetch_vpn_status},
     error::{DaemonError, Result},
     wireguard_config::parse_wireguard_config,
@@ -17,12 +18,17 @@ pub struct ConnectTarget {
     pub public_ip_v6: Option<String>,
 }
 
-pub async fn connect(daemon_client: &dyn DaemonClient, target: ConnectTarget) -> Result<()> {
+pub async fn connect(context: &AppContext, target: ConnectTarget) -> Result<()> {
+    let daemon_client = context.daemon_client.as_ref();
     reject_if_already_connected(daemon_client).await?;
 
-    let wireguard_file_path =
-        get_wireguard_config_file_path(&target.provider, &target.region, &target.instance_id)
-            .await?;
+    let wireguard_file_path = locate_wireguard_config_file(
+        &context.data_directory,
+        &target.provider,
+        &target.region,
+        &target.instance_id,
+    )
+    .await?;
     let wireguard_config = parse_wireguard_config(&wireguard_file_path.to_string_lossy()).await?;
 
     debug!("sending connect command to daemon");
@@ -83,3 +89,6 @@ async fn reject_if_already_connected(daemon_client: &dyn DaemonClient) -> Result
         None => Ok(()),
     }
 }
+
+#[cfg(test)]
+mod tests;

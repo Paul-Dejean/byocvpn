@@ -1,5 +1,6 @@
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
+use std::path::Path;
 
 use async_trait::async_trait;
 use tokio::{fs, io::AsyncWriteExt};
@@ -11,8 +12,8 @@ use crate::{
         CapacityMode, CloudProvider, CloudProviderName, InstanceInfo, InstanceState, JobStep,
         JobStepStatus, SpawnInstanceParams, SpawnJob,
     },
-    config::{generate_client_config, get_wireguard_config_file_path},
-    connectivity,
+    config::{generate_client_config, locate_wireguard_config_file},
+    connectivity::{ReadinessProbe, wait_until_ready},
     crypto::generate_keypair,
     error::{ConfigurationError, Error, ErrorPayload, InstanceError, Result},
     job_registry::{SpawnJobRegistry, SpawnJobState},
@@ -113,7 +114,13 @@ impl JobSteps for SpawnSteps<'_> {
     async fn run_step(&mut self, step: &JobStep) -> Result<()> {
         match step.id.as_str() {
             LAUNCH_STEP_ID => {
-                let instance = launch_instance(self.provider, self.job, &self.keys).await?;
+                let instance = launch_instance(
+                    self.provider,
+                    &self.context.data_directory,
+                    self.job,
+                    &self.keys,
+                )
+                .await?;
                 self.context
                     .spawn_jobs
                     .set_instance_id(&self.job.job_id, instance.id.clone());
@@ -139,7 +146,11 @@ impl JobSteps for SpawnSteps<'_> {
                 Ok(())
             }
             WIREGUARD_READY_STEP_ID => {
-                wait_until_wireguard_ready(self.launched_instance.as_ref()).await
+                wait_until_wireguard_ready(
+                    self.context.readiness_probe.as_ref(),
+                    self.launched_instance.as_ref(),
+                )
+                .await
             }
             step_id => {
                 self.provider
@@ -174,6 +185,7 @@ impl JobObserver for RegistryTrackingObserver<'_> {
 
 async fn launch_instance(
     provider: &dyn CloudProvider,
+    data_directory: &Path,
     job: &SpawnJob,
     keys: &SpawnKeys,
 ) -> Result<InstanceInfo> {
@@ -181,6 +193,7 @@ async fn launch_instance(
     debug!(instance_id = %instance.id, capacity_mode = %instance.capacity_mode, "instance launched");
 
     write_wireguard_config(
+        data_directory,
         &job.provider,
         &job.region,
         &instance,
@@ -234,14 +247,18 @@ fn build_spawn_params<'a>(
     }
 }
 
-async fn wait_until_wireguard_ready(launched_instance: Option<&InstanceInfo>) -> Result<()> {
+async fn wait_until_wireguard_ready(
+    readiness_probe: &dyn ReadinessProbe,
+    launched_instance: Option<&InstanceInfo>,
+) -> Result<()> {
     let instance = launched_instance.ok_or_else(|| InstanceError::LaunchStepMissing {
         step: WIREGUARD_READY_STEP_ID.to_string(),
     })?;
-    connectivity::wait_until_ready(&instance.public_ip_v4).await
+    wait_until_ready(readiness_probe, &instance.public_ip_v4).await
 }
 
 async fn write_wireguard_config(
+    data_directory: &Path,
     provider_name: &CloudProviderName,
     region: &str,
     instance: &InstanceInfo,
@@ -255,7 +272,7 @@ async fn write_wireguard_config(
     )?;
 
     let wireguard_file_path =
-        get_wireguard_config_file_path(provider_name, region, &instance.id).await?;
+        locate_wireguard_config_file(data_directory, provider_name, region, &instance.id).await?;
 
     let mut file = fs::File::create(wireguard_file_path.clone())
         .await
