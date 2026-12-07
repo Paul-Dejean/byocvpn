@@ -19,7 +19,7 @@ use tauri::{
 };
 use tracing::warn;
 
-use crate::commands::disconnect;
+use crate::commands::vpn::disconnect;
 
 const BLOCKED_LABEL: &str = "ByocVPN — Traffic blocked";
 const DISCONNECTED_LABEL: &str = "ByocVPN — Disconnected";
