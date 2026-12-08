@@ -16,35 +16,30 @@ use crate::events::InstanceAutoTerminatedEvent;
 
 const CHECK_INTERVAL_SECONDS: u64 = 60;
 
-pub fn start_server_monitor(app_handle: AppHandle) {
-    async_runtime::spawn(async move {
-        let mut ticker = interval(Duration::from_secs(CHECK_INTERVAL_SECONDS));
-        loop {
-            ticker.tick().await;
-            let context = app_handle.state::<AppContext>();
-            let observer = DesktopMonitorObserver {
-                app_handle: app_handle.clone(),
-            };
-            server_monitor::run_monitor_tick(&context, context.daemon_client.as_ref(), &observer)
-                .await;
-        }
-    });
-}
-
-pub async fn run_auto_terminate_check(app_handle: &AppHandle) {
-    let context = app_handle.state::<AppContext>();
-    let observer = DesktopMonitorObserver {
-        app_handle: app_handle.clone(),
-    };
-    server_monitor::run_auto_terminate_check(&context, context.daemon_client.as_ref(), &observer)
-        .await;
-}
-
-struct DesktopMonitorObserver {
+struct MonitorNotifier {
     app_handle: AppHandle,
 }
 
-impl ServerMonitorObserver for DesktopMonitorObserver {
+impl MonitorNotifier {
+    const fn new(app_handle: AppHandle) -> Self {
+        Self { app_handle }
+    }
+
+    fn show_notification(&self, title: &str, body: &str) {
+        if let Err(error) = self
+            .app_handle
+            .notification()
+            .builder()
+            .title(title)
+            .body(body)
+            .show()
+        {
+            warn!(%error, "failed to show notification {title:?}");
+        }
+    }
+}
+
+impl ServerMonitorObserver for MonitorNotifier {
     fn on_long_running(&self, entry: &LedgerEntry, running_for: Duration) {
         let body = format!(
             "Your {} server in {} has been running for {}. Consider terminating it to avoid unnecessary costs.",
@@ -74,17 +69,22 @@ impl ServerMonitorObserver for DesktopMonitorObserver {
     }
 }
 
-impl DesktopMonitorObserver {
-    fn show_notification(&self, title: &str, body: &str) {
-        if let Err(error) = self
-            .app_handle
-            .notification()
-            .builder()
-            .title(title)
-            .body(body)
-            .show()
-        {
-            warn!(%error, "failed to show notification {title:?}");
+pub fn start_server_monitor(app_handle: AppHandle) {
+    async_runtime::spawn(async move {
+        let mut ticker = interval(Duration::from_secs(CHECK_INTERVAL_SECONDS));
+        loop {
+            ticker.tick().await;
+            let context = app_handle.state::<AppContext>();
+            let observer = MonitorNotifier::new(app_handle.clone());
+            server_monitor::run_monitor_tick(&context, context.daemon_client.as_ref(), &observer)
+                .await;
         }
-    }
+    });
+}
+
+pub async fn run_auto_terminate_check(app_handle: &AppHandle) {
+    let context = app_handle.state::<AppContext>();
+    let observer = MonitorNotifier::new(app_handle.clone());
+    server_monitor::run_auto_terminate_check(&context, context.daemon_client.as_ref(), &observer)
+        .await;
 }

@@ -1,12 +1,12 @@
 use byocvpn_core::{
     app_context::AppContext,
-    error::{DaemonError, Result},
+    error::Result,
     metrics_stream,
     tunnel::{ConnectedInstance, TunnelState, VpnStatus},
 };
 use tauri::{AppHandle, Manager};
 
-use crate::vpn_backend::publish_vpn_status;
+use crate::events::publish_vpn_status;
 
 const TUNNEL_DROPPED_MESSAGE: &str = "VPN tunnel dropped. Kill switch is blocking all traffic.";
 
@@ -56,13 +56,6 @@ pub fn start_status_subscription(
 
 pub fn stop_status_stream() -> Result<()> {
     metrics_stream::stop()
-}
-
-pub fn open_system_vpn_settings(_app_handle: &AppHandle) -> Result<()> {
-    Err(DaemonError::Unsupported {
-        operation: "opening the system VPN settings",
-    }
-    .into())
 }
 
 fn mark_dropped_tunnel(vpn_status: VpnStatus, last_connected: &ConnectedInstance) -> VpnStatus {
