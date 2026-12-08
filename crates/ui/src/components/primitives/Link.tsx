@@ -1,7 +1,7 @@
 import { ButtonHTMLAttributes, ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
 
-export type LinkTone = "brand" | "neutral";
+export type LinkTone = "brand" | "neutral" | "inherit";
 export type LinkSize = "sm" | "md";
 
 interface LinkProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -14,6 +14,7 @@ interface LinkProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 const TONE_CLASSES: Record<LinkTone, string> = {
   brand: "text-fg-brand-moderate hover:text-fg-brand-bolder",
   neutral: "text-fg-medium hover:text-fg-lighter",
+  inherit: "text-inherit underline underline-offset-2 hover:no-underline",
 };
 
 const SIZE_CLASSES: Record<LinkSize, string> = {

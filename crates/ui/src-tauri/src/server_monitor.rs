@@ -7,12 +7,11 @@ use byocvpn_core::{
     server_monitor::{self, ServerMonitorObserver},
 };
 use tauri::{AppHandle, Manager, async_runtime};
-use tauri_plugin_notification::NotificationExt;
 use tauri_specta::Event;
 use tokio::time::interval;
 use tracing::warn;
 
-use crate::events::InstanceAutoTerminatedEvent;
+use crate::{events::InstanceAutoTerminatedEvent, platform::show_notification};
 
 const CHECK_INTERVAL_SECONDS: u64 = 60;
 
@@ -24,19 +23,6 @@ impl MonitorNotifier {
     const fn new(app_handle: AppHandle) -> Self {
         Self { app_handle }
     }
-
-    fn show_notification(&self, title: &str, body: &str) {
-        if let Err(error) = self
-            .app_handle
-            .notification()
-            .builder()
-            .title(title)
-            .body(body)
-            .show()
-        {
-            warn!(%error, "failed to show notification {title:?}");
-        }
-    }
 }
 
 impl ServerMonitorObserver for MonitorNotifier {
@@ -47,7 +33,7 @@ impl ServerMonitorObserver for MonitorNotifier {
             entry.region,
             format_duration_compact(running_for)
         );
-        self.show_notification("ByocVPN — Server Running", &body);
+        show_notification(&self.app_handle, "ByocVPN — Server Running", &body);
     }
 
     fn on_auto_terminated(&self, entry: &LedgerEntry, notifications_enabled: bool) {
@@ -57,7 +43,7 @@ impl ServerMonitorObserver for MonitorNotifier {
                 entry.provider.to_string().to_uppercase(),
                 entry.region
             );
-            self.show_notification("ByocVPN — Server Auto-Terminated", &body);
+            show_notification(&self.app_handle, "ByocVPN — Server Auto-Terminated", &body);
         }
         if let Err(error) = (InstanceAutoTerminatedEvent {
             instance_id: entry.instance_id.clone(),

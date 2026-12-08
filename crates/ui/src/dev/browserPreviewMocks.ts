@@ -123,7 +123,7 @@ function handlePreviewCommand(command: string, args?: InvokeArgs): unknown {
     case "save_ui_preferences":
       uiPreferences = readUiPreferencesArgument(commandArgs);
       return null;
-    case "plugin:notification|is_permission_granted":
+    case "request_notification_permission":
       return true;
     default:
       return null;
