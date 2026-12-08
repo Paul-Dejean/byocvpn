@@ -11,6 +11,9 @@
     ]
   },
   "bundle": {
-    "targets": ["app"]
+    "targets": ["app"],
+    "macOS": {
+      "signingIdentity": "-"
+    }
   }
 }
