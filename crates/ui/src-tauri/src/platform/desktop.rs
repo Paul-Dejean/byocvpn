@@ -10,6 +10,9 @@ use byocvpn_core::{
 use tauri::{App, AppHandle, Builder, Manager, RunEvent, Window, WindowEvent, Wry};
 use tracing::warn;
 
+#[cfg(target_os = "macos")]
+use crate::platform::macos_notifications::request_permission_for_enabled_notifications;
+
 mod tray;
 mod vpn_status;
 pub use vpn_status::{start_status_stream, start_status_subscription, stop_status_stream};
@@ -29,7 +32,13 @@ pub fn configure_builder(builder: Builder<Wry>) -> Builder<Wry> {
 }
 
 pub fn set_up_application(app: &App) -> StdResult<(), Box<dyn StdError>> {
-    app.manage(open_app_context()?);
+    let context = open_app_context()?;
+    #[cfg(target_os = "macos")]
+    request_permission_for_enabled_notifications(
+        app.handle(),
+        &context.settings.load_notification_settings(),
+    );
+    app.manage(context);
     tray::build_tray(app.handle())?;
     Ok(())
 }

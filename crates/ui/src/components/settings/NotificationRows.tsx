@@ -1,9 +1,4 @@
 import { useEffect, useState } from "react";
-import {
-  isPermissionGranted,
-  requestPermission,
-  sendNotification,
-} from "@tauri-apps/plugin-notification";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { NotificationSettings, commands } from "../../bindings";
 import { Banner } from "../primitives/Banner";
@@ -29,7 +24,7 @@ const NOTIFICATION_SETTINGS_URL = navigator.platform.startsWith("Mac")
 
 export function NotificationRows() {
   const [settings, setSettings] = useState<NotificationSettings>(DEFAULT_SETTINGS);
-  const [permissionError, setPermissionError] = useState<string | null>(null);
+  const [isPermissionNoticeVisible, setIsPermissionNoticeVisible] = useState(false);
 
   useEffect(() => {
     commands
@@ -47,32 +42,13 @@ export function NotificationRows() {
 
   async function handleToggleEnabled() {
     const enabling = !settings.notificationEnabled;
-    if (enabling) {
-      const granted = await ensurePermission();
-      if (!granted) {
-        return;
-      }
-    }
     updateSettings({ ...settings, notificationEnabled: enabling });
-  }
-
-  async function ensurePermission(): Promise<boolean> {
-    try {
-      const alreadyGranted = await isPermissionGranted();
-      if (!alreadyGranted) {
-        const result = await requestPermission();
-        if (result !== "granted") {
-          setPermissionError("Notification permission was denied. Enable it in System Settings.");
-          return false;
-        }
-      }
-      setPermissionError(null);
-      return true;
-    } catch (error) {
-      console.error("Could not check notification permission:", error);
-      setPermissionError("Could not request notification permission.");
-      return false;
+    if (!enabling) {
+      setIsPermissionNoticeVisible(false);
+      return;
     }
+    const granted = await requestSystemPermission();
+    setIsPermissionNoticeVisible(!granted);
   }
 
   function handleThresholdChange(value: string) {
@@ -106,19 +82,14 @@ export function NotificationRows() {
           />
         }
       >
-        {permissionError && (
-          <Banner
-            variant="danger"
-            onDismiss={() => setPermissionError(null)}
-            action={
-              NOTIFICATION_SETTINGS_URL && (
-                <Link size="sm" onClick={() => void openNotificationSettings()}>
-                  Open System Settings
-                </Link>
-              )
-            }
-          >
-            {permissionError}
+        {isPermissionNoticeVisible && (
+          <Banner variant="warning" onDismiss={() => setIsPermissionNoticeVisible(false)}>
+            ByocVPN notifications are turned off in System Settings.{" "}
+            {NOTIFICATION_SETTINGS_URL && (
+              <Link tone="inherit" onClick={() => void openNotificationSettings()}>
+                Open System Settings
+              </Link>
+            )}
           </Banner>
         )}
       </SettingsRow>
@@ -145,6 +116,15 @@ export function NotificationRows() {
   );
 }
 
+async function requestSystemPermission(): Promise<boolean> {
+  try {
+    return await commands.requestNotificationPermission();
+  } catch (error) {
+    console.error("Failed to request notification permission:", error);
+    return false;
+  }
+}
+
 async function openNotificationSettings() {
   if (!NOTIFICATION_SETTINGS_URL) {
     return;
@@ -157,8 +137,7 @@ async function openNotificationSettings() {
 }
 
 function sendTestNotification() {
-  sendNotification({
-    title: "ByocVPN",
-    body: "Notifications are working!",
-  });
+  commands
+    .sendTestNotification()
+    .catch((error) => console.error("Failed to send the test notification:", error));
 }

@@ -5,9 +5,11 @@ use byocvpn_core::{
     error::{ConfigurationError, Error, Result},
     settings::{AutoTerminateSettings, NotificationSettings, UiPreferences},
 };
-use tauri::State;
+use tauri::{AppHandle, State};
 use tokio::fs::write;
 use tracing::debug;
+
+use crate::platform;
 
 #[tauri::command]
 #[specta::specta]
@@ -19,6 +21,18 @@ pub fn get_notification_settings(context: State<'_, AppContext>) -> Notification
 #[specta::specta]
 pub fn save_notification_settings(context: State<'_, AppContext>, settings: NotificationSettings) {
     context.settings.save_notification_settings(settings);
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn request_notification_permission(app_handle: AppHandle) -> bool {
+    platform::request_notification_permission(&app_handle).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn send_test_notification(app_handle: AppHandle) {
+    platform::show_notification(&app_handle, "ByocVPN", "Notifications are working!");
 }
 
 #[tauri::command]

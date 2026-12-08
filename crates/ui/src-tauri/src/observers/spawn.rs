@@ -6,10 +6,8 @@ use byocvpn_core::{
 };
 use serde::Serialize;
 use tauri::{AppHandle, Manager, ipc::Channel};
-use tauri_plugin_notification::NotificationExt;
-use tracing::warn;
 
-use crate::observers::send_channel_event;
+use crate::{observers::send_channel_event, platform::show_notification};
 
 #[derive(Clone, Serialize, specta::Type)]
 #[serde(tag = "kind", rename_all = "SCREAMING_SNAKE_CASE")]
@@ -108,15 +106,7 @@ fn notify_server_deployed(app_handle: &AppHandle, instance: &InstanceInfo) {
         instance.provider.to_string().to_uppercase(),
         instance.region
     );
-    if let Err(error) = app_handle
-        .notification()
-        .builder()
-        .title("ByocVPN — Server Ready")
-        .body(&body)
-        .show()
-    {
-        warn!(%error, "failed to send server-deployed notification");
-    }
+    show_notification(app_handle, "ByocVPN — Server Ready", &body);
 }
 
 fn has_focused_window(app_handle: &AppHandle) -> bool {

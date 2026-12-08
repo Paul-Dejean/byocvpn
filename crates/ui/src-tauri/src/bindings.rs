@@ -45,6 +45,8 @@ fn build_specta_commands() -> Commands<Wry> {
         provider_setup::get_enabled_regions,
         settings::get_notification_settings,
         settings::save_notification_settings,
+        settings::request_notification_permission,
+        settings::send_test_notification,
         settings::get_auto_terminate_settings,
         settings::save_auto_terminate_settings,
         vpn::get_lockdown_status,
