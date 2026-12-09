@@ -83,6 +83,7 @@ all = { level = "warn", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
 nursery = { level = "warn", priority = -1 }
 cargo = { level = "warn", priority = -1 }
+arbitrary_source_item_ordering = "warn"
 unwrap_used = "deny"
 expect_used = "deny"
 dbg_macro = "deny"

@@ -65,6 +65,74 @@ struct InstanceSkus {
     external_ip_description_prefix: &'static str,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SkuListResponse {
+    #[serde(default)]
+    skus: Vec<Sku>,
+    next_page_token: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Sku {
+    #[serde(default)]
+    description: String,
+    category: SkuCategory,
+    #[serde(default)]
+    service_regions: Vec<String>,
+    #[serde(default)]
+    pricing_info: Vec<SkuPricingInfo>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SkuCategory {
+    #[serde(default)]
+    resource_group: String,
+    #[serde(default)]
+    usage_type: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SkuPricingInfo {
+    pricing_expression: PricingExpression,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PricingExpression {
+    #[serde(default)]
+    tiered_rates: Vec<TieredRate>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TieredRate {
+    #[serde(default)]
+    start_usage_amount: f64,
+    unit_price: Money,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Money {
+    #[serde(default)]
+    currency_code: String,
+    #[serde(default)]
+    units: String,
+    #[serde(default)]
+    nanos: i32,
+}
+
+impl Money {
+    fn get_amount(&self) -> f64 {
+        let units = self.units.parse::<f64>().unwrap_or(0.0);
+        units + f64::from(self.nanos) / NANOS_PER_UNIT
+    }
+}
+
 pub async fn fetch_pricing(
     client: &GcpClient,
     region: &str,
@@ -186,73 +254,5 @@ fn build_unavailable_error(region: &str, machine_type: &str, reason: &'static st
         region: region.to_string(),
         machine_type: machine_type.to_string(),
         reason,
-    }
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct SkuListResponse {
-    #[serde(default)]
-    skus: Vec<Sku>,
-    next_page_token: Option<String>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Sku {
-    #[serde(default)]
-    description: String,
-    category: SkuCategory,
-    #[serde(default)]
-    service_regions: Vec<String>,
-    #[serde(default)]
-    pricing_info: Vec<SkuPricingInfo>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct SkuCategory {
-    #[serde(default)]
-    resource_group: String,
-    #[serde(default)]
-    usage_type: String,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct SkuPricingInfo {
-    pricing_expression: PricingExpression,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct PricingExpression {
-    #[serde(default)]
-    tiered_rates: Vec<TieredRate>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct TieredRate {
-    #[serde(default)]
-    start_usage_amount: f64,
-    unit_price: Money,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Money {
-    #[serde(default)]
-    currency_code: String,
-    #[serde(default)]
-    units: String,
-    #[serde(default)]
-    nanos: i32,
-}
-
-impl Money {
-    fn get_amount(&self) -> f64 {
-        let units = self.units.parse::<f64>().unwrap_or(0.0);
-        units + f64::from(self.nanos) / NANOS_PER_UNIT
     }
 }

@@ -34,15 +34,6 @@ pub enum JobStepStatus {
     Failed,
 }
 
-impl JobStep {
-    pub fn new(id: impl Display, label: &str) -> Self {
-        Self {
-            id: id.to_string(),
-            label: label.to_string(),
-        }
-    }
-}
-
 pub trait JobObserver: Send + Sync {
     fn on_step_changed(&self, step: &JobStep, status: JobStepStatus, error: Option<ErrorPayload>);
 }
@@ -52,6 +43,15 @@ pub trait JobSteps: Send {
     async fn run_step(&mut self, step: &JobStep) -> Result<()>;
 
     fn on_step_completed(&mut self, _step: &JobStep) {}
+}
+
+impl JobStep {
+    pub fn new(id: impl Display, label: &str) -> Self {
+        Self {
+            id: id.to_string(),
+            label: label.to_string(),
+        }
+    }
 }
 
 pub async fn run_job_steps(

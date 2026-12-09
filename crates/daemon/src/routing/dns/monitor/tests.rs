@@ -12,6 +12,10 @@ struct RecordingDnsOverride {
     enforcements: UnboundedSender<()>,
 }
 
+struct RecordingSubscription {
+    releases: UnboundedSender<()>,
+}
+
 impl DnsOverride for RecordingDnsOverride {
     fn restore_previous_dns_configuration(&mut self) -> IoResult<()> {
         Ok(())
@@ -21,10 +25,6 @@ impl DnsOverride for RecordingDnsOverride {
         let _delivered = self.enforcements.send(());
         Ok(())
     }
-}
-
-struct RecordingSubscription {
-    releases: UnboundedSender<()>,
 }
 
 impl Drop for RecordingSubscription {

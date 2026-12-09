@@ -5,6 +5,9 @@ use pretty_assertions::assert_eq;
 use super::*;
 use crate::system::test_support::InMemoryRouteTable;
 
+const GATEWAY: IpAddr = IpAddr::V4(Ipv4Addr::new(192, 0, 2, 1));
+const NEW_GATEWAY: IpAddr = IpAddr::V4(Ipv4Addr::new(192, 0, 2, 254));
+
 #[test]
 fn covers_only_the_server_address_when_it_is_ipv4() {
     // When
@@ -104,9 +107,6 @@ fn route_is_not_missing_when_permission_is_denied() {
         ErrorKind::PermissionDenied
     )));
 }
-
-const GATEWAY: IpAddr = IpAddr::V4(Ipv4Addr::new(192, 0, 2, 1));
-const NEW_GATEWAY: IpAddr = IpAddr::V4(Ipv4Addr::new(192, 0, 2, 254));
 
 fn build_host_route(gateway: IpAddr) -> RouteEntry {
     RouteEntry::new(

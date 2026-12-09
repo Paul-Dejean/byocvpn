@@ -37,6 +37,10 @@ pub enum ServerImage {
     AmazonLinux2023,
 }
 
+pub struct ServerContainer {
+    name: String,
+}
+
 impl ServerImage {
     const fn name(self) -> &'static str {
         match self {
@@ -44,10 +48,6 @@ impl ServerImage {
             Self::AmazonLinux2023 => "amazonlinux-2023",
         }
     }
-}
-
-pub struct ServerContainer {
-    name: String,
 }
 
 impl ServerContainer {

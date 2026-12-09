@@ -17,6 +17,19 @@ const CLOUD_BILLING_API_SERVICE: &str = "cloudbilling.googleapis.com";
 const SERVICE_USAGE_OPERATION_POLL_POLICY: RetryPolicy =
     RetryPolicy::fixed(30, Duration::from_secs(5));
 
+#[derive(Deserialize)]
+struct ServiceResponse {
+    state: Option<GcpServiceState>,
+}
+
+#[derive(Deserialize)]
+struct ServiceUsageOperationReference {
+    name: Option<String>,
+}
+
+#[derive(Serialize)]
+struct EmptyRequest {}
+
 pub async fn ensure_account_network(client: &GcpClient) -> Result<()> {
     ensure_compute_api_enabled(client).await?;
     ensure_vpc(client).await?;
@@ -65,16 +78,3 @@ async fn ensure_api_enabled(client: &GcpClient, api_service: &str) -> Result<()>
     info!(%api_service, project = %client.project_id, "api enabled");
     Ok(())
 }
-
-#[derive(Deserialize)]
-struct ServiceResponse {
-    state: Option<GcpServiceState>,
-}
-
-#[derive(Deserialize)]
-struct ServiceUsageOperationReference {
-    name: Option<String>,
-}
-
-#[derive(Serialize)]
-struct EmptyRequest {}

@@ -1,3 +1,6 @@
+mod daemon_client;
+mod status_stream;
+mod tunnel;
 use std::{env, error::Error as StdError, path::Path, result::Result as StdResult, sync::Arc};
 
 use android_logger::Config as AndroidLoggerConfig;
@@ -8,6 +11,7 @@ use byocvpn_core::{
     tunnel::VpnStatus,
 };
 use log::LevelFilter;
+pub use status_stream::{start_status_stream, start_status_subscription, stop_status_stream};
 use tauri::{
     App, AppHandle, Builder, Manager, RunEvent, Wry, async_runtime,
     plugin::mobile::PluginInvokeError,
@@ -16,11 +20,6 @@ use tauri_plugin_android_vpn::AndroidVpnExt;
 use tracing::warn;
 
 use crate::platform::android::daemon_client::create_daemon_client;
-
-mod daemon_client;
-mod status_stream;
-mod tunnel;
-pub use status_stream::{start_status_stream, start_status_subscription, stop_status_stream};
 
 const CERTIFICATE_DIRECTORY_VARIABLE: &str = "SSL_CERT_DIR";
 

@@ -33,6 +33,30 @@ pub enum ArmErrorCode {
     Other(String),
 }
 
+#[derive(Debug, Clone)]
+pub struct ApiRequest {
+    method: Method,
+    url: String,
+}
+
+struct ArmError {
+    code: String,
+    message: String,
+}
+
+#[derive(Deserialize)]
+struct ArmErrorResponse {
+    error: Option<ArmErrorBody>,
+}
+
+#[derive(Deserialize)]
+struct ArmErrorBody {
+    code: Option<String>,
+    message: Option<String>,
+    #[serde(default)]
+    details: Vec<Self>,
+}
+
 #[derive(Debug, Error)]
 pub enum AzureError {
     #[error("{request} rejected with HTTP {status} {}: {}", .code.as_deref().unwrap_or("no error code"), .message.as_deref().unwrap_or(.body.as_str()))]
@@ -97,30 +121,6 @@ pub enum AzureError {
 
     #[error(transparent)]
     Core(#[from] CoreError),
-}
-
-#[derive(Debug, Clone)]
-pub struct ApiRequest {
-    method: Method,
-    url: String,
-}
-
-struct ArmError {
-    code: String,
-    message: String,
-}
-
-#[derive(Deserialize)]
-struct ArmErrorResponse {
-    error: Option<ArmErrorBody>,
-}
-
-#[derive(Deserialize)]
-struct ArmErrorBody {
-    code: Option<String>,
-    message: Option<String>,
-    #[serde(default)]
-    details: Vec<Self>,
 }
 
 impl AzureError {

@@ -14,12 +14,6 @@ use crate::{
 
 const FIREWALL_PRIORITY: i32 = 1000;
 
-struct FirewallRuleSpec {
-    name_suffix: &'static str,
-    source_range: &'static str,
-    description: &'static str,
-}
-
 const FIREWALL_RULES: [FirewallRuleSpec; 2] = [
     FirewallRuleSpec {
         name_suffix: "wireguard-ipv4",
@@ -32,6 +26,12 @@ const FIREWALL_RULES: [FirewallRuleSpec; 2] = [
         description: "Allow WireGuard UDP and health TCP on 51820 (IPv6) for byocvpn",
     },
 ];
+
+struct FirewallRuleSpec {
+    name_suffix: &'static str,
+    source_range: &'static str,
+    description: &'static str,
+}
 
 pub async fn ensure_firewall_rules(client: &GcpClient) -> Result<()> {
     for rule in &FIREWALL_RULES {

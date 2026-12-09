@@ -34,33 +34,6 @@ pub trait CloudError: StdError + Send + Sync + 'static {
     }
 }
 
-#[derive(Error, Debug)]
-pub enum Error {
-    #[error(transparent)]
-    Configuration(#[from] ConfigurationError),
-
-    #[error(transparent)]
-    Tunnel(#[from] TunnelError),
-
-    #[error(transparent)]
-    Instance(#[from] InstanceError),
-
-    #[error(transparent)]
-    Internal(#[from] InternalError),
-
-    #[error(transparent)]
-    Credentials(#[from] CredentialsError),
-
-    #[error(transparent)]
-    Daemon(#[from] DaemonError),
-
-    #[error("{}", .0.message)]
-    Remote(ErrorPayload),
-
-    #[error(transparent)]
-    Cloud(Box<dyn CloudError>),
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
@@ -86,6 +59,33 @@ pub struct ErrorPayload {
     pub detail: Option<String>,
     pub operation: Option<String>,
     pub code: Option<String>,
+}
+
+#[derive(Error, Debug)]
+pub enum Error {
+    #[error(transparent)]
+    Configuration(#[from] ConfigurationError),
+
+    #[error(transparent)]
+    Tunnel(#[from] TunnelError),
+
+    #[error(transparent)]
+    Instance(#[from] InstanceError),
+
+    #[error(transparent)]
+    Internal(#[from] InternalError),
+
+    #[error(transparent)]
+    Credentials(#[from] CredentialsError),
+
+    #[error(transparent)]
+    Daemon(#[from] DaemonError),
+
+    #[error("{}", .0.message)]
+    Remote(ErrorPayload),
+
+    #[error(transparent)]
+    Cloud(Box<dyn CloudError>),
 }
 
 impl ErrorKind {

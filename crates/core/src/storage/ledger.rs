@@ -39,6 +39,17 @@ pub struct LedgerEntry {
     pub pricing: Option<PricingInfo>,
 }
 
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct LedgerData {
+    #[serde(default)]
+    entries: BTreeMap<String, LedgerEntry>,
+}
+
+#[derive(Debug)]
+pub struct Ledger {
+    store: JsonFileStore<LedgerData>,
+}
+
 impl LedgerEntry {
     pub fn build_for_launched_instance(
         instance: &InstanceInfo,
@@ -80,17 +91,6 @@ impl LedgerEntry {
         self.bytes_sent = bytes_sent;
         self.bytes_received = bytes_received;
     }
-}
-
-#[derive(Debug, Default, Serialize, Deserialize)]
-struct LedgerData {
-    #[serde(default)]
-    entries: BTreeMap<String, LedgerEntry>,
-}
-
-#[derive(Debug)]
-pub struct Ledger {
-    store: JsonFileStore<LedgerData>,
 }
 
 impl Ledger {

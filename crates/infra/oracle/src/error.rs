@@ -18,6 +18,18 @@ use crate::state::OciLifecycleState;
 
 pub type Result<T> = StdResult<T, OracleError>;
 
+#[derive(Debug, Clone)]
+pub struct ApiRequest {
+    method: Method,
+    url: String,
+}
+
+#[derive(Deserialize)]
+struct OciErrorResponse {
+    code: Option<String>,
+    message: Option<String>,
+}
+
 #[derive(Debug, Error)]
 pub enum OracleError {
     #[error("{request} rejected with HTTP {status}: {}", .message.as_deref().unwrap_or(.body.as_str()))]
@@ -104,18 +116,6 @@ pub enum OracleError {
 
     #[error(transparent)]
     Core(#[from] CoreError),
-}
-
-#[derive(Debug, Clone)]
-pub struct ApiRequest {
-    method: Method,
-    url: String,
-}
-
-#[derive(Deserialize)]
-struct OciErrorResponse {
-    code: Option<String>,
-    message: Option<String>,
 }
 
 impl ApiRequest {

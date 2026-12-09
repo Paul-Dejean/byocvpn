@@ -15,17 +15,6 @@ pub struct SpawnInstanceParams<'a> {
     pub capacity_mode: CapacityMode,
 }
 
-impl Debug for SpawnInstanceParams<'_> {
-    fn fmt(&self, formatter: &mut Formatter<'_>) -> FmtResult {
-        formatter
-            .debug_struct("SpawnInstanceParams")
-            .field("region", &self.region)
-            .field("spawn_id", &self.spawn_id)
-            .field("capacity_mode", &self.capacity_mode)
-            .finish_non_exhaustive()
-    }
-}
-
 #[derive(Debug)]
 pub struct TerminateInstanceParams<'a> {
     pub region: &'a str,
@@ -105,19 +94,6 @@ pub enum InstanceState {
     Unknown,
 }
 
-impl InstanceState {
-    pub const fn is_listed(&self) -> bool {
-        matches!(
-            self,
-            Self::Running | Self::Stopping | Self::Stopped | Self::Error
-        )
-    }
-
-    pub const fn is_gone(&self) -> bool {
-        matches!(self, Self::Terminating | Self::Terminated)
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
@@ -155,4 +131,28 @@ pub struct PricingInfo {
     pub egress_rate_per_gb: f64,
     pub storage_gb: f64,
     pub storage_rate_per_gb_month: f64,
+}
+
+impl InstanceState {
+    pub const fn is_listed(&self) -> bool {
+        matches!(
+            self,
+            Self::Running | Self::Stopping | Self::Stopped | Self::Error
+        )
+    }
+
+    pub const fn is_gone(&self) -> bool {
+        matches!(self, Self::Terminating | Self::Terminated)
+    }
+}
+
+impl Debug for SpawnInstanceParams<'_> {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> FmtResult {
+        formatter
+            .debug_struct("SpawnInstanceParams")
+            .field("region", &self.region)
+            .field("spawn_id", &self.spawn_id)
+            .field("capacity_mode", &self.capacity_mode)
+            .finish_non_exhaustive()
+    }
 }

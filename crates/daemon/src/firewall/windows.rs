@@ -23,15 +23,6 @@ pub enum FilterFamily {
     V6,
 }
 
-impl FilterFamily {
-    const fn matches(self, address: IpAddr) -> bool {
-        matches!(
-            (self, address),
-            (Self::V4, IpAddr::V4(_)) | (Self::V6, IpAddr::V6(_))
-        )
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FilterDirection {
     Outbound,
@@ -62,6 +53,15 @@ pub struct FilterSpecification {
     pub direction: FilterDirection,
     pub action: FilterAction,
     pub conditions: Vec<FilterCondition>,
+}
+
+impl FilterFamily {
+    const fn matches(self, address: IpAddr) -> bool {
+        matches!(
+            (self, address),
+            (Self::V4, IpAddr::V4(_)) | (Self::V6, IpAddr::V6(_))
+        )
+    }
 }
 
 impl FilterSpecification {

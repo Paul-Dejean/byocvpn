@@ -14,6 +14,8 @@ use tokio::{
 
 use crate::routing::dns::SystemDnsOverride;
 
+pub static TUNNEL_MANAGER: Mutex<Option<TunnelHandle>> = Mutex::new(None);
+
 pub struct TunnelHandle {
     pub shutdown: watch::Sender<()>,
     pub task: JoinHandle<()>,
@@ -28,8 +30,6 @@ pub struct TunnelHandle {
     pub instance: Option<ConnectedInstance>,
     pub connected_at: SystemTime,
 }
-
-pub static TUNNEL_MANAGER: Mutex<Option<TunnelHandle>> = Mutex::new(None);
 
 #[expect(
     clippy::map_err_ignore,
