@@ -20,6 +20,19 @@ pub enum PackageManager {
     Dnf,
 }
 
+#[derive(Serialize)]
+struct StartupScriptContext {
+    install_packages_command: &'static str,
+    wg_config: String,
+    status_server_script: &'static str,
+}
+
+#[derive(Serialize)]
+struct WireguardServerConfigContext<'a> {
+    server_private_key: &'a str,
+    client_public_key: &'a str,
+}
+
 impl PackageManager {
     const fn install_command(self) -> &'static str {
         match self {
@@ -63,17 +76,4 @@ fn render_template<Context: Serialize>(template_text: &str, context: &Context) -
     Ok(Handlebars::new()
         .render_template(template_text, context)
         .map_err(ConfigurationError::TemplateRender)?)
-}
-
-#[derive(Serialize)]
-struct StartupScriptContext {
-    install_packages_command: &'static str,
-    wg_config: String,
-    status_server_script: &'static str,
-}
-
-#[derive(Serialize)]
-struct WireguardServerConfigContext<'a> {
-    server_private_key: &'a str,
-    client_public_key: &'a str,
 }

@@ -47,6 +47,88 @@ const ADMIN_USERNAME: &str = "azureuser";
 const VM_NAME_RANDOM_LENGTH: usize = 12;
 const ADMIN_PASSWORD_RANDOM_LENGTH: usize = 16;
 
+struct VmLaunchSpec<'a> {
+    location: &'a str,
+    vm_name: &'a str,
+    nic_id: &'a str,
+    custom_data: &'a str,
+    admin_password: &'a str,
+    spawn_id: &'a str,
+    capacity_mode: CapacityMode,
+    managed_tags: HashMap<String, String>,
+}
+
+struct ManagedVm {
+    name: String,
+    location: String,
+    resource_group: String,
+    state: InstanceState,
+    instance_type: String,
+    launched_at: Option<Timestamp>,
+    spawn_id: Option<String>,
+    capacity_mode: CapacityMode,
+}
+
+impl ManagedVm {
+    fn from_response(virtual_machine: VmResponse) -> Option<Self> {
+        let launched_at = parse_creation_time(&virtual_machine);
+        let name = virtual_machine.name?;
+        let location = virtual_machine.location?;
+        let resource_group = extract_resource_group_from_id(virtual_machine.id.as_deref()?)
+            .unwrap_or("unknown")
+            .to_string();
+        let properties = virtual_machine.properties;
+
+        let state = properties
+            .as_ref()
+            .and_then(|properties| properties.provisioning_state.clone())
+            .map_or(InstanceState::Unknown, InstanceState::from);
+        let capacity_mode = read_capacity_mode(
+            properties
+                .as_ref()
+                .and_then(|properties| properties.priority.as_deref()),
+        );
+        let instance_type = properties
+            .as_ref()
+            .and_then(|properties| properties.hardware_profile.as_ref())
+            .and_then(|hardware_profile| hardware_profile.vm_size.clone())
+            .unwrap_or_default();
+        let spawn_id = virtual_machine
+            .tags
+            .as_ref()
+            .and_then(|tags| tags.get(SPAWN_ID_TAG_KEY))
+            .cloned();
+
+        Some(Self {
+            name,
+            location,
+            resource_group,
+            state,
+            instance_type,
+            launched_at,
+            spawn_id,
+            capacity_mode,
+        })
+    }
+
+    fn build_instance_info(&self, addresses: &PublicIpAddresses) -> InstanceInfo {
+        InstanceInfo {
+            id: format!("{}/{}", self.resource_group, self.name),
+            name: Some(self.name.clone()),
+            region: self.location.clone(),
+            state: self.state,
+            error_reason: None,
+            public_ip_v4: addresses.get_address(&self.resource_group, &self.name, IpVersion::V4),
+            public_ip_v6: addresses.get_address(&self.resource_group, &self.name, IpVersion::V6),
+            provider: CloudProviderName::Azure,
+            instance_type: self.instance_type.clone(),
+            launched_at: self.launched_at,
+            spawn_id: self.spawn_id.clone(),
+            capacity_mode: self.capacity_mode,
+        }
+    }
+}
+
 pub async fn spawn_instance(
     client: &AzureClient,
     region_network: &RegionNetwork,
@@ -230,17 +312,6 @@ fn build_startup_script(params: &SpawnInstanceParams<'_>) -> Result<String> {
     Ok(BASE64.encode(script.as_bytes()))
 }
 
-struct VmLaunchSpec<'a> {
-    location: &'a str,
-    vm_name: &'a str,
-    nic_id: &'a str,
-    custom_data: &'a str,
-    admin_password: &'a str,
-    spawn_id: &'a str,
-    capacity_mode: CapacityMode,
-    managed_tags: HashMap<String, String>,
-}
-
 async fn create_vm_with_size_fallback<'a>(
     client: &AzureClient,
     vm_url: &str,
@@ -406,77 +477,6 @@ fn is_managed_vm(virtual_machine: &VmResponse, namespace: &ResourceNamespace) ->
         .as_ref()
         .and_then(|tags| tags.get(MANAGED_BY_TAG_KEY))
         .is_some_and(|tag_value| tag_value == namespace.as_str())
-}
-
-struct ManagedVm {
-    name: String,
-    location: String,
-    resource_group: String,
-    state: InstanceState,
-    instance_type: String,
-    launched_at: Option<Timestamp>,
-    spawn_id: Option<String>,
-    capacity_mode: CapacityMode,
-}
-
-impl ManagedVm {
-    fn from_response(virtual_machine: VmResponse) -> Option<Self> {
-        let launched_at = parse_creation_time(&virtual_machine);
-        let name = virtual_machine.name?;
-        let location = virtual_machine.location?;
-        let resource_group = extract_resource_group_from_id(virtual_machine.id.as_deref()?)
-            .unwrap_or("unknown")
-            .to_string();
-        let properties = virtual_machine.properties;
-
-        let state = properties
-            .as_ref()
-            .and_then(|properties| properties.provisioning_state.clone())
-            .map_or(InstanceState::Unknown, InstanceState::from);
-        let capacity_mode = read_capacity_mode(
-            properties
-                .as_ref()
-                .and_then(|properties| properties.priority.as_deref()),
-        );
-        let instance_type = properties
-            .as_ref()
-            .and_then(|properties| properties.hardware_profile.as_ref())
-            .and_then(|hardware_profile| hardware_profile.vm_size.clone())
-            .unwrap_or_default();
-        let spawn_id = virtual_machine
-            .tags
-            .as_ref()
-            .and_then(|tags| tags.get(SPAWN_ID_TAG_KEY))
-            .cloned();
-
-        Some(Self {
-            name,
-            location,
-            resource_group,
-            state,
-            instance_type,
-            launched_at,
-            spawn_id,
-            capacity_mode,
-        })
-    }
-
-    fn build_instance_info(&self, addresses: &PublicIpAddresses) -> InstanceInfo {
-        InstanceInfo {
-            id: format!("{}/{}", self.resource_group, self.name),
-            name: Some(self.name.clone()),
-            region: self.location.clone(),
-            state: self.state,
-            error_reason: None,
-            public_ip_v4: addresses.get_address(&self.resource_group, &self.name, IpVersion::V4),
-            public_ip_v6: addresses.get_address(&self.resource_group, &self.name, IpVersion::V6),
-            provider: CloudProviderName::Azure,
-            instance_type: self.instance_type.clone(),
-            launched_at: self.launched_at,
-            spawn_id: self.spawn_id.clone(),
-            capacity_mode: self.capacity_mode,
-        }
-    }
 }
 
 fn read_capacity_mode(priority: Option<&str>) -> CapacityMode {

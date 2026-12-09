@@ -66,16 +66,16 @@ struct FilterEngine {
     handle: HANDLE,
 }
 
+struct ApplicationIdentifier {
+    blob: *mut FWP_BYTE_BLOB,
+}
+
 unsafe impl Send for FilterEngine {}
 
 impl Drop for FilterEngine {
     fn drop(&mut self) {
         let _close_code = unsafe { FwpmEngineClose0(self.handle) };
     }
-}
-
-struct ApplicationIdentifier {
-    blob: *mut FWP_BYTE_BLOB,
 }
 
 impl Drop for ApplicationIdentifier {

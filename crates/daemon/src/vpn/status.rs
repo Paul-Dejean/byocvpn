@@ -7,7 +7,8 @@ use byocvpn_core::{
 use tokio::sync::RwLock;
 
 use crate::{
-    firewall::IS_ENFORCED, tunnel_manager::lock_tunnel_manager, vpn::protection::is_session_blocked,
+    firewall::IS_ENFORCED,
+    vpn::{protection::is_session_blocked, tunnel_manager::lock_tunnel_manager},
 };
 
 struct TunnelSnapshot {

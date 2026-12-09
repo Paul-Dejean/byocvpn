@@ -26,16 +26,6 @@ pub struct NotificationSettings {
     pub notification_unit: DurationUnit,
 }
 
-impl Default for NotificationSettings {
-    fn default() -> Self {
-        Self {
-            notification_enabled: false,
-            notification_threshold_minutes: DEFAULT_NOTIFICATION_THRESHOLD_MINUTES,
-            notification_unit: DurationUnit::Minutes,
-        }
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Copy)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
@@ -44,16 +34,6 @@ pub struct AutoTerminateSettings {
     #[cfg_attr(feature = "specta", specta(type = u32))]
     pub auto_terminate_threshold_minutes: u64,
     pub auto_terminate_unit: DurationUnit,
-}
-
-impl Default for AutoTerminateSettings {
-    fn default() -> Self {
-        Self {
-            auto_terminate_enabled: false,
-            auto_terminate_threshold_minutes: DEFAULT_AUTO_TERMINATE_THRESHOLD_MINUTES,
-            auto_terminate_unit: DurationUnit::Hours,
-        }
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -67,19 +47,6 @@ pub struct UiPreferences {
     pub disconnect_reminder_dismissal_count: u32,
     pub update_check_enabled: bool,
     pub dismissed_update_version: Option<String>,
-}
-
-impl Default for UiPreferences {
-    fn default() -> Self {
-        Self {
-            favorite_regions: BTreeMap::new(),
-            last_deploy_provider: None,
-            spot_preferred: false,
-            disconnect_reminder_dismissal_count: 0,
-            update_check_enabled: DEFAULT_UPDATE_CHECK_ENABLED,
-            dismissed_update_version: None,
-        }
-    }
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -126,5 +93,38 @@ impl Settings {
 
     pub fn save_ui_preferences(&self, preferences: UiPreferences) {
         self.store.modify(|data| data.ui_preferences = preferences);
+    }
+}
+
+impl Default for NotificationSettings {
+    fn default() -> Self {
+        Self {
+            notification_enabled: false,
+            notification_threshold_minutes: DEFAULT_NOTIFICATION_THRESHOLD_MINUTES,
+            notification_unit: DurationUnit::Minutes,
+        }
+    }
+}
+
+impl Default for AutoTerminateSettings {
+    fn default() -> Self {
+        Self {
+            auto_terminate_enabled: false,
+            auto_terminate_threshold_minutes: DEFAULT_AUTO_TERMINATE_THRESHOLD_MINUTES,
+            auto_terminate_unit: DurationUnit::Hours,
+        }
+    }
+}
+
+impl Default for UiPreferences {
+    fn default() -> Self {
+        Self {
+            favorite_regions: BTreeMap::new(),
+            last_deploy_provider: None,
+            spot_preferred: false,
+            disconnect_reminder_dismissal_count: 0,
+            update_check_enabled: DEFAULT_UPDATE_CHECK_ENABLED,
+            dismissed_update_version: None,
+        }
     }
 }

@@ -11,7 +11,7 @@ use tokio::{
 };
 use tracing::{debug, warn};
 
-use crate::tunnel_manager::TUNNEL_MANAGER;
+use crate::vpn::tunnel_manager::TUNNEL_MANAGER;
 
 pub async fn get_current_metrics() -> Option<TunnelMetrics> {
     let shared_metrics = {

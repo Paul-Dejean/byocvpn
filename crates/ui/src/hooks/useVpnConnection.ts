@@ -57,13 +57,7 @@ export function useVpnConnection() {
       }
     }
 
-    const result = await commands.connect(
-      selectedInstance.id,
-      selectedInstance.region,
-      selectedInstance.provider,
-      selectedInstance.publicIpV4 || null,
-      selectedInstance.publicIpV6 || null,
-    );
+    const result = await commands.connect(selectedInstance);
     setIsConnecting(false);
     if (result.status === "error") {
       setError(result.error);
@@ -75,19 +69,12 @@ export function useVpnConnection() {
   };
 
   const reconnectToVpn = async () => {
-    const droppedInstance = vpnStatus.instance;
-    if (!droppedInstance) return;
+    if (!vpnStatus.instance) return;
 
     setIsConnecting(true);
     setError(null);
 
-    const result = await commands.connect(
-      droppedInstance.instanceId,
-      droppedInstance.region,
-      droppedInstance.provider,
-      droppedInstance.publicIpV4,
-      droppedInstance.publicIpV6,
-    );
+    const result = await commands.reconnect();
     setIsConnecting(false);
     if (result.status === "error") {
       setError(result.error);

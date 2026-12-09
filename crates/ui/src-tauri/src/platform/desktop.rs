@@ -1,3 +1,5 @@
+mod tray;
+mod vpn_status;
 use std::{env, error::Error as StdError, result::Result as StdResult};
 
 use byocvpn_app::open_app_context;
@@ -9,13 +11,10 @@ use byocvpn_core::{
 };
 use tauri::{App, AppHandle, Builder, Manager, RunEvent, Window, WindowEvent, Wry};
 use tracing::warn;
+pub use vpn_status::{start_status_stream, start_status_subscription, stop_status_stream};
 
 #[cfg(target_os = "macos")]
 use crate::platform::notifications::request_permission_for_enabled_notifications;
-
-mod tray;
-mod vpn_status;
-pub use vpn_status::{start_status_stream, start_status_subscription, stop_status_stream};
 
 pub fn prepare_environment() {
     unsafe {

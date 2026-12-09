@@ -7,3 +7,16 @@ allow-renamed-params-for = [
 ]
 
 too-many-lines-threshold = 60
+
+source-item-ordering = ["module"]
+module-items-ordered-within-groupings = "none"
+module-item-order-groupings = [
+    ["modules", ["extern_crate", "mod", "foreign_mod"]],
+    ["use", ["use"]],
+    ["macros", ["macro"]],
+    ["global_asm", ["global_asm"]],
+    ["constants", ["static", "const", "ty_alias"]],
+    ["types", ["enum", "struct", "union", "trait", "trait_alias"]],
+    ["impls", ["impl"]],
+    ["functions", ["fn", "test_binder_constraints"]],
+]

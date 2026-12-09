@@ -22,7 +22,6 @@ use crate::{
         route_table::system_route_table,
         routes::add_vpn_routes,
     },
-    tunnel_manager::{TunnelHandle, lock_tunnel_manager},
     vpn::{
         disconnect::{stop_tunnel_tasks, tear_down_tunnel},
         metrics::spawn_metrics_task,
@@ -30,6 +29,7 @@ use crate::{
         route_monitor::spawn_route_monitor_task,
         session::{self, PersistedSession},
         tunnel_device::{connect_udp_socket, setup_tun_device},
+        tunnel_manager::{TunnelHandle, lock_tunnel_manager},
     },
 };
 

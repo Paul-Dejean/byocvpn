@@ -356,15 +356,6 @@ pub struct ResourceSku {
     pub restrictions: Vec<ResourceSkuRestriction>,
 }
 
-impl ResourceSku {
-    pub fn find_capability(&self, capability_name: &str) -> Option<&str> {
-        self.capabilities
-            .iter()
-            .find(|capability| capability.name == capability_name)
-            .map(|capability| capability.value.as_str())
-    }
-}
-
 #[derive(Deserialize)]
 pub struct ResourceSkuCapability {
     pub name: String,
@@ -375,4 +366,13 @@ pub struct ResourceSkuCapability {
 pub struct ResourceSkuRestriction {
     #[serde(rename = "type")]
     pub restriction_type: Option<String>,
+}
+
+impl ResourceSku {
+    pub fn find_capability(&self, capability_name: &str) -> Option<&str> {
+        self.capabilities
+            .iter()
+            .find(|capability| capability.name == capability_name)
+            .map(|capability| capability.value.as_str())
+    }
 }

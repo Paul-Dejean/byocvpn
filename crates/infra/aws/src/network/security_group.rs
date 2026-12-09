@@ -14,6 +14,52 @@ use crate::{
 const SECURITY_GROUP_NAME_SUFFIX: &str = "security-group";
 const SECURITY_GROUP_DESCRIPTION: &str = "BYOC VPN server";
 
+#[derive(PartialEq, Eq, Hash, Clone)]
+struct IngressRule {
+    protocol: String,
+    port: i32,
+    cidr: String,
+}
+
+impl IngressRule {
+    fn from_ip_permission(permission: &IpPermission) -> Vec<Self> {
+        let protocol = permission.ip_protocol().unwrap_or_default().to_string();
+        let port = permission.from_port().unwrap_or(0);
+        let ipv4_cidrs = permission
+            .ip_ranges()
+            .iter()
+            .filter_map(|range| range.cidr_ip());
+        let ipv6_cidrs = permission
+            .ipv6_ranges()
+            .iter()
+            .filter_map(|range| range.cidr_ipv6());
+        ipv4_cidrs
+            .chain(ipv6_cidrs)
+            .map(|cidr| Self {
+                protocol: protocol.clone(),
+                port,
+                cidr: cidr.to_string(),
+            })
+            .collect()
+    }
+
+    fn build_ip_permission(&self) -> IpPermission {
+        let builder = IpPermission::builder()
+            .ip_protocol(&self.protocol)
+            .from_port(self.port)
+            .to_port(self.port);
+        if self.cidr.contains(':') {
+            builder
+                .ipv6_ranges(Ipv6Range::builder().cidr_ipv6(&self.cidr).build())
+                .build()
+        } else {
+            builder
+                .ip_ranges(IpRange::builder().cidr_ip(&self.cidr).build())
+                .build()
+        }
+    }
+}
+
 pub async fn ensure_security_group(client: &AwsClient, vpc_id: &str) -> Result<String> {
     if let Some(security_group_id) = get_security_group_in_vpc(client, vpc_id).await? {
         reconcile_ingress_rules(client, &security_group_id).await?;
@@ -163,50 +209,4 @@ fn build_desired_ingress_rules() -> HashSet<IngressRule> {
         cidr: cidr.to_string(),
     })
     .collect()
-}
-
-#[derive(PartialEq, Eq, Hash, Clone)]
-struct IngressRule {
-    protocol: String,
-    port: i32,
-    cidr: String,
-}
-
-impl IngressRule {
-    fn from_ip_permission(permission: &IpPermission) -> Vec<Self> {
-        let protocol = permission.ip_protocol().unwrap_or_default().to_string();
-        let port = permission.from_port().unwrap_or(0);
-        let ipv4_cidrs = permission
-            .ip_ranges()
-            .iter()
-            .filter_map(|range| range.cidr_ip());
-        let ipv6_cidrs = permission
-            .ipv6_ranges()
-            .iter()
-            .filter_map(|range| range.cidr_ipv6());
-        ipv4_cidrs
-            .chain(ipv6_cidrs)
-            .map(|cidr| Self {
-                protocol: protocol.clone(),
-                port,
-                cidr: cidr.to_string(),
-            })
-            .collect()
-    }
-
-    fn build_ip_permission(&self) -> IpPermission {
-        let builder = IpPermission::builder()
-            .ip_protocol(&self.protocol)
-            .from_port(self.port)
-            .to_port(self.port);
-        if self.cidr.contains(':') {
-            builder
-                .ipv6_ranges(Ipv6Range::builder().cidr_ipv6(&self.cidr).build())
-                .build()
-        } else {
-            builder
-                .ip_ranges(IpRange::builder().cidr_ip(&self.cidr).build())
-                .build()
-        }
-    }
 }

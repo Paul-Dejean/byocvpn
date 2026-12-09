@@ -3,14 +3,6 @@ use std::collections::HashMap;
 use serde::de::IgnoredAny;
 use tracing::{debug, info, warn};
 
-const DELETE_WITH_PARENT_OPTION: &str = "Delete";
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum NetworkLifetime {
-    RemovedByTermination,
-    DeletedWithVm,
-}
-
 use crate::{
     arm_resource::{API_VERSION_NETWORK, ArmResource, IpVersion, build_resource_group_name},
     client::AzureClient,
@@ -22,6 +14,39 @@ use crate::{
     },
     resource_operations::{delete_resource, get_existing, put_and_wait},
 };
+
+const DELETE_WITH_PARENT_OPTION: &str = "Delete";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NetworkLifetime {
+    RemovedByTermination,
+    DeletedWithVm,
+}
+
+#[derive(Default)]
+pub struct PublicIpAddresses {
+    addresses_by_resource_name: HashMap<String, String>,
+}
+
+pub struct NicSpec<'a> {
+    pub location: &'a str,
+    pub vm_name: &'a str,
+    pub subnet_id: &'a str,
+    pub public_ipv4_id: &'a str,
+    pub public_ipv6_id: &'a str,
+    pub network_security_group_id: &'a str,
+    pub lifetime: NetworkLifetime,
+}
+
+impl PublicIpAddresses {
+    pub fn get_address(&self, resource_group: &str, vm_name: &str, version: IpVersion) -> String {
+        let resource = ArmResource::public_ip(resource_group, vm_name, version);
+        self.addresses_by_resource_name
+            .get(resource.get_name())
+            .cloned()
+            .unwrap_or_default()
+    }
+}
 
 pub async fn ensure_public_ip(
     client: &AzureClient,
@@ -77,21 +102,6 @@ pub async fn get_public_ip_address(
         .unwrap_or_default())
 }
 
-#[derive(Default)]
-pub struct PublicIpAddresses {
-    addresses_by_resource_name: HashMap<String, String>,
-}
-
-impl PublicIpAddresses {
-    pub fn get_address(&self, resource_group: &str, vm_name: &str, version: IpVersion) -> String {
-        let resource = ArmResource::public_ip(resource_group, vm_name, version);
-        self.addresses_by_resource_name
-            .get(resource.get_name())
-            .cloned()
-            .unwrap_or_default()
-    }
-}
-
 pub async fn list_public_ip_addresses(
     client: &AzureClient,
     resource_group: &str,
@@ -114,16 +124,6 @@ pub async fn list_public_ip_addresses(
     Ok(PublicIpAddresses {
         addresses_by_resource_name,
     })
-}
-
-pub struct NicSpec<'a> {
-    pub location: &'a str,
-    pub vm_name: &'a str,
-    pub subnet_id: &'a str,
-    pub public_ipv4_id: &'a str,
-    pub public_ipv6_id: &'a str,
-    pub network_security_group_id: &'a str,
-    pub lifetime: NetworkLifetime,
 }
 
 pub async fn create_nic(client: &AzureClient, nic_spec: &NicSpec<'_>) -> Result<String> {

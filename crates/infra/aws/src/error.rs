@@ -32,6 +32,18 @@ use byocvpn_core::{
 use thiserror::Error;
 use tracing::debug;
 
+macro_rules! convert_operation_errors {
+    ($($error_type:ty => $operation:literal),+ $(,)?) => {
+        $(
+            impl From<SdkError<$error_type>> for AwsError {
+                fn from(sdk_error: SdkError<$error_type>) -> Self {
+                    convert_sdk_error($operation, sdk_error)
+                }
+            }
+        )+
+    };
+}
+
 pub type Result<T> = StdResult<T, AwsError>;
 
 #[derive(Debug, Error)]
@@ -158,18 +170,6 @@ impl From<WaitUntilInstanceRunningError> for AwsError {
     fn from(error: WaitUntilInstanceRunningError) -> Self {
         Self::InstanceNotRunning(Box::new(error))
     }
-}
-
-macro_rules! convert_operation_errors {
-    ($($error_type:ty => $operation:literal),+ $(,)?) => {
-        $(
-            impl From<SdkError<$error_type>> for AwsError {
-                fn from(sdk_error: SdkError<$error_type>) -> Self {
-                    convert_sdk_error($operation, sdk_error)
-                }
-            }
-        )+
-    };
 }
 
 convert_operation_errors! {

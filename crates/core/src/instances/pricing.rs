@@ -20,65 +20,6 @@ const ON_DEMAND_PRICING_CACHE_MAX_AGE_HOURS: i64 = 24 * 7;
 const SPOT_PRICING_CACHE_MAX_AGE_HOURS: i64 = 1;
 const FAILED_LOOKUP_RETRY_INTERVAL: Duration = Duration::from_hours(1);
 
-pub async fn resolve_instance_pricing(
-    context: &AppContext,
-    provider_name: CloudProviderName,
-    region: &str,
-    instance_type: &str,
-    capacity_mode: CapacityMode,
-) -> Result<PricingInfo> {
-    let cache_key = build_cache_key(provider_name, region, instance_type, capacity_mode);
-    if let Some(pricing) = context
-        .pricing_cache
-        .get_fresh(&cache_key, select_cache_max_age(capacity_mode))
-    {
-        return Ok(pricing);
-    }
-    let provider = context.providers.create(provider_name).await?;
-    let pricing = provider
-        .fetch_pricing(region, instance_type, capacity_mode)
-        .await?;
-    context.pricing_cache.insert(cache_key, &pricing);
-    Ok(pricing)
-}
-
-pub async fn list_ledger_entries_with_pricing(context: &AppContext) -> Vec<LedgerEntry> {
-    let mut entries = context.ledger.all_entries();
-    for entry in &mut entries {
-        if entry.pricing.is_some() {
-            continue;
-        }
-        let lookup_key = build_cache_key(
-            entry.provider,
-            &entry.region,
-            &entry.instance_type,
-            entry.capacity_mode,
-        );
-        if context.pricing_cache.has_recently_failed(&lookup_key) {
-            continue;
-        }
-        match resolve_instance_pricing(
-            context,
-            entry.provider,
-            &entry.region,
-            &entry.instance_type,
-            entry.capacity_mode,
-        )
-        .await
-        {
-            Ok(pricing) => {
-                context.ledger.set_pricing(&entry.instance_id, pricing);
-                entry.pricing = Some(pricing);
-            }
-            Err(error) => {
-                warn!(instance_id = %entry.instance_id, %error, "pricing not recorded for ledger entry");
-                context.pricing_cache.record_failure(lookup_key);
-            }
-        }
-    }
-    entries
-}
-
 #[derive(Debug)]
 pub struct PricingCache {
     store: JsonFileStore<PricingCacheData>,
@@ -144,6 +85,65 @@ impl PricingCache {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
     }
+}
+
+pub async fn resolve_instance_pricing(
+    context: &AppContext,
+    provider_name: CloudProviderName,
+    region: &str,
+    instance_type: &str,
+    capacity_mode: CapacityMode,
+) -> Result<PricingInfo> {
+    let cache_key = build_cache_key(provider_name, region, instance_type, capacity_mode);
+    if let Some(pricing) = context
+        .pricing_cache
+        .get_fresh(&cache_key, select_cache_max_age(capacity_mode))
+    {
+        return Ok(pricing);
+    }
+    let provider = context.providers.create(provider_name).await?;
+    let pricing = provider
+        .fetch_pricing(region, instance_type, capacity_mode)
+        .await?;
+    context.pricing_cache.insert(cache_key, &pricing);
+    Ok(pricing)
+}
+
+pub async fn list_ledger_entries_with_pricing(context: &AppContext) -> Vec<LedgerEntry> {
+    let mut entries = context.ledger.all_entries();
+    for entry in &mut entries {
+        if entry.pricing.is_some() {
+            continue;
+        }
+        let lookup_key = build_cache_key(
+            entry.provider,
+            &entry.region,
+            &entry.instance_type,
+            entry.capacity_mode,
+        );
+        if context.pricing_cache.has_recently_failed(&lookup_key) {
+            continue;
+        }
+        match resolve_instance_pricing(
+            context,
+            entry.provider,
+            &entry.region,
+            &entry.instance_type,
+            entry.capacity_mode,
+        )
+        .await
+        {
+            Ok(pricing) => {
+                context.ledger.set_pricing(&entry.instance_id, pricing);
+                entry.pricing = Some(pricing);
+            }
+            Err(error) => {
+                warn!(instance_id = %entry.instance_id, %error, "pricing not recorded for ledger entry");
+                context.pricing_cache.record_failure(lookup_key);
+            }
+        }
+    }
+    entries
 }
 
 fn build_cache_key(

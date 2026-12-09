@@ -57,15 +57,6 @@ pub trait DaemonClient: Send + Sync {
     async fn is_daemon_running(&self) -> bool;
 }
 
-pub async fn fetch_vpn_status(client: &dyn DaemonClient) -> Result<VpnStatus> {
-    if !client.is_daemon_running().await {
-        return Ok(VpnStatus::disconnected());
-    }
-
-    let response = client.send_command(DaemonCommand::Status).await?;
-    Ok(serde_json::from_value(response)?)
-}
-
 #[derive(Debug, Clone, Copy)]
 pub struct IpcDaemonClient;
 
@@ -81,6 +72,15 @@ impl DaemonClient for IpcDaemonClient {
     async fn is_daemon_running(&self) -> bool {
         is_daemon_answering(&socket_path(), HEALTH_CHECK_TIMEOUT).await
     }
+}
+
+pub async fn fetch_vpn_status(client: &dyn DaemonClient) -> Result<VpnStatus> {
+    if !client.is_daemon_running().await {
+        return Ok(VpnStatus::disconnected());
+    }
+
+    let response = client.send_command(DaemonCommand::Status).await?;
+    Ok(serde_json::from_value(response)?)
 }
 
 pub async fn request_daemon(

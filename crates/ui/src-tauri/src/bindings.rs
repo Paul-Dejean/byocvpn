@@ -34,6 +34,7 @@ fn build_specta_commands() -> Commands<Wry> {
         provider_setup::enable_region,
         provider_setup::get_regions,
         vpn::connect,
+        vpn::reconnect,
         vpn::disconnect,
         vpn::get_vpn_status,
         vpn::subscribe_to_vpn_status,

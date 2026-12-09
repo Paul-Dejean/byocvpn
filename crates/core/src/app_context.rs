@@ -20,12 +20,6 @@ use crate::{
     },
 };
 
-impl Debug for AppContext {
-    fn fmt(&self, formatter: &mut Formatter<'_>) -> FmtResult {
-        formatter.debug_struct("AppContext").finish_non_exhaustive()
-    }
-}
-
 pub struct AppContext {
     pub ledger: Ledger,
     pub settings: Settings,
@@ -70,5 +64,11 @@ impl AppContext {
             readiness_probe,
             data_directory,
         })
+    }
+}
+
+impl Debug for AppContext {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> FmtResult {
+        formatter.debug_struct("AppContext").finish_non_exhaustive()
     }
 }

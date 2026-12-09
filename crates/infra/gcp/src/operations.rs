@@ -9,6 +9,17 @@ use crate::{
     error::{GcpError, LabelOperation, Result},
 };
 
+#[derive(Deserialize)]
+struct ServiceUsageOperation {
+    done: Option<bool>,
+    error: Option<ServiceUsageOperationError>,
+}
+
+#[derive(Deserialize)]
+struct ServiceUsageOperationError {
+    message: Option<String>,
+}
+
 pub async fn await_compute_operation<OperationPoller>(
     operation_name: &'static str,
     poller: OperationPoller,
@@ -46,15 +57,4 @@ pub async fn wait_for_service_usage_operation(
         |error| matches!(error, GcpError::ServiceUsageOperationTimedOut { .. }),
     )
     .await
-}
-
-#[derive(Deserialize)]
-struct ServiceUsageOperation {
-    done: Option<bool>,
-    error: Option<ServiceUsageOperationError>,
-}
-
-#[derive(Deserialize)]
-struct ServiceUsageOperationError {
-    message: Option<String>,
 }

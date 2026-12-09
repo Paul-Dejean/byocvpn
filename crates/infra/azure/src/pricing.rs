@@ -29,6 +29,27 @@ const WINDOWS_PRODUCT_MARKER: &str = "Windows";
 const CLOUD_SERVICES_PRODUCT_MARKER: &str = "Cloud Services";
 const VM_SIZES_PER_PRICE_QUERY: usize = 12;
 
+#[derive(Deserialize)]
+struct RetailPricesPage {
+    #[serde(rename = "Items", default)]
+    items: Vec<RetailPriceItem>,
+    #[serde(rename = "NextPageLink", default)]
+    next_page_link: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RetailPriceItem {
+    retail_price: f64,
+    product_name: String,
+    sku_name: String,
+    unit_of_measure: String,
+    #[serde(default)]
+    arm_sku_name: String,
+    #[serde(default)]
+    tier_minimum_units: f64,
+}
+
 pub async fn fetch_pricing(
     retail_prices_url: &str,
     region: &str,
@@ -215,27 +236,6 @@ async fn fetch_retail_prices_page(
         .await
         .map_err(|source| request.transport(source))?;
     from_str(&body).map_err(|source| request.invalid_json(source))
-}
-
-#[derive(Deserialize)]
-struct RetailPricesPage {
-    #[serde(rename = "Items", default)]
-    items: Vec<RetailPriceItem>,
-    #[serde(rename = "NextPageLink", default)]
-    next_page_link: Option<String>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct RetailPriceItem {
-    retail_price: f64,
-    product_name: String,
-    sku_name: String,
-    unit_of_measure: String,
-    #[serde(default)]
-    arm_sku_name: String,
-    #[serde(default)]
-    tier_minimum_units: f64,
 }
 
 #[cfg(test)]

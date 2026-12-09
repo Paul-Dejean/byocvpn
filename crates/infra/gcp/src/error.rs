@@ -25,6 +25,34 @@ const MISSING_REASON: &str = "the cloud gave no reason";
 
 pub type Result<T, E = GcpError> = StdResult<T, E>;
 
+#[derive(Debug, Clone)]
+pub struct ApiRequest {
+    method: Method,
+    url: String,
+}
+
+pub trait LabelOperation<T> {
+    fn label_operation(self, operation: &'static str) -> Result<T>;
+}
+
+#[derive(Deserialize)]
+struct GcpErrorResponse {
+    error: Option<GcpErrorBody>,
+}
+
+#[derive(Deserialize)]
+struct GcpErrorBody {
+    message: Option<String>,
+    status: Option<String>,
+    #[serde(default)]
+    errors: Vec<GcpErrorDetail>,
+}
+
+#[derive(Deserialize)]
+struct GcpErrorDetail {
+    reason: Option<String>,
+}
+
 #[derive(Debug, Error)]
 pub enum GcpError {
     #[error("{operation} failed")]
@@ -122,12 +150,6 @@ pub enum GcpError {
     Core(#[from] CoreError),
 }
 
-#[derive(Debug, Clone)]
-pub struct ApiRequest {
-    method: Method,
-    url: String,
-}
-
 impl GcpError {
     pub fn client_build(client_name: &'static str) -> impl FnOnce(ClientBuilderError) -> Self {
         move |source| Self::ClientBuild {
@@ -201,10 +223,6 @@ impl ApiRequest {
             source,
         }
     }
-}
-
-pub trait LabelOperation<T> {
-    fn label_operation(self, operation: &'static str) -> Result<T>;
 }
 
 impl<T> LabelOperation<T> for Result<T, SdkError> {
@@ -390,22 +408,4 @@ const fn map_rpc_code_to_http_status(code: Code) -> u16 {
         Code::DeadlineExceeded => 504,
         _ => INTERNAL_SERVER_ERROR_STATUS,
     }
-}
-
-#[derive(Deserialize)]
-struct GcpErrorResponse {
-    error: Option<GcpErrorBody>,
-}
-
-#[derive(Deserialize)]
-struct GcpErrorBody {
-    message: Option<String>,
-    status: Option<String>,
-    #[serde(default)]
-    errors: Vec<GcpErrorDetail>,
-}
-
-#[derive(Deserialize)]
-struct GcpErrorDetail {
-    reason: Option<String>,
 }

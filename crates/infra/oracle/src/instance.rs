@@ -30,6 +30,12 @@ const INSTANCE_NAME_SUFFIX: &str = "server";
 const INSTANCE_RUNNING_POLL_POLICY: RetryPolicy = RetryPolicy::fixed(36, Duration::from_secs(5));
 const MAX_CONSECUTIVE_LOOKUP_FAILURES: u32 = 6;
 
+enum InstanceWaitError {
+    NotRunningYet,
+    LookupFailed(OracleError),
+    Terminal(OracleError),
+}
+
 pub async fn spawn_instance(
     client: &OciClient,
     region_network: &RegionNetwork,
@@ -154,12 +160,6 @@ async fn get_instance(client: &OciClient, instance_ocid: &str) -> Result<Instanc
     client
         .get(&client.build_core_url(&format!("/instances/{instance_ocid}")))
         .await
-}
-
-enum InstanceWaitError {
-    NotRunningYet,
-    LookupFailed(OracleError),
-    Terminal(OracleError),
 }
 
 async fn wait_until_running(client: &OciClient, instance_ocid: &str) -> Result<()> {

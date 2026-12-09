@@ -2,20 +2,45 @@ use tracing::debug;
 
 use crate::{
     app_context::AppContext,
-    cloud_provider::CloudProviderName,
+    cloud_provider::{CloudProviderName, InstanceInfo},
     daemon::client::{DaemonClient, DaemonCommand, VpnConnectParams, fetch_vpn_status},
     error::{DaemonError, Result},
     storage::data_directory::locate_wireguard_config_file,
+    tunnel::ConnectedInstance,
     wireguard_config::parse_wireguard_config,
 };
 
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConnectTarget {
     pub provider: CloudProviderName,
     pub region: String,
     pub instance_id: String,
     pub public_ip_v4: Option<String>,
     pub public_ip_v6: Option<String>,
+}
+
+impl ConnectTarget {
+    pub fn for_instance(instance: &InstanceInfo) -> Self {
+        Self {
+            provider: instance.provider,
+            region: instance.region.clone(),
+            instance_id: instance.id.clone(),
+            public_ip_v4: read_address_if_present(&instance.public_ip_v4),
+            public_ip_v6: read_address_if_present(&instance.public_ip_v6),
+        }
+    }
+}
+
+impl From<ConnectedInstance> for ConnectTarget {
+    fn from(connected_instance: ConnectedInstance) -> Self {
+        Self {
+            provider: connected_instance.provider,
+            region: connected_instance.region,
+            instance_id: connected_instance.instance_id,
+            public_ip_v4: connected_instance.public_ip_v4,
+            public_ip_v6: connected_instance.public_ip_v6,
+        }
+    }
 }
 
 pub async fn connect(context: &AppContext, target: ConnectTarget) -> Result<()> {
@@ -49,6 +74,12 @@ pub async fn connect(context: &AppContext, target: ConnectTarget) -> Result<()> 
         .await?;
     debug!("daemon response: {response}");
     Ok(())
+}
+
+pub async fn reconnect(context: &AppContext) -> Result<()> {
+    let status = fetch_vpn_status(context.daemon_client.as_ref()).await?;
+    let dropped_instance = status.instance.ok_or(DaemonError::NoSessionToReconnect)?;
+    connect(context, dropped_instance.into()).await
 }
 
 pub async fn disconnect(daemon_client: &dyn DaemonClient) -> Result<()> {
@@ -88,6 +119,10 @@ async fn reject_if_already_connected(daemon_client: &dyn DaemonClient) -> Result
         .into()),
         None => Ok(()),
     }
+}
+
+fn read_address_if_present(address: &str) -> Option<String> {
+    (!address.is_empty()).then(|| address.to_string())
 }
 
 #[cfg(test)]

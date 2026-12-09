@@ -21,6 +21,49 @@ pub trait InstanceMonitorObserver: Send + Sync {
     fn on_auto_terminated(&self, entry: &LedgerEntry, notifications_enabled: bool);
 }
 
+#[derive(Default, Debug)]
+pub struct UptimeNoticeTracker {
+    last_notified_at: Mutex<HashMap<String, Timestamp>>,
+}
+
+enum ConnectionState {
+    Unknown,
+    Disconnected,
+    ConnectedTo(String),
+}
+
+impl UptimeNoticeTracker {
+    pub fn select_due(
+        &self,
+        entries: &[LedgerEntry],
+        threshold: Duration,
+        now: Timestamp,
+    ) -> Vec<(LedgerEntry, Duration)> {
+        let mut last_notified_at = self
+            .last_notified_at
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+
+        entries
+            .iter()
+            .filter_map(|entry| {
+                let running_for = elapsed_between(entry.launched_at, now);
+                if running_for < threshold {
+                    return None;
+                }
+                let is_due = last_notified_at
+                    .get(&entry.instance_id)
+                    .is_none_or(|last| elapsed_between(*last, now) >= threshold);
+                if !is_due {
+                    return None;
+                }
+                last_notified_at.insert(entry.instance_id.clone(), now);
+                Some((entry.clone(), running_for))
+            })
+            .collect()
+    }
+}
+
 pub async fn run_monitor_tick(
     context: &AppContext,
     daemon_client: &dyn DaemonClient,
@@ -135,49 +178,6 @@ pub fn select_idle_expired<'a>(
                 .is_some_and(|idle_since| now.duration_since(idle_since) >= threshold)
         })
         .collect()
-}
-
-#[derive(Default, Debug)]
-pub struct UptimeNoticeTracker {
-    last_notified_at: Mutex<HashMap<String, Timestamp>>,
-}
-
-impl UptimeNoticeTracker {
-    pub fn select_due(
-        &self,
-        entries: &[LedgerEntry],
-        threshold: Duration,
-        now: Timestamp,
-    ) -> Vec<(LedgerEntry, Duration)> {
-        let mut last_notified_at = self
-            .last_notified_at
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-
-        entries
-            .iter()
-            .filter_map(|entry| {
-                let running_for = elapsed_between(entry.launched_at, now);
-                if running_for < threshold {
-                    return None;
-                }
-                let is_due = last_notified_at
-                    .get(&entry.instance_id)
-                    .is_none_or(|last| elapsed_between(*last, now) >= threshold);
-                if !is_due {
-                    return None;
-                }
-                last_notified_at.insert(entry.instance_id.clone(), now);
-                Some((entry.clone(), running_for))
-            })
-            .collect()
-    }
-}
-
-enum ConnectionState {
-    Unknown,
-    Disconnected,
-    ConnectedTo(String),
 }
 
 async fn fetch_connection_state(daemon_client: &dyn DaemonClient) -> ConnectionState {

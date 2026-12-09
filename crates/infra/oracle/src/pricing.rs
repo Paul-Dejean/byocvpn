@@ -60,6 +60,33 @@ struct ShapeParts {
     memory: &'static str,
 }
 
+#[derive(Deserialize)]
+struct PriceListPage {
+    #[serde(default)]
+    items: Vec<PriceListProduct>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PriceListProduct {
+    #[serde(default)]
+    currency_code_localizations: Vec<CurrencyLocalization>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CurrencyLocalization {
+    currency_code: String,
+    #[serde(default)]
+    prices: Vec<PriceListPrice>,
+}
+
+#[derive(Deserialize)]
+struct PriceListPrice {
+    model: String,
+    value: f64,
+}
+
 pub async fn fetch_pricing(
     endpoints: &OracleEndpoints,
     region: &str,
@@ -148,31 +175,4 @@ async fn fetch_pay_as_you_go_rate(
         .ok_or(OracleError::PriceUnavailable {
             part_number: part_number.to_string(),
         })
-}
-
-#[derive(Deserialize)]
-struct PriceListPage {
-    #[serde(default)]
-    items: Vec<PriceListProduct>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct PriceListProduct {
-    #[serde(default)]
-    currency_code_localizations: Vec<CurrencyLocalization>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct CurrencyLocalization {
-    currency_code: String,
-    #[serde(default)]
-    prices: Vec<PriceListPrice>,
-}
-
-#[derive(Deserialize)]
-struct PriceListPrice {
-    model: String,
-    value: f64,
 }

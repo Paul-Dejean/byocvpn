@@ -1,11 +1,11 @@
-use tracing::error;
-
 mod bindings;
 mod commands;
 mod events;
 mod instance_monitor;
 mod observers;
 mod platform;
+
+use tracing::error;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {

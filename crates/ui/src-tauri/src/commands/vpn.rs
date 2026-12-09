@@ -1,6 +1,6 @@
 use byocvpn_core::{
     app_context::AppContext,
-    cloud_provider::CloudProviderName,
+    cloud_provider::InstanceInfo,
     daemon::{
         client,
         session::{self, ConnectTarget},
@@ -43,43 +43,23 @@ pub struct LockdownStatus {
 
 #[tauri::command]
 #[specta::specta]
-pub async fn connect(
-    instance_id: String,
-    region: String,
-    provider: CloudProviderName,
-    public_ip_v4: Option<String>,
-    public_ip_v6: Option<String>,
-    app_handle: AppHandle,
-) -> Result<String> {
+pub async fn connect(instance: InstanceInfo, app_handle: AppHandle) -> Result<String> {
     let context = app_handle.state::<AppContext>();
-    session::connect(
-        &context,
-        ConnectTarget {
-            provider,
-            region,
-            instance_id: instance_id.clone(),
-            public_ip_v4,
-            public_ip_v6,
-        },
-    )
-    .await?;
+    session::connect(&context, ConnectTarget::for_instance(&instance)).await?;
+    publish_connected_status(&app_handle).await?;
 
-    let vpn_status = fetch_vpn_status(&app_handle).await?;
+    Ok(format!(
+        "Connected to instance {} successfully.",
+        instance.id
+    ))
+}
 
-    platform::stop_status_stream()?;
-    if let Some(connected_instance) = vpn_status.instance.as_ref()
-        && let Err(error) = platform::start_status_stream(
-            &app_handle,
-            connected_instance.clone(),
-            vpn_status.connected_at,
-        )
-    {
-        warn!(error = %error.describe(), "failed to start metrics stream");
-    }
-
-    publish_vpn_status(&app_handle, &vpn_status);
-
-    Ok(format!("Connected to instance {instance_id} successfully."))
+#[tauri::command]
+#[specta::specta]
+pub async fn reconnect(app_handle: AppHandle) -> Result<()> {
+    let context = app_handle.state::<AppContext>();
+    session::reconnect(&context).await?;
+    publish_connected_status(&app_handle).await
 }
 
 #[tauri::command]
@@ -146,6 +126,24 @@ pub async fn set_lockdown(enabled: bool, app_handle: AppHandle) -> Result<()> {
 #[specta::specta]
 pub fn open_system_vpn_settings(app_handle: AppHandle) -> Result<()> {
     platform::open_system_vpn_settings(&app_handle)
+}
+
+async fn publish_connected_status(app_handle: &AppHandle) -> Result<()> {
+    let vpn_status = fetch_vpn_status(app_handle).await?;
+
+    platform::stop_status_stream()?;
+    if let Some(connected_instance) = vpn_status.instance.as_ref()
+        && let Err(error) = platform::start_status_stream(
+            app_handle,
+            connected_instance.clone(),
+            vpn_status.connected_at,
+        )
+    {
+        warn!(error = %error.describe(), "failed to start metrics stream");
+    }
+
+    publish_vpn_status(app_handle, &vpn_status);
+    Ok(())
 }
 
 pub async fn fetch_vpn_status(app_handle: &AppHandle) -> Result<VpnStatus> {

@@ -20,6 +20,33 @@ const ROOT_VOLUME_API_NAME: &str = "gp3";
 const PUBLIC_IPV4_USAGE_TYPE_FRAGMENT: &str = "PublicIPv4:InUseAddress";
 const SPOT_PRODUCT_DESCRIPTION: &str = "Linux/UNIX";
 
+#[derive(Deserialize)]
+struct PriceListEntry {
+    terms: Terms,
+}
+
+#[derive(Deserialize)]
+struct Terms {
+    #[serde(rename = "OnDemand", default)]
+    on_demand: HashMap<String, OfferTerm>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct OfferTerm {
+    #[serde(default)]
+    price_dimensions: HashMap<String, PriceDimension>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PriceDimension {
+    #[serde(default)]
+    begin_range: String,
+    #[serde(default)]
+    price_per_unit: HashMap<String, String>,
+}
+
 pub async fn fetch_pricing(
     client: &AwsClient,
     region: &str,
@@ -163,33 +190,6 @@ fn build_filter(filter_type: FilterType, field: &str, value: &str) -> Result<Fil
         .field(field)
         .value(value)
         .build()?)
-}
-
-#[derive(Deserialize)]
-struct PriceListEntry {
-    terms: Terms,
-}
-
-#[derive(Deserialize)]
-struct Terms {
-    #[serde(rename = "OnDemand", default)]
-    on_demand: HashMap<String, OfferTerm>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct OfferTerm {
-    #[serde(default)]
-    price_dimensions: HashMap<String, PriceDimension>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct PriceDimension {
-    #[serde(default)]
-    begin_range: String,
-    #[serde(default)]
-    price_per_unit: HashMap<String, String>,
 }
 
 #[cfg(test)]

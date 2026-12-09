@@ -13,14 +13,17 @@ const VNET_NAME_SUFFIX: &str = "vnet";
 const SUBNET_NAME_SUFFIX: &str = "subnet";
 const NSG_NAME_SUFFIX: &str = "nsg";
 
-pub fn build_resource_group_name(namespace: &ResourceNamespace, location: &str) -> String {
-    namespace.build_resource_name(location)
-}
-
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum IpVersion {
     V4,
     V6,
+}
+
+pub struct ArmResource {
+    resource_type: &'static str,
+    name: String,
+    subscription_relative_path: String,
+    api_version: &'static str,
 }
 
 impl IpVersion {
@@ -37,13 +40,6 @@ impl IpVersion {
             Self::V6 => "IPv6",
         }
     }
-}
-
-pub struct ArmResource {
-    resource_type: &'static str,
-    name: String,
-    subscription_relative_path: String,
-    api_version: &'static str,
 }
 
 impl ArmResource {
@@ -155,6 +151,10 @@ impl Display for ArmResource {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> FormatResult {
         write!(formatter, "{} '{}'", self.resource_type, self.name)
     }
+}
+
+pub fn build_resource_group_name(namespace: &ResourceNamespace, location: &str) -> String {
+    namespace.build_resource_name(location)
 }
 
 pub fn extract_resource_group_from_id(resource_id: &str) -> Option<&str> {
