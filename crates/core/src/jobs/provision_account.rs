@@ -3,9 +3,9 @@ use tracing::{Instrument, info, info_span, warn};
 
 use crate::{
     app_context::AppContext,
-    cloud_provider::{CloudProvider, CloudProviderName, JobStep},
+    cloud_provider::{CloudProvider, CloudProviderName},
     error::{Error, Result},
-    jobs::{JobObserver, JobSteps, build_job_id, run_job_steps},
+    jobs::{JobObserver, JobStep, JobSteps, build_job_id, run_job_steps},
 };
 
 pub trait ProvisionAccountObserver: JobObserver {

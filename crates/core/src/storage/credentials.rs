@@ -7,8 +7,8 @@ use tokio::fs::{create_dir_all, try_exists};
 use tracing::debug;
 
 use crate::{
-    config::get_data_directory,
     error::{CredentialsError, Result},
+    storage::data_directory::get_data_directory,
 };
 
 const ACCOUNT_ID_FIELD: &str = "account_id";

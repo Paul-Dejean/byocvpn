@@ -1,6 +1,6 @@
 use std::sync::Once;
 
-use byocvpn_core::settings::NotificationSettings;
+use byocvpn_core::storage::settings::NotificationSettings;
 use mac_notification_sys::{Notification as LegacyNotification, set_application};
 use notify_rust::{Notification, request_auth};
 use tauri::{AppHandle, async_runtime, is_dev};

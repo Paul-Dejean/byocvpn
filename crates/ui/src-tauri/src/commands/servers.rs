@@ -3,10 +3,9 @@ use byocvpn_core::{
     cloud_provider::{CapacityMode, CloudProviderName, InstanceInfo, PricingInfo},
     error::Result,
     instances,
-    job_registry::SpawnJobState,
-    jobs::spawn::run_spawn_job,
-    ledger::LedgerEntry,
-    pricing,
+    instances::pricing,
+    jobs::{registry::SpawnJobState, spawn::run_spawn_job},
+    storage::ledger::LedgerEntry,
 };
 use tauri::{AppHandle, Manager, async_runtime::spawn, ipc::Channel};
 use tracing::{debug, warn};

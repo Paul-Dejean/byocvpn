@@ -3,9 +3,9 @@ use tracing::debug;
 use crate::{
     app_context::AppContext,
     cloud_provider::CloudProviderName,
-    config::locate_wireguard_config_file,
-    daemon_client::{DaemonClient, DaemonCommand, VpnConnectParams, fetch_vpn_status},
+    daemon::client::{DaemonClient, DaemonCommand, VpnConnectParams, fetch_vpn_status},
     error::{DaemonError, Result},
+    storage::data_directory::locate_wireguard_config_file,
     wireguard_config::parse_wireguard_config,
 };
 

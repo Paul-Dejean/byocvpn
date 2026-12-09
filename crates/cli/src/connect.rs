@@ -3,8 +3,10 @@ use std::io::{IsTerminal, stdin};
 use byocvpn_core::{
     app_context::AppContext,
     cloud_provider::{CapacityMode, InstanceInfo, InstanceState},
-    daemon_client::fetch_vpn_status,
-    session::{self, ConnectTarget},
+    daemon::{
+        client::fetch_vpn_status,
+        session::{self, ConnectTarget},
+    },
     tunnel::ConnectedInstance,
 };
 use dialoguer::{Select, theme::ColorfulTheme};
@@ -14,7 +16,7 @@ use crate::{
     error::CliResult,
     progress::with_step,
     providers::{
-        describe_instance, find_instance, list_instances_across_providers, terminate_server,
+        describe_instance, find_instance, list_instances_across_providers, terminate_instance,
     },
     spawn::spawn_new_server,
 };
@@ -70,7 +72,7 @@ pub async fn run_disconnect(context: &AppContext, offer_to_terminate: bool) -> C
     .await?;
 
     if offer_to_terminate && confirm_termination(&connected_instance)? {
-        terminate_server(
+        terminate_instance(
             context,
             connected_instance.provider,
             &connected_instance.region,

@@ -1,6 +1,6 @@
 use async_trait::async_trait;
 use byocvpn_core::{
-    daemon_client::{DaemonClient, DaemonCommand},
+    daemon::client::{DaemonClient, DaemonCommand},
     error::{DaemonError, Result},
 };
 use serde::Serialize;

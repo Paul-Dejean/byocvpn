@@ -2,7 +2,7 @@ use std::{
     collections::BTreeMap, error::Error as StdError, result::Result as StdResult, sync::Arc,
 };
 
-use byocvpn_core::credentials::{CredentialStore, StoredCredentials};
+use byocvpn_core::storage::credentials::{CredentialStore, StoredCredentials};
 use jiff::civil::date;
 use pretty_assertions::{assert_eq, assert_ne};
 use serde_json::{Value, from_value, json};

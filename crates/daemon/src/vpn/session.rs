@@ -2,8 +2,8 @@ use std::{io::ErrorKind, path::Path};
 
 use byocvpn_core::{
     cloud_provider::CloudProviderName,
-    config::session_file_path,
     error::{ConfigurationError, Result},
+    storage::data_directory::session_file_path,
 };
 use serde::{Deserialize, Serialize};
 use tracing::{debug, warn};

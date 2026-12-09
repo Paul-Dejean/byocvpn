@@ -5,7 +5,8 @@ use tempfile::tempdir;
 
 use super::*;
 use crate::{
-    cloud_provider::{CloudProviderName, JobStepStatus},
+    cloud_provider::CloudProviderName,
+    jobs::JobStepStatus,
     test_support::{
         ObservedEvent, ProviderOperation, RecordingObserver, TestDaemonClient, TestProvider,
         TestProviderFactory, TestReadinessProbe,

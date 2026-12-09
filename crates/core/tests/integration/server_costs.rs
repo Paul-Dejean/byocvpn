@@ -2,9 +2,8 @@ use std::{error::Error as StdError, result::Result as StdResult};
 
 use byocvpn_core::{
     cloud_provider::{CapacityMode, CloudProviderName, PricingInfo},
-    instances::terminate_instance,
+    instances::{pricing::list_ledger_entries_with_pricing, terminate_instance},
     jobs::spawn::run_spawn_job,
-    pricing::list_ledger_entries_with_pricing,
     test_support::{
         ProviderOperation, RecordingObserver, TestDaemonClient, TestProvider, TestProviderFactory,
         TestReadinessProbe,

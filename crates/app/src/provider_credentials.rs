@@ -7,8 +7,8 @@ use byocvpn_aws::{AwsCredentials, resolve_account_id_with_endpoints};
 use byocvpn_azure::AzureCredentials;
 use byocvpn_core::{
     cloud_provider::CloudProviderName,
-    credentials::{CredentialStore, ProviderIdentity, StoredCredentials},
     error::Result,
+    storage::credentials::{CredentialStore, ProviderIdentity, StoredCredentials},
 };
 use byocvpn_gcp::GcpCredentials;
 use byocvpn_oracle::OracleCredentials;

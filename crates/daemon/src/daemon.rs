@@ -3,11 +3,13 @@ use std::process::id as process_id;
 #[cfg(unix)]
 use byocvpn_core::error::DaemonError;
 use byocvpn_core::{
-    config::get_data_directory,
-    daemon_client::{DaemonCommand, DaemonResponse},
+    daemon::{
+        client::{DaemonCommand, DaemonResponse},
+        ipc::{IpcSocket, socket_path},
+    },
     error::{Error, Result},
-    ipc::{IpcSocket, socket_path},
     logging::{LoggingFormat, initialize_logging},
+    storage::data_directory::get_data_directory,
 };
 use serde_json::Value;
 use tokio::fs::create_dir_all;

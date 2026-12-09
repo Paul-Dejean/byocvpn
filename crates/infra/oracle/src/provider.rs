@@ -1,10 +1,11 @@
 use async_trait::async_trait;
 use byocvpn_core::{
     cloud_provider::{
-        CapacityMode, CloudProvider, CloudProviderName, InstanceInfo, JobStep, PermissionStatus,
+        CapacityMode, CloudProvider, CloudProviderName, InstanceInfo, PermissionStatus,
         PricingInfo, Region, SpawnInstanceParams, TerminateInstanceParams,
     },
     error::{InternalError, Result},
+    jobs::JobStep,
     managed_resources::ResourceNamespace,
 };
 use futures::future::join_all;

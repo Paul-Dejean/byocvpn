@@ -3,8 +3,6 @@ use std::{
     sync::OnceLock,
 };
 
-use handlebars::Handlebars;
-use serde::Serialize;
 use tokio::fs::{create_dir_all, try_exists};
 use tracing::{debug, warn};
 
@@ -15,35 +13,6 @@ use crate::{
 };
 
 static DATA_DIRECTORY_OVERRIDE: OnceLock<PathBuf> = OnceLock::new();
-
-#[derive(Serialize)]
-struct ClientConfigContext {
-    client_private_key: String,
-    server_public_key: String,
-    server_ip_v4: String,
-}
-
-pub fn generate_client_config(
-    client_private_key: &str,
-    server_public_key: &str,
-    server_ip_v4: &str,
-) -> Result<String> {
-    let template_text = include_str!("templates/client_config.hbs");
-
-    let context = ClientConfigContext {
-        client_private_key: client_private_key.to_string(),
-        server_public_key: server_public_key.to_string(),
-        server_ip_v4: server_ip_v4.to_string(),
-    };
-
-    let handlebars_registry = Handlebars::new();
-
-    let config = handlebars_registry
-        .render_template(template_text, &context)
-        .map_err(ConfigurationError::TemplateRender)?;
-    debug!("wireGuard client config generated for server IP: {server_ip_v4}");
-    Ok(config)
-}
 
 pub async fn get_wireguard_config_file_path(
     provider_name: &CloudProviderName,

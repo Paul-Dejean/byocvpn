@@ -1,6 +1,6 @@
 use byocvpn_core::{
-    config::get_wireguard_config_file_path,
-    daemon_client::VpnConnectParams,
+    daemon::client::VpnConnectParams,
+    storage::data_directory::get_wireguard_config_file_path,
     wireguard_config::{WireguardConfig, parse_wireguard_config},
 };
 use tracing::{info, warn};

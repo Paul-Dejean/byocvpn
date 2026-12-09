@@ -2,11 +2,10 @@ use std::{error::Error as StdError, result::Result as StdResult};
 
 use byocvpn_core::{
     cloud_provider::{CapacityMode, CloudProviderName},
-    instances::list_instances,
+    daemon::session::{connect, disconnect},
+    instances::{list_instances, monitor::run_auto_terminate_check_at},
     jobs::spawn::run_spawn_job,
-    server_monitor::run_auto_terminate_check_at,
-    session::{connect, disconnect},
-    settings::{AutoTerminateSettings, DurationUnit},
+    storage::settings::{AutoTerminateSettings, DurationUnit},
     test_support::{
         ObservedEvent, RecordingObserver, TestDaemonClient, TestProvider, TestProviderFactory,
         TestReadinessProbe,

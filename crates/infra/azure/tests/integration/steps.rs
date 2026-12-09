@@ -1,6 +1,9 @@
 use std::{error::Error as StdError, result::Result as StdResult};
 
-use byocvpn_core::cloud_provider::{CloudProvider, CloudProviderName, JobStep};
+use byocvpn_core::{
+    cloud_provider::{CloudProvider, CloudProviderName},
+    jobs::JobStep,
+};
 use byocvpn_infra_test_support::ScriptedHttpServer;
 use pretty_assertions::assert_eq;
 

@@ -1,16 +1,47 @@
 pub mod enable_region;
 pub mod provision_account;
 pub mod region_preparation;
+pub mod registry;
 pub mod spawn;
+
+use std::fmt::Display;
 
 use async_trait::async_trait;
 use jiff::Timestamp;
+use serde::{Deserialize, Serialize};
 use tracing::{Instrument, debug_span};
 
 use crate::{
-    cloud_provider::{CloudProviderName, JobStep, JobStepStatus},
+    cloud_provider::CloudProviderName,
     error::{ErrorPayload, Result},
 };
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct JobStep {
+    pub id: String,
+    pub label: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Copy)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub enum JobStepStatus {
+    Pending,
+    Running,
+    Completed,
+    Failed,
+}
+
+impl JobStep {
+    pub fn new(id: impl Display, label: &str) -> Self {
+        Self {
+            id: id.to_string(),
+            label: label.to_string(),
+        }
+    }
+}
 
 pub trait JobObserver: Send + Sync {
     fn on_step_changed(&self, step: &JobStep, status: JobStepStatus, error: Option<ErrorPayload>);

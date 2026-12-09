@@ -9,9 +9,10 @@ use tempfile::tempdir;
 
 use super::*;
 use crate::{
-    cloud_provider::{CapacityMode, SpawnJob},
-    daemon_client::DaemonCommand,
-    ledger::LedgerEntry,
+    cloud_provider::CapacityMode,
+    daemon::client::DaemonCommand,
+    jobs::spawn::SpawnJob,
+    storage::ledger::LedgerEntry,
     test_support::{
         ProviderOperation, TestDaemonClient, TestProvider, TestProviderFactory, TestReadinessProbe,
         build_connected_instance, build_instance, build_ledger_entry,

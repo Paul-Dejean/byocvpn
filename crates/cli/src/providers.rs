@@ -11,7 +11,7 @@ use crate::{
     progress::{with_spinner, with_step},
 };
 
-pub async fn terminate_server(
+pub async fn terminate_instance(
     context: &AppContext,
     provider_name: CloudProviderName,
     region: &str,

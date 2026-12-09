@@ -3,8 +3,8 @@ use std::time::Duration;
 use byocvpn_core::{
     app_context::AppContext,
     duration_format::format_duration_compact,
-    ledger::LedgerEntry,
-    server_monitor::{self, ServerMonitorObserver},
+    instances::monitor::{self, InstanceMonitorObserver},
+    storage::ledger::LedgerEntry,
 };
 use tauri::{AppHandle, Manager, async_runtime};
 use tauri_specta::Event;
@@ -25,7 +25,7 @@ impl MonitorNotifier {
     }
 }
 
-impl ServerMonitorObserver for MonitorNotifier {
+impl InstanceMonitorObserver for MonitorNotifier {
     fn on_long_running(&self, entry: &LedgerEntry, running_for: Duration) {
         let body = format!(
             "Your {} server in {} has been running for {}. Consider terminating it to avoid unnecessary costs.",
@@ -55,15 +55,14 @@ impl ServerMonitorObserver for MonitorNotifier {
     }
 }
 
-pub fn start_server_monitor(app_handle: AppHandle) {
+pub fn start_instance_monitor(app_handle: AppHandle) {
     async_runtime::spawn(async move {
         let mut ticker = interval(Duration::from_secs(CHECK_INTERVAL_SECONDS));
         loop {
             ticker.tick().await;
             let context = app_handle.state::<AppContext>();
             let observer = MonitorNotifier::new(app_handle.clone());
-            server_monitor::run_monitor_tick(&context, context.daemon_client.as_ref(), &observer)
-                .await;
+            monitor::run_monitor_tick(&context, context.daemon_client.as_ref(), &observer).await;
         }
     });
 }
@@ -71,6 +70,5 @@ pub fn start_server_monitor(app_handle: AppHandle) {
 pub async fn run_auto_terminate_check(app_handle: &AppHandle) {
     let context = app_handle.state::<AppContext>();
     let observer = MonitorNotifier::new(app_handle.clone());
-    server_monitor::run_auto_terminate_check(&context, context.daemon_client.as_ref(), &observer)
-        .await;
+    monitor::run_auto_terminate_check(&context, context.daemon_client.as_ref(), &observer).await;
 }

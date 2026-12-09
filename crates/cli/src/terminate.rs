@@ -4,7 +4,7 @@ use dialoguer::{Select, theme::ColorfulTheme};
 use crate::{
     error::{CliError, CliResult},
     providers::{
-        describe_instance, find_instance, list_instances_across_providers, terminate_server,
+        describe_instance, find_instance, list_instances_across_providers, terminate_instance,
     },
 };
 
@@ -14,7 +14,7 @@ pub async fn run_terminate(context: &AppContext, instance_id: Option<String>) ->
         None => choose_instance_to_terminate(context).await?,
     };
 
-    terminate_server(context, instance.provider, &instance.region, &instance.id).await
+    terminate_instance(context, instance.provider, &instance.region, &instance.id).await
 }
 
 async fn choose_instance_to_terminate(context: &AppContext) -> CliResult<InstanceInfo> {

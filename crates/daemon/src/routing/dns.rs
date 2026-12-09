@@ -8,9 +8,9 @@ pub mod windows;
 
 use std::io::Result as IoResult;
 
-#[cfg(target_os = "macos")]
-use byocvpn_core::config::dns_recovery_file_path;
 use byocvpn_core::error::Result;
+#[cfg(target_os = "macos")]
+use byocvpn_core::storage::data_directory::dns_recovery_file_path;
 use tokio::sync::mpsc::UnboundedReceiver;
 #[cfg(target_os = "macos")]
 use tracing::warn;

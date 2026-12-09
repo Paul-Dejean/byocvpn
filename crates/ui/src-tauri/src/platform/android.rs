@@ -3,8 +3,8 @@ use std::{env, error::Error as StdError, path::Path, result::Result as StdResult
 use android_logger::Config as AndroidLoggerConfig;
 use byocvpn_app::open_app_context_with_daemon_client;
 use byocvpn_core::{
-    config::set_data_directory,
     error::{DaemonError, Error, Result},
+    storage::data_directory::set_data_directory,
     tunnel::VpnStatus,
 };
 use log::LevelFilter;

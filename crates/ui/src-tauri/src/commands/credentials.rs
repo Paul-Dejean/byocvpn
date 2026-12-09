@@ -2,8 +2,8 @@ use byocvpn_app::{CloudEndpoints, ProviderCredentials};
 use byocvpn_core::{
     app_context::AppContext,
     cloud_provider::{CloudProviderName, PermissionStatus},
-    credentials::ProviderIdentity,
     error::{CredentialsError, Error, Result},
+    storage::credentials::ProviderIdentity,
 };
 use tauri::{AppHandle, Manager};
 

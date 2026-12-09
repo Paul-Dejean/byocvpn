@@ -1,29 +1,16 @@
-use std::{
-    net::{Ipv4Addr, SocketAddr},
-    sync::Arc,
-    time::SystemTime,
-};
+use std::{net::SocketAddr, sync::Arc, time::SystemTime};
 
 use byocvpn_core::{
-    daemon_client::VpnConnectParams,
+    daemon::client::VpnConnectParams,
     error::{Result, TunnelError},
-    ipc::{IpcSocket, IpcStream, metrics_socket_path},
-    tunnel::{
-        ConnectedInstance, TUNNEL_MTU, Tunnel, TunnelMetrics, TunnelRateTracker,
-        create_wireguard_tunnel,
-    },
+    tunnel::{ConnectedInstance, Tunnel, TunnelMetrics, create_wireguard_tunnel},
 };
-use futures::StreamExt;
-use ipnet::IpNet;
-use net_route::Handle as RouteHandle;
 use tokio::{
-    net::UdpSocket,
     sync::{RwLock, watch},
     task::JoinHandle,
-    time::{Duration, interval},
 };
 use tracing::{debug, error, info, instrument, warn};
-use tun_rs::{AsyncDevice, DeviceBuilder};
+use tun_rs::AsyncDevice;
 
 use crate::{
     firewall::TunnelPassage,
@@ -32,14 +19,17 @@ use crate::{
             DnsConfigurator, SystemDnsOverride, monitor::MonitoredDnsOverride,
             system_dns_configurator, watch_system_dns_settings,
         },
-        route_table::{RouteTable, system_route_table},
-        routes::{add_vpn_routes, update_server_host_route},
+        route_table::system_route_table,
+        routes::add_vpn_routes,
     },
     tunnel_manager::{TunnelHandle, lock_tunnel_manager},
     vpn::{
         disconnect::{stop_tunnel_tasks, tear_down_tunnel},
+        metrics::spawn_metrics_task,
         protection,
+        route_monitor::spawn_route_monitor_task,
         session::{self, PersistedSession},
+        tunnel_device::{connect_udp_socket, setup_tun_device},
     },
 };
 
@@ -262,137 +252,6 @@ fn persist_session(connected_instance: &ConnectedInstance) {
 fn register_tunnel_handle(handle: TunnelHandle) -> Result<()> {
     *lock_tunnel_manager()? = Some(handle);
     Ok(())
-}
-
-fn setup_tun_device(private_ipv4: IpNet, private_ipv6: IpNet) -> Result<(AsyncDevice, u32)> {
-    let tun = DeviceBuilder::new()
-        .ipv4(private_ipv4.addr(), private_ipv4.prefix_len(), None)
-        .ipv6(private_ipv6.addr(), private_ipv6.prefix_len())
-        .mtu(TUNNEL_MTU)
-        .build_async()
-        .map_err(|source| TunnelError::TunDevice {
-            operation: "create",
-            source,
-        })?;
-
-    let interface_index = tun.if_index().map_err(|source| TunnelError::TunDevice {
-        operation: "read the interface index of",
-        source,
-    })?;
-
-    let interface_name = tun.name().unwrap_or_else(|_| "unknown".to_string());
-    debug!(%interface_name, interface_index, "tun device created");
-    Ok((tun, interface_index))
-}
-
-async fn connect_udp_socket(server_endpoint: SocketAddr) -> Result<UdpSocket> {
-    let local = SocketAddr::from((Ipv4Addr::UNSPECIFIED, 0));
-
-    let udp = UdpSocket::bind(local)
-        .await
-        .map_err(TunnelError::io("bind the UDP socket"))?;
-
-    debug!(
-        "UDP socket bound to {}",
-        udp.local_addr()
-            .map_err(TunnelError::io("read the UDP local address"))?
-    );
-
-    udp.connect(server_endpoint)
-        .await
-        .map_err(TunnelError::io("connect the UDP socket"))?;
-
-    debug!(%server_endpoint, "udp socket connected");
-    Ok(udp)
-}
-
-fn spawn_metrics_task(
-    metrics: Arc<RwLock<TunnelMetrics>>,
-    mut metrics_shutdown_rx: watch::Receiver<()>,
-) -> JoinHandle<()> {
-    let metrics_socket_path = metrics_socket_path();
-
-    tokio::spawn(async move {
-        let mut listener = match IpcSocket::bind(metrics_socket_path.clone()).await {
-            Ok(listener) => {
-                debug!(
-                    "created metrics socket at {}",
-                    metrics_socket_path.to_string_lossy()
-                );
-                listener
-            }
-            Err(error) => {
-                warn!(%error, "failed to create metrics socket");
-                return;
-            }
-        };
-
-        let mut interval = interval(Duration::from_secs(1));
-        let mut rate_tracker = TunnelRateTracker::new();
-        let mut connected_stream: Option<IpcStream> = None;
-
-        loop {
-            tokio::select! {
-                Ok(stream) = listener.accept() => {
-                    debug!("client connected to metrics stream");
-                    connected_stream = Some(stream);
-                }
-
-                _ = interval.tick() => {
-                    if let Some(stream) = connected_stream.as_mut() {
-                        let current_metrics = *metrics.read().await;
-                        let snapshot = rate_tracker.sample(current_metrics);
-
-                        if let Ok(json) = serde_json::to_string(&snapshot)
-                            && (stream.write_all(json.as_bytes()).await.is_err()
-                                || stream.write_all(b"\n").await.is_err())
-                            {
-                                debug!("client disconnected");
-                                connected_stream = None;
-                            }
-                    }
-                }
-
-                _ = metrics_shutdown_rx.changed() => {
-                    debug!("stopping metrics streamer");
-                    break;
-                }
-            }
-        }
-    })
-}
-
-fn spawn_route_monitor_task(
-    server_ip: String,
-    mut route_monitor_shutdown_rx: watch::Receiver<()>,
-) -> JoinHandle<()> {
-    tokio::spawn(async move {
-        let route_handle = match RouteHandle::new() {
-            Ok(handle) => handle,
-            Err(error) => {
-                warn!(%error, "failed to create route handle");
-                return;
-            }
-        };
-
-        let route_table = system_route_table();
-        let mut last_gateway = route_table.default_gateway().await.ok().flatten();
-
-        let stream = route_handle.route_listen_stream();
-        futures::pin_mut!(stream);
-
-        loop {
-            tokio::select! {
-                Some(_event) = StreamExt::next(&mut stream) => {
-                    update_server_host_route(&route_table, &server_ip, &mut last_gateway).await;
-                }
-                _ = route_monitor_shutdown_rx.changed() => {
-                    debug!("stopping");
-                    break;
-                }
-            }
-        }
-    })
 }
 
 fn apply_dns_servers(interface_name: &str, dns_servers: &[String]) -> Option<SystemDnsOverride> {

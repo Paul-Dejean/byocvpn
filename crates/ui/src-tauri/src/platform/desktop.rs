@@ -2,7 +2,7 @@ use std::{env, error::Error as StdError, result::Result as StdResult};
 
 use byocvpn_app::open_app_context;
 use byocvpn_core::{
-    cloud_relay::{PROXY_ENVIRONMENT_VARIABLE, build_relay_proxy_url},
+    daemon::cloud_relay::{PROXY_ENVIRONMENT_VARIABLE, build_relay_proxy_url},
     error::{DaemonError, Result},
     logging::{LoggingFormat, initialize_logging},
     tunnel::VpnStatus,
@@ -11,7 +11,7 @@ use tauri::{App, AppHandle, Builder, Manager, RunEvent, Window, WindowEvent, Wry
 use tracing::warn;
 
 #[cfg(target_os = "macos")]
-use crate::platform::macos_notifications::request_permission_for_enabled_notifications;
+use crate::platform::notifications::request_permission_for_enabled_notifications;
 
 mod tray;
 mod vpn_status;

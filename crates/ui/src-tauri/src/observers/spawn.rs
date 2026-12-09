@@ -1,8 +1,7 @@
 use byocvpn_core::{
-    cloud_provider::{InstanceInfo, JobStep, JobStepStatus},
+    cloud_provider::InstanceInfo,
     error::{Error, ErrorPayload},
-    job_registry::SpawnJobState,
-    jobs::{JobObserver, spawn::SpawnJobObserver},
+    jobs::{JobObserver, JobStep, JobStepStatus, registry::SpawnJobState, spawn::SpawnJobObserver},
 };
 use serde::Serialize;
 use tauri::{AppHandle, Manager, ipc::Channel};

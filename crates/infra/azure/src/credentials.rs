@@ -1,6 +1,6 @@
 use byocvpn_core::{
-    credentials::{CredentialStore, StoredCredentials},
     error::Result,
+    storage::credentials::{CredentialStore, StoredCredentials},
 };
 use serde::{Deserialize, Serialize};
 

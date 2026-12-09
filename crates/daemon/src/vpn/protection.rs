@@ -5,8 +5,8 @@ use std::{
 };
 
 use byocvpn_core::{
-    config::lockdown_file_path,
     error::{ConfigurationError, DaemonError, Result},
+    storage::data_directory::lockdown_file_path,
     tunnel::TunnelState,
 };
 use serde::{Deserialize, Serialize};

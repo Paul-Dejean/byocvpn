@@ -1,16 +1,18 @@
 use byocvpn_core::{
     app_context::AppContext,
     cloud_provider::CloudProviderName,
-    daemon_client,
+    daemon::{
+        client,
+        session::{self, ConnectTarget},
+    },
     error::{ConfigurationError, Error, Result},
-    session::{self, ConnectTarget},
     tunnel::VpnStatus,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 use tracing::warn;
 
-use crate::{events::publish_vpn_status, platform, server_monitor::run_auto_terminate_check};
+use crate::{events::publish_vpn_status, instance_monitor::run_auto_terminate_check, platform};
 
 const LOCKDOWN_CONTROL: LockdownControl = if cfg!(target_os = "android") {
     LockdownControl::System
@@ -148,5 +150,5 @@ pub fn open_system_vpn_settings(app_handle: AppHandle) -> Result<()> {
 
 pub async fn fetch_vpn_status(app_handle: &AppHandle) -> Result<VpnStatus> {
     let context = app_handle.state::<AppContext>();
-    daemon_client::fetch_vpn_status(context.daemon_client.as_ref()).await
+    client::fetch_vpn_status(context.daemon_client.as_ref()).await
 }

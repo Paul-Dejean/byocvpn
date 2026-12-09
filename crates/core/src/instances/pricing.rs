@@ -13,8 +13,7 @@ use crate::{
     app_context::AppContext,
     cloud_provider::{CapacityMode, CloudProviderName, PricingInfo},
     error::Result,
-    json_store::JsonFileStore,
-    ledger::LedgerEntry,
+    storage::{json_store::JsonFileStore, ledger::LedgerEntry},
 };
 
 const ON_DEMAND_PRICING_CACHE_MAX_AGE_HOURS: i64 = 24 * 7;

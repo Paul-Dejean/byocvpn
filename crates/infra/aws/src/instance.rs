@@ -11,8 +11,8 @@ use byocvpn_core::{
     cloud_provider::{
         CapacityMode, CloudProviderName, InstanceInfo, InstanceState, SpawnInstanceParams,
     },
+    instances::server_startup::{PackageManager, generate_server_startup_script},
     managed_resources::{MANAGED_BY_TAG_KEY, SPAWN_ID_TAG_KEY},
-    server_startup::{PackageManager, generate_server_startup_script},
 };
 use jiff::Timestamp;
 use tokio::time::Duration;
