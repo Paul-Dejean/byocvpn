@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 
 use std::{
-    env::{args_os, current_exe, var_os},
+    env::{args_os, current_exe},
     process::{Command, ExitCode},
 };
 
@@ -17,7 +17,7 @@ use byocvpn_core::{
     app_context::AppContext,
     cloud_provider::{CapacityMode, CloudProviderName},
     daemon::{
-        cloud_relay::{PROXY_ENVIRONMENT_VARIABLE, build_relay_proxy_url},
+        cloud_relay::{PROXY_ENVIRONMENT_VARIABLE, build_relay_proxy_url, is_traffic_relayed},
         session::{fetch_lockdown, set_lockdown},
     },
     logging::{LoggingFormat, initialize_logging},
@@ -98,10 +98,7 @@ fn main() -> ExitCode {
 }
 
 fn rerun_through_cloud_relay() -> Option<ExitCode> {
-    let relay_proxy_url = build_relay_proxy_url();
-    let already_routed = var_os(PROXY_ENVIRONMENT_VARIABLE)
-        .is_some_and(|configured_proxy| configured_proxy == relay_proxy_url.as_str());
-    if already_routed {
+    if is_traffic_relayed() {
         return None;
     }
 
@@ -114,7 +111,7 @@ fn rerun_through_cloud_relay() -> Option<ExitCode> {
     };
     match Command::new(executable)
         .args(args_os().skip(1))
-        .env(PROXY_ENVIRONMENT_VARIABLE, relay_proxy_url)
+        .env(PROXY_ENVIRONMENT_VARIABLE, build_relay_proxy_url())
         .status()
     {
         Ok(status) if status.success() => Some(ExitCode::SUCCESS),

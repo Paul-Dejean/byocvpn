@@ -29,16 +29,7 @@ pub async fn run_connect(context: &AppContext, instance_id: Option<String>) -> C
 
     with_step(
         &format!("Connecting to {} in {}", instance.id, instance.region),
-        session::connect(
-            context,
-            ConnectTarget {
-                provider: instance.provider,
-                region: instance.region.clone(),
-                instance_id: instance.id.clone(),
-                public_ip_v4: Some(instance.public_ip_v4.clone()),
-                public_ip_v6: Some(instance.public_ip_v6.clone()),
-            },
-        ),
+        session::connect(context, ConnectTarget::for_instance(&instance)),
     )
     .await?;
 

@@ -1,6 +1,8 @@
 mod connect;
+mod connect_target;
 mod disconnect;
 mod lockdown;
+mod reconnect;
 mod status;
 
 use std::{
@@ -14,11 +16,12 @@ use tempfile::tempdir;
 
 use super::*;
 use crate::{
+    cloud_provider::InstanceInfo,
     test_support::{
         TestDaemonClient, TestProvider, TestProviderFactory, TestReadinessProbe,
-        build_connected_instance,
+        build_connected_instance, build_instance,
     },
-    tunnel::VpnStatus,
+    tunnel::{TunnelState, VpnStatus},
 };
 
 const CLIENT_CONFIG: &str = "\

@@ -22,6 +22,9 @@ pub enum DaemonError {
     #[error("already connected to {instance_id}; disconnect first")]
     AlreadyConnected { instance_id: String },
 
+    #[error("no dropped session to reconnect to")]
+    NoSessionToReconnect,
+
     #[error("{operation} is not available on this platform")]
     Unsupported { operation: &'static str },
 }
