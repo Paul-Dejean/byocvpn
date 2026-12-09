@@ -6,7 +6,7 @@ use std::{
 };
 
 use async_trait::async_trait;
-use byocvpn_core::{cloud_relay::get_relay_address, managed_resources::WIREGUARD_PORT};
+use byocvpn_core::{daemon::cloud_relay::get_relay_address, managed_resources::WIREGUARD_PORT};
 use hickory_resolver::{
     TokioResolver,
     config::{CLOUDFLARE, GOOGLE, ResolverConfig},

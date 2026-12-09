@@ -9,8 +9,8 @@ use tracing::debug;
 
 use crate::{
     cloud_provider::CloudProviderName,
+    daemon::ipc::{IpcStream, socket_path},
     error::{DaemonError, Error, ErrorPayload, Result},
-    ipc::{IpcStream, socket_path},
     tunnel::VpnStatus,
 };
 

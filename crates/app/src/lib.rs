@@ -10,10 +10,10 @@ use std::sync::Arc;
 
 use byocvpn_core::{
     app_context::AppContext,
-    config::get_data_directory,
-    daemon_client::{DaemonClient, IpcDaemonClient},
+    daemon::client::{DaemonClient, IpcDaemonClient},
     error::Result,
     managed_resources::ResourceNamespace,
+    storage::data_directory::get_data_directory,
 };
 pub use cloud_endpoints::CloudEndpoints;
 pub use provider_credentials::ProviderCredentials;

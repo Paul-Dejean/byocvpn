@@ -1,6 +1,6 @@
 use std::{error::Error as StdError, result::Result as StdResult};
 
-use byocvpn_core::daemon_client::DaemonCommand;
+use byocvpn_core::daemon::client::DaemonCommand;
 use pretty_assertions::{assert_eq, assert_ne};
 use serde_json::json;
 

@@ -8,7 +8,7 @@ use serde_json::json;
 use tokio::spawn;
 
 use super::*;
-use crate::ipc::IpcSocket;
+use crate::daemon::ipc::IpcSocket;
 
 fn build_socket_path(name: &str) -> PathBuf {
     if cfg!(windows) {

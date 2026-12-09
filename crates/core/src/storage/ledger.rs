@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     cloud_provider::{CapacityMode, CloudProviderName, InstanceInfo, PricingInfo},
     error::Result,
-    json_store::JsonFileStore,
+    storage::json_store::JsonFileStore,
 };
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -1,7 +1,7 @@
 use byocvpn_core::{
-    cloud_provider::{CloudProviderName, JobStep, JobStepStatus},
+    cloud_provider::CloudProviderName,
     error::{Error, ErrorPayload},
-    jobs::{JobObserver, provision_account::ProvisionAccountObserver},
+    jobs::{JobObserver, JobStep, JobStepStatus, provision_account::ProvisionAccountObserver},
 };
 use serde::Serialize;
 use tauri::ipc::Channel;

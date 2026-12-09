@@ -12,9 +12,9 @@ use std::{
 };
 
 use byocvpn_core::{
-    config::get_data_directory,
-    daemon_client::{DaemonClient, DaemonCommand, IpcDaemonClient},
+    daemon::client::{DaemonClient, DaemonCommand, IpcDaemonClient},
     error::Error,
+    storage::data_directory::get_data_directory,
     tunnel::{TunnelState, VpnStatus},
 };
 use serde_json::{Value, from_value};

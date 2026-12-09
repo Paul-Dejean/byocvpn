@@ -1,12 +1,12 @@
 use std::{future::Future, sync::Mutex, time::Duration};
 
 use byocvpn_core::{
-    cloud_provider::{CloudProviderName, InstanceInfo, JobStep, JobStepStatus},
+    cloud_provider::{CloudProviderName, InstanceInfo},
     error::{Error, ErrorPayload},
-    job_registry::SpawnJobState,
     jobs::{
-        JobObserver, enable_region::EnableRegionObserver,
-        provision_account::ProvisionAccountObserver, spawn::SpawnJobObserver,
+        JobObserver, JobStep, JobStepStatus, enable_region::EnableRegionObserver,
+        provision_account::ProvisionAccountObserver, registry::SpawnJobState,
+        spawn::SpawnJobObserver,
     },
 };
 use indicatif::{ProgressBar, ProgressStyle};

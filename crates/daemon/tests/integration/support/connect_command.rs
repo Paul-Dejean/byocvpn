@@ -2,7 +2,7 @@ use std::{error::Error as StdError, result::Result as StdResult};
 
 use byocvpn_core::{
     cloud_provider::CloudProviderName,
-    daemon_client::{DaemonCommand, VpnConnectParams},
+    daemon::client::{DaemonCommand, VpnConnectParams},
 };
 
 use super::wireguard_peer::WireguardPeer;

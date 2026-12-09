@@ -2,7 +2,7 @@ use std::{collections::BTreeMap, path::Path};
 
 use serde::{Deserialize, Serialize};
 
-use crate::{cloud_provider::CloudProviderName, error::Result, json_store::JsonFileStore};
+use crate::{cloud_provider::CloudProviderName, error::Result, storage::json_store::JsonFileStore};
 
 const DEFAULT_NOTIFICATION_THRESHOLD_MINUTES: u64 = 60;
 const DEFAULT_AUTO_TERMINATE_THRESHOLD_MINUTES: u64 = 720;

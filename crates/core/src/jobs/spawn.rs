@@ -1,29 +1,43 @@
-#[cfg(unix)]
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
 use async_trait::async_trait;
-use tokio::{fs, io::AsyncWriteExt};
+use serde::{Deserialize, Serialize};
 use tracing::{Instrument, debug, info, info_span, warn};
 
 use crate::{
     app_context::AppContext,
     cloud_provider::{
-        CapacityMode, CloudProvider, CloudProviderName, InstanceInfo, InstanceState, JobStep,
-        JobStepStatus, SpawnInstanceParams, SpawnJob,
+        CapacityMode, CloudProvider, CloudProviderName, InstanceInfo, InstanceState,
+        SpawnInstanceParams,
     },
-    config::{generate_client_config, locate_wireguard_config_file},
-    connectivity::{ReadinessProbe, wait_until_ready},
-    crypto::generate_keypair,
-    error::{ConfigurationError, Error, ErrorPayload, InstanceError, Result},
-    job_registry::{SpawnJobRegistry, SpawnJobState},
-    jobs::{JobObserver, JobSteps, build_job_id, run_job_steps},
-    ledger::LedgerEntry,
-    pricing::resolve_instance_pricing,
+    crypto::{KeyPair, generate_keypair},
+    error::{Error, ErrorPayload, InstanceError, Result},
+    instances::{
+        connectivity::{ReadinessProbe, wait_until_ready},
+        pricing::resolve_instance_pricing,
+    },
+    jobs::{
+        JobObserver, JobStep, JobStepStatus, JobSteps, build_job_id,
+        registry::{SpawnJobRegistry, SpawnJobState},
+        run_job_steps,
+    },
+    storage::ledger::LedgerEntry,
+    wireguard_config::write_client_config,
 };
 
 const LAUNCH_STEP_ID: &str = "launch";
 const WIREGUARD_READY_STEP_ID: &str = "wireguard_ready";
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct SpawnJob {
+    pub job_id: String,
+    pub steps: Vec<JobStep>,
+    pub region: String,
+    pub provider: CloudProviderName,
+    pub capacity_mode: CapacityMode,
+}
 
 pub trait SpawnJobObserver: JobObserver {
     fn on_job_started(&self, job: &SpawnJobState);
@@ -192,7 +206,7 @@ async fn launch_instance(
     let mut instance = spawn_preferring_requested_capacity(provider, job, keys).await?;
     debug!(instance_id = %instance.id, capacity_mode = %instance.capacity_mode, "instance launched");
 
-    write_wireguard_config(
+    write_client_config(
         data_directory,
         &job.provider,
         &job.region,
@@ -257,90 +271,16 @@ async fn wait_until_wireguard_ready(
     wait_until_ready(readiness_probe, &instance.public_ip_v4).await
 }
 
-async fn write_wireguard_config(
-    data_directory: &Path,
-    provider_name: &CloudProviderName,
-    region: &str,
-    instance: &InstanceInfo,
-    client_private_key: &str,
-    server_public_key: &str,
-) -> Result<()> {
-    let client_config = generate_client_config(
-        client_private_key,
-        server_public_key,
-        &instance.public_ip_v4,
-    )?;
-
-    let wireguard_file_path =
-        locate_wireguard_config_file(data_directory, provider_name, region, &instance.id).await?;
-
-    let mut file = fs::File::create(wireguard_file_path.clone())
-        .await
-        .map_err(|source| ConfigurationError::DataFile {
-            operation: "create",
-            path: wireguard_file_path.clone(),
-            source,
-        })?;
-    file.write_all(client_config.as_bytes())
-        .await
-        .map_err(|source| ConfigurationError::DataFile {
-            operation: "write",
-            path: wireguard_file_path.clone(),
-            source,
-        })?;
-
-    #[cfg(unix)]
-    {
-        let metadata = fs::metadata(wireguard_file_path.clone())
-            .await
-            .map_err(|source| ConfigurationError::DataFile {
-                operation: "read metadata of",
-                path: wireguard_file_path.clone(),
-                source,
-            })?;
-        let mut perms = metadata.permissions();
-        perms.set_mode(0o600);
-        fs::set_permissions(wireguard_file_path.clone(), perms)
-            .await
-            .map_err(|source| ConfigurationError::DataFile {
-                operation: "set permissions on",
-                path: wireguard_file_path.clone(),
-                source,
-            })?;
-    }
-
-    if let Some(path_str) = wireguard_file_path.to_str() {
-        debug!(path = %path_str, "client config written");
-    }
-
-    Ok(())
-}
-
 struct SpawnKeys {
     client: KeyPair,
     server: KeyPair,
 }
 
-struct KeyPair {
-    private_key: String,
-    public_key: String,
-}
-
 impl SpawnKeys {
     fn generate() -> Self {
         Self {
-            client: KeyPair::generate(),
-            server: KeyPair::generate(),
-        }
-    }
-}
-
-impl KeyPair {
-    fn generate() -> Self {
-        let (private_key, public_key) = generate_keypair();
-        Self {
-            private_key,
-            public_key,
+            client: generate_keypair(),
+            server: generate_keypair(),
         }
     }
 }

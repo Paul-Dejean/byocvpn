@@ -11,21 +11,22 @@ use thiserror::Error;
 
 use crate::{
     cloud_provider::{
-        CapacityMode, CloudProvider, CloudProviderName, InstanceInfo, InstanceState, JobStep,
-        JobStepStatus, PermissionStatus, PricingInfo, Region, SpawnInstanceParams,
-        TerminateInstanceParams,
+        CapacityMode, CloudProvider, CloudProviderName, InstanceInfo, InstanceState,
+        PermissionStatus, PricingInfo, Region, SpawnInstanceParams, TerminateInstanceParams,
     },
-    connectivity::{ProbeStatus, ReadinessProbe},
-    daemon_client::{DaemonClient, DaemonCommand},
+    daemon::client::{DaemonClient, DaemonCommand},
     error::{CloudError, CredentialsError, DaemonError, Error, ErrorKind, ErrorPayload, Result},
-    job_registry::SpawnJobState,
-    jobs::{
-        JobObserver, enable_region::EnableRegionObserver,
-        provision_account::ProvisionAccountObserver, spawn::SpawnJobObserver,
+    instances::{
+        connectivity::{ProbeStatus, ReadinessProbe},
+        monitor::InstanceMonitorObserver,
     },
-    ledger::LedgerEntry,
+    jobs::{
+        JobObserver, JobStep, JobStepStatus, enable_region::EnableRegionObserver,
+        provision_account::ProvisionAccountObserver, registry::SpawnJobState,
+        spawn::SpawnJobObserver,
+    },
     provider_factory::ProviderFactory,
-    server_monitor::ServerMonitorObserver,
+    storage::ledger::LedgerEntry,
     tunnel::{ConnectedInstance, TunnelState, VpnStatus},
 };
 
@@ -629,7 +630,7 @@ impl EnableRegionObserver for RecordingObserver {
     }
 }
 
-impl ServerMonitorObserver for RecordingObserver {
+impl InstanceMonitorObserver for RecordingObserver {
     fn on_long_running(&self, entry: &LedgerEntry, running_for: Duration) {
         self.record(ObservedEvent::LongRunning {
             instance_id: entry.instance_id.clone(),

@@ -7,7 +7,7 @@ use tokio::{
 use tracing::debug;
 
 use crate::{
-    cloud_relay::connect_to_server,
+    daemon::cloud_relay::connect_to_server,
     error::{Error, InstanceError, Result},
     managed_resources::WIREGUARD_PORT,
     retry::{RetryPolicy, retry_if},

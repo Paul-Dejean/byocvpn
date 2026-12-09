@@ -5,8 +5,8 @@ use std::{path::Path, sync::Arc};
 use byocvpn_core::{
     app_context::AppContext,
     cloud_provider::CloudProviderName,
+    daemon::session::ConnectTarget,
     error::Result,
-    session::ConnectTarget,
     test_support::{TestDaemonClient, TestProviderFactory, TestReadinessProbe},
 };
 

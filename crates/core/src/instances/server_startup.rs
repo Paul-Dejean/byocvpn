@@ -5,10 +5,10 @@ use tracing::debug;
 use crate::error::{ConfigurationError, Result};
 
 const STARTUP_SCRIPT_TEMPLATE: &str =
-    include_str!("templates/server_startup/server_startup_script.sh.hbs");
+    include_str!("../templates/server_startup/server_startup_script.sh.hbs");
 const WIREGUARD_SERVER_CONFIG_TEMPLATE: &str =
-    include_str!("templates/server_startup/wireguard_server_config.hbs");
-const STATUS_SERVER_SCRIPT: &str = include_str!("templates/server_startup/status_server.py");
+    include_str!("../templates/server_startup/wireguard_server_config.hbs");
+const STATUS_SERVER_SCRIPT: &str = include_str!("../templates/server_startup/status_server.py");
 
 const APT_INSTALL_COMMAND: &str =
     "apt-get update -y\napt-get install -y --no-install-recommends wireguard-tools iptables";

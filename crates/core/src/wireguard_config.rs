@@ -1,11 +1,20 @@
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
 use std::{error::Error as StdError, net::SocketAddr, path::Path, str::FromStr};
 
 use base64::{Engine, engine::general_purpose};
+use handlebars::Handlebars;
 use ini::{Ini, Properties};
 use ipnet::IpNet;
+use serde::Serialize;
+use tokio::{fs, io::AsyncWriteExt};
 use tracing::debug;
 
-use crate::error::{ConfigurationError, Result};
+use crate::{
+    cloud_provider::{CloudProviderName, InstanceInfo},
+    error::{ConfigurationError, Result},
+    storage::data_directory::locate_wireguard_config_file,
+};
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct WireguardConfig {
@@ -16,6 +25,13 @@ pub struct WireguardConfig {
     pub private_ipv4: IpNet,
     pub private_ipv6: IpNet,
     pub dns_servers: Vec<String>,
+}
+
+#[derive(Serialize)]
+struct ClientConfigContext {
+    client_private_key: String,
+    server_public_key: String,
+    server_ip_v4: String,
 }
 
 pub async fn parse_wireguard_config(config_path: &str) -> Result<WireguardConfig> {
@@ -71,6 +87,87 @@ pub async fn parse_wireguard_config(config_path: &str) -> Result<WireguardConfig
         private_ipv6,
         dns_servers,
     })
+}
+
+pub async fn write_client_config(
+    data_directory: &Path,
+    provider_name: &CloudProviderName,
+    region: &str,
+    instance: &InstanceInfo,
+    client_private_key: &str,
+    server_public_key: &str,
+) -> Result<()> {
+    let client_config = generate_client_config(
+        client_private_key,
+        server_public_key,
+        &instance.public_ip_v4,
+    )?;
+
+    let wireguard_file_path =
+        locate_wireguard_config_file(data_directory, provider_name, region, &instance.id).await?;
+
+    let mut file = fs::File::create(wireguard_file_path.clone())
+        .await
+        .map_err(|source| ConfigurationError::DataFile {
+            operation: "create",
+            path: wireguard_file_path.clone(),
+            source,
+        })?;
+    file.write_all(client_config.as_bytes())
+        .await
+        .map_err(|source| ConfigurationError::DataFile {
+            operation: "write",
+            path: wireguard_file_path.clone(),
+            source,
+        })?;
+
+    #[cfg(unix)]
+    {
+        let metadata = fs::metadata(wireguard_file_path.clone())
+            .await
+            .map_err(|source| ConfigurationError::DataFile {
+                operation: "read metadata of",
+                path: wireguard_file_path.clone(),
+                source,
+            })?;
+        let mut perms = metadata.permissions();
+        perms.set_mode(0o600);
+        fs::set_permissions(wireguard_file_path.clone(), perms)
+            .await
+            .map_err(|source| ConfigurationError::DataFile {
+                operation: "set permissions on",
+                path: wireguard_file_path.clone(),
+                source,
+            })?;
+    }
+
+    if let Some(path_str) = wireguard_file_path.to_str() {
+        debug!(path = %path_str, "client config written");
+    }
+
+    Ok(())
+}
+
+pub fn generate_client_config(
+    client_private_key: &str,
+    server_public_key: &str,
+    server_ip_v4: &str,
+) -> Result<String> {
+    let template_text = include_str!("templates/client_config.hbs");
+
+    let context = ClientConfigContext {
+        client_private_key: client_private_key.to_string(),
+        server_public_key: server_public_key.to_string(),
+        server_ip_v4: server_ip_v4.to_string(),
+    };
+
+    let handlebars_registry = Handlebars::new();
+
+    let config = handlebars_registry
+        .render_template(template_text, &context)
+        .map_err(ConfigurationError::TemplateRender)?;
+    debug!("wireGuard client config generated for server IP: {server_ip_v4}");
+    Ok(config)
 }
 
 fn require_section<'a>(config: &'a Ini, name: &str) -> Result<&'a Properties> {

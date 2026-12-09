@@ -12,8 +12,8 @@ use tokio::time::sleep;
 use tracing::{debug, info, warn};
 
 use crate::{
+    daemon::ipc::{IpcStream, metrics_socket_path},
     error::{InternalError, Result},
-    ipc::{IpcStream, metrics_socket_path},
     tunnel::{ConnectedInstance, TunnelMetrics, TunnelState, VpnStatus},
 };
 

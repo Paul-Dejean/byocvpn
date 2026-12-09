@@ -16,9 +16,11 @@ use byocvpn_app::open_app_context;
 use byocvpn_core::{
     app_context::AppContext,
     cloud_provider::{CapacityMode, CloudProviderName},
-    cloud_relay::{PROXY_ENVIRONMENT_VARIABLE, build_relay_proxy_url},
+    daemon::{
+        cloud_relay::{PROXY_ENVIRONMENT_VARIABLE, build_relay_proxy_url},
+        session::{fetch_lockdown, set_lockdown},
+    },
     logging::{LoggingFormat, initialize_logging},
-    session::{fetch_lockdown, set_lockdown},
 };
 use clap::{Parser, Subcommand, ValueEnum};
 use tracing::{error, info};

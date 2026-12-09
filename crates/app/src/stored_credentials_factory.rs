@@ -5,11 +5,11 @@ use byocvpn_aws::{AwsCredentials, AwsProvider};
 use byocvpn_azure::{AzureCredentials, AzureProvider};
 use byocvpn_core::{
     cloud_provider::{CloudProvider, CloudProviderName},
-    cloud_relay::{get_relay_address, is_traffic_relayed},
-    credentials::{CredentialStore, StoredCredentials},
+    daemon::cloud_relay::{get_relay_address, is_traffic_relayed},
     error::{DaemonError, Result},
     managed_resources::ResourceNamespace,
     provider_factory::ProviderFactory,
+    storage::credentials::{CredentialStore, StoredCredentials},
 };
 use byocvpn_gcp::{GcpCredentials, GcpProvider};
 use byocvpn_oracle::{OracleCredentials, OracleProvider};

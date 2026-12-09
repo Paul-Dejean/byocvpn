@@ -1,3 +1,8 @@
+pub mod connectivity;
+pub mod monitor;
+pub mod pricing;
+pub mod server_startup;
+
 use std::{
     collections::{HashMap, HashSet},
     sync::Arc,
@@ -9,12 +14,11 @@ use tracing::{info, warn};
 use crate::{
     app_context::AppContext,
     cloud_provider::{CloudProviderName, InstanceInfo, InstanceState, TerminateInstanceParams},
-    config::locate_wireguard_config_file,
-    connectivity::ProbeStatus,
-    daemon_client::fetch_vpn_status,
+    daemon::{client::fetch_vpn_status, session},
     error::{ConfigurationError, Error, InstanceError, Result},
+    instances::connectivity::ProbeStatus,
     provider_factory::ProviderFactory,
-    session,
+    storage::data_directory::locate_wireguard_config_file,
 };
 
 #[derive(Debug)]

@@ -6,8 +6,9 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    cloud_provider::{CapacityMode, CloudProviderName, JobStep, JobStepStatus, SpawnJob},
+    cloud_provider::{CapacityMode, CloudProviderName},
     error::ErrorPayload,
+    jobs::{JobStep, JobStepStatus, spawn::SpawnJob},
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Copy)]

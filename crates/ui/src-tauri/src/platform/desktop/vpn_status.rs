@@ -1,7 +1,7 @@
 use byocvpn_core::{
     app_context::AppContext,
+    daemon::metrics_stream,
     error::Result,
-    metrics_stream,
     tunnel::{ConnectedInstance, TunnelState, VpnStatus},
 };
 use tauri::{AppHandle, Manager};

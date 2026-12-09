@@ -5,7 +5,7 @@ use std::{
     time::Duration,
 };
 
-use byocvpn_core::cloud_relay::get_relay_address;
+use byocvpn_core::daemon::cloud_relay::get_relay_address;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpStream, UdpSocket, lookup_host},

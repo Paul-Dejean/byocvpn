@@ -2,9 +2,9 @@ use std::{error::Error as StdError, result::Result as StdResult};
 
 use byocvpn_core::{
     cloud_provider::{CapacityMode, CloudProviderName},
+    daemon::session::connect,
     jobs::{region_preparation::ensure_region_ready, spawn::run_spawn_job},
-    session::connect,
-    settings::{AutoTerminateSettings, DurationUnit},
+    storage::settings::{AutoTerminateSettings, DurationUnit},
     test_support::{
         RecordingObserver, TestDaemonClient, TestProvider, TestProviderFactory, TestReadinessProbe,
         build_connected_instance,

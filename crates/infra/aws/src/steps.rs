@@ -1,6 +1,7 @@
 use byocvpn_core::{
-    cloud_provider::{CloudProviderName, JobStep},
+    cloud_provider::CloudProviderName,
     error::{InternalError, Result},
+    jobs::JobStep,
 };
 use strum::{Display, EnumString};
 

@@ -1,6 +1,6 @@
 use std::{error::Error as StdError, result::Result as StdResult};
 
-use byocvpn_core::{daemon_client::DaemonCommand, tunnel::TunnelState};
+use byocvpn_core::{daemon::client::DaemonCommand, tunnel::TunnelState};
 use pretty_assertions::assert_eq;
 
 use crate::support::{

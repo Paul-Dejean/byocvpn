@@ -4,8 +4,8 @@ use byocvpn_core::{
     cloud_provider::{
         CapacityMode, CloudProviderName, InstanceInfo, InstanceState, SpawnInstanceParams,
     },
+    instances::server_startup::{PackageManager, generate_server_startup_script},
     managed_resources::{MANAGED_BY_TAG_KEY, ResourceNamespace, SPAWN_ID_TAG_KEY},
-    server_startup::{PackageManager, generate_server_startup_script},
 };
 use google_cloud_compute_v1::model::{
     AccessConfig, AttachedDisk, AttachedDiskInitializeParams, Instance, Metadata, NetworkInterface,

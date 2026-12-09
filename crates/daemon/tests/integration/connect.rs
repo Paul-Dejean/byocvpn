@@ -1,7 +1,7 @@
 use std::{error::Error as StdError, result::Result as StdResult};
 
 use byocvpn_core::{
-    daemon_client::{DaemonCommand, VpnConnectParams},
+    daemon::client::{DaemonCommand, VpnConnectParams},
     tunnel::{TunnelMetrics, TunnelState, VpnStatus},
 };
 use pretty_assertions::{assert_eq, assert_ne};

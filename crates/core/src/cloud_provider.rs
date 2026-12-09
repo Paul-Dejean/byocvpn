@@ -1,11 +1,11 @@
-use std::fmt::{Debug, Display, Formatter, Result as FmtResult};
+use std::fmt::{Debug, Formatter, Result as FmtResult};
 
 use async_trait::async_trait;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use strum::{Display, EnumString};
 
-use crate::error::Result;
+use crate::{error::Result, jobs::JobStep};
 
 pub struct SpawnInstanceParams<'a> {
     pub region: &'a str,
@@ -155,42 +155,4 @@ pub struct PricingInfo {
     pub egress_rate_per_gb: f64,
     pub storage_gb: f64,
     pub storage_rate_per_gb_month: f64,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(feature = "specta", derive(specta::Type))]
-pub struct JobStep {
-    pub id: String,
-    pub label: String,
-}
-
-impl JobStep {
-    pub fn new(id: impl Display, label: &str) -> Self {
-        Self {
-            id: id.to_string(),
-            label: label.to_string(),
-        }
-    }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(feature = "specta", derive(specta::Type))]
-pub struct SpawnJob {
-    pub job_id: String,
-    pub steps: Vec<JobStep>,
-    pub region: String,
-    pub provider: CloudProviderName,
-    pub capacity_mode: CapacityMode,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Copy)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-#[cfg_attr(feature = "specta", derive(specta::Type))]
-pub enum JobStepStatus {
-    Pending,
-    Running,
-    Completed,
-    Failed,
 }

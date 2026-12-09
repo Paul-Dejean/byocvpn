@@ -3,9 +3,9 @@ use tracing::error;
 mod bindings;
 mod commands;
 mod events;
+mod instance_monitor;
 mod observers;
 mod platform;
-mod server_monitor;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -28,7 +28,7 @@ pub fn run() {
         .setup(move |app| {
             platform::set_up_application(app)?;
             specta_builder.mount_events(app);
-            server_monitor::start_server_monitor(app.handle().clone());
+            instance_monitor::start_instance_monitor(app.handle().clone());
             Ok(())
         })
         .invoke_handler(invoke_handler);

@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use byocvpn_core::{
     app_context::AppContext,
     error::{ConfigurationError, Error, Result},
-    settings::{AutoTerminateSettings, NotificationSettings, UiPreferences},
+    storage::settings::{AutoTerminateSettings, NotificationSettings, UiPreferences},
 };
 use tauri::{AppHandle, State};
 use tokio::fs::write;

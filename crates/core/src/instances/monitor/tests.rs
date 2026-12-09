@@ -5,7 +5,7 @@ use tempfile::tempdir;
 use super::*;
 use crate::{
     cloud_provider::CloudProviderName,
-    settings::{AutoTerminateSettings, DurationUnit, NotificationSettings},
+    storage::settings::{AutoTerminateSettings, DurationUnit, NotificationSettings},
     test_support::{
         ObservedEvent, ProviderOperation, RecordingObserver, TestDaemonClient, TestProvider,
         TestProviderFactory, TestReadinessProbe, build_connected_instance, build_instance,

@@ -9,7 +9,7 @@ use std::{
 };
 
 use byocvpn_core::{
-    daemon_client::VpnConnectParams,
+    daemon::client::VpnConnectParams,
     error::{InternalError, Result, TunnelError},
     tunnel::{
         ConnectedInstance, TUNNEL_MTU, Tunnel, TunnelMetrics, TunnelState, VpnStatus,

@@ -39,9 +39,9 @@ mod job {
 
     use super::*;
     use crate::{
-        cloud_provider::PricingInfo,
-        connectivity::ProbeStatus,
-        job_registry::SpawnJobStatus,
+        cloud_provider::{CloudProviderName, PricingInfo},
+        instances::connectivity::ProbeStatus,
+        jobs::registry::SpawnJobStatus,
         test_support::{
             ObservedEvent, ProviderOperation, RecordingObserver, SpawnRequest, TestDaemonClient,
             TestProvider, TestProviderFactory, TestReadinessProbe,

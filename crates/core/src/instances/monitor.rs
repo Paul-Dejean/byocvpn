@@ -9,14 +9,14 @@ use tracing::{debug, info, warn};
 
 use crate::{
     app_context::AppContext,
-    daemon_client::{DaemonClient, fetch_vpn_status},
+    daemon::client::{DaemonClient, fetch_vpn_status},
     instances::terminate_instance,
-    ledger::LedgerEntry,
+    storage::ledger::LedgerEntry,
 };
 
 const MIN_AUTO_TERMINATE_MINUTES: u64 = 5;
 
-pub trait ServerMonitorObserver: Send + Sync {
+pub trait InstanceMonitorObserver: Send + Sync {
     fn on_long_running(&self, entry: &LedgerEntry, running_for: Duration);
     fn on_auto_terminated(&self, entry: &LedgerEntry, notifications_enabled: bool);
 }
@@ -24,7 +24,7 @@ pub trait ServerMonitorObserver: Send + Sync {
 pub async fn run_monitor_tick(
     context: &AppContext,
     daemon_client: &dyn DaemonClient,
-    observer: &dyn ServerMonitorObserver,
+    observer: &dyn InstanceMonitorObserver,
 ) {
     run_monitor_tick_at(context, daemon_client, observer, Timestamp::now()).await;
 }
@@ -32,7 +32,7 @@ pub async fn run_monitor_tick(
 pub async fn run_monitor_tick_at(
     context: &AppContext,
     daemon_client: &dyn DaemonClient,
-    observer: &dyn ServerMonitorObserver,
+    observer: &dyn InstanceMonitorObserver,
     now: Timestamp,
 ) {
     let running_entries = context.ledger.running_entries();
@@ -59,7 +59,7 @@ pub async fn run_monitor_tick_at(
 pub async fn run_auto_terminate_check(
     context: &AppContext,
     daemon_client: &dyn DaemonClient,
-    observer: &dyn ServerMonitorObserver,
+    observer: &dyn InstanceMonitorObserver,
 ) {
     run_auto_terminate_check_at(context, daemon_client, observer, Timestamp::now()).await;
 }
@@ -67,7 +67,7 @@ pub async fn run_auto_terminate_check(
 pub async fn run_auto_terminate_check_at(
     context: &AppContext,
     daemon_client: &dyn DaemonClient,
-    observer: &dyn ServerMonitorObserver,
+    observer: &dyn InstanceMonitorObserver,
     now: Timestamp,
 ) {
     let running_entries = context.ledger.running_entries();
