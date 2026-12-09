@@ -13,29 +13,51 @@ use indicatif::{ProgressBar, ProgressStyle};
 
 const SPINNER_TICK_INTERVAL: Duration = Duration::from_millis(80);
 
-pub async fn with_spinner<ResultValue, ErrorValue>(
-    message: &str,
-    operation: impl Future<Output = Result<ResultValue, ErrorValue>>,
-) -> Result<ResultValue, ErrorValue> {
-    let spinner = start_spinner(message);
-    let outcome = operation.await;
-    spinner.finish_and_clear();
-    outcome
-}
-
-pub async fn with_step<ResultValue, ErrorValue>(
-    message: &str,
-    operation: impl Future<Output = Result<ResultValue, ErrorValue>>,
-) -> Result<ResultValue, ErrorValue> {
-    let step_spinner = StepSpinner::start(message);
-    let outcome = operation.await;
-    step_spinner.finish(outcome.is_ok());
-    outcome
-}
-
 #[derive(Default)]
 pub struct TerminalJobObserver {
     active_step_spinner: Mutex<Option<StepSpinner>>,
+}
+
+struct StepSpinner {
+    spinner: ProgressBar,
+    message: String,
+}
+
+impl TerminalJobObserver {
+    fn start_step(&self, label: &str) {
+        if let Ok(mut active_step_spinner) = self.active_step_spinner.lock() {
+            *active_step_spinner = Some(StepSpinner::start(label));
+        }
+    }
+
+    fn finish_step(&self, succeeded: bool) {
+        let finished_step_spinner = self
+            .active_step_spinner
+            .lock()
+            .ok()
+            .and_then(|mut active_step_spinner| active_step_spinner.take());
+        if let Some(step_spinner) = finished_step_spinner {
+            step_spinner.finish(succeeded);
+        }
+    }
+}
+
+impl StepSpinner {
+    fn start(message: &str) -> Self {
+        Self {
+            spinner: start_spinner(message),
+            message: message.to_string(),
+        }
+    }
+
+    fn finish(self, succeeded: bool) {
+        self.spinner.set_style(
+            ProgressStyle::with_template("{msg}").unwrap_or_else(|_| ProgressStyle::default_bar()),
+        );
+        let symbol = if succeeded { "✔" } else { "✘" };
+        self.spinner
+            .finish_with_message(format!("{symbol} {}", self.message));
+    }
 }
 
 impl JobObserver for TerminalJobObserver {
@@ -75,46 +97,24 @@ impl EnableRegionObserver for TerminalJobObserver {
     fn on_job_failed(&self, _error: &Error) {}
 }
 
-impl TerminalJobObserver {
-    fn start_step(&self, label: &str) {
-        if let Ok(mut active_step_spinner) = self.active_step_spinner.lock() {
-            *active_step_spinner = Some(StepSpinner::start(label));
-        }
-    }
-
-    fn finish_step(&self, succeeded: bool) {
-        let finished_step_spinner = self
-            .active_step_spinner
-            .lock()
-            .ok()
-            .and_then(|mut active_step_spinner| active_step_spinner.take());
-        if let Some(step_spinner) = finished_step_spinner {
-            step_spinner.finish(succeeded);
-        }
-    }
+pub async fn with_spinner<ResultValue, ErrorValue>(
+    message: &str,
+    operation: impl Future<Output = Result<ResultValue, ErrorValue>>,
+) -> Result<ResultValue, ErrorValue> {
+    let spinner = start_spinner(message);
+    let outcome = operation.await;
+    spinner.finish_and_clear();
+    outcome
 }
 
-struct StepSpinner {
-    spinner: ProgressBar,
-    message: String,
-}
-
-impl StepSpinner {
-    fn start(message: &str) -> Self {
-        Self {
-            spinner: start_spinner(message),
-            message: message.to_string(),
-        }
-    }
-
-    fn finish(self, succeeded: bool) {
-        self.spinner.set_style(
-            ProgressStyle::with_template("{msg}").unwrap_or_else(|_| ProgressStyle::default_bar()),
-        );
-        let symbol = if succeeded { "✔" } else { "✘" };
-        self.spinner
-            .finish_with_message(format!("{symbol} {}", self.message));
-    }
+pub async fn with_step<ResultValue, ErrorValue>(
+    message: &str,
+    operation: impl Future<Output = Result<ResultValue, ErrorValue>>,
+) -> Result<ResultValue, ErrorValue> {
+    let step_spinner = StepSpinner::start(message);
+    let outcome = operation.await;
+    step_spinner.finish(outcome.is_ok());
+    outcome
 }
 
 fn start_spinner(message: &str) -> ProgressBar {

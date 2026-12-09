@@ -14,6 +14,17 @@ pub trait ProvisionAccountObserver: JobObserver {
     fn on_job_failed(&self, error: &Error);
 }
 
+struct ProvisionAccountSteps<'a> {
+    provider: &'a dyn CloudProvider,
+}
+
+#[async_trait]
+impl JobSteps for ProvisionAccountSteps<'_> {
+    async fn run_step(&mut self, step: &JobStep) -> Result<()> {
+        self.provider.run_provision_account_step(&step.id).await
+    }
+}
+
 pub async fn run_provision_account_job(
     provider: &dyn CloudProvider,
     context: &AppContext,
@@ -44,17 +55,6 @@ pub async fn run_provision_account_job(
     }
     .instrument(span)
     .await
-}
-
-struct ProvisionAccountSteps<'a> {
-    provider: &'a dyn CloudProvider,
-}
-
-#[async_trait]
-impl JobSteps for ProvisionAccountSteps<'_> {
-    async fn run_step(&mut self, step: &JobStep) -> Result<()> {
-        self.provider.run_provision_account_step(&step.id).await
-    }
 }
 
 #[cfg(test)]

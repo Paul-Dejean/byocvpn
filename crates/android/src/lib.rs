@@ -16,25 +16,8 @@ const PLUGIN_NAME: &str = "android-vpn";
 const PLUGIN_IDENTIFIER: &str = "com.byocvpn.androidvpn";
 const PLUGIN_CLASS_NAME: &str = "AndroidVpnPlugin";
 
-pub fn init<R: Runtime>() -> TauriPlugin<R> {
-    Builder::new(PLUGIN_NAME)
-        .setup(|app_handle, plugin_api| {
-            let plugin_handle =
-                plugin_api.register_android_plugin(PLUGIN_IDENTIFIER, PLUGIN_CLASS_NAME)?;
-            app_handle.manage(AndroidVpn(plugin_handle));
-            Ok(())
-        })
-        .build()
-}
-
 pub trait AndroidVpnExt<R: Runtime> {
     fn android_vpn(&self) -> &AndroidVpn<R>;
-}
-
-impl<R: Runtime, T: Manager<R>> AndroidVpnExt<R> for T {
-    fn android_vpn(&self) -> &AndroidVpn<R> {
-        self.state::<AndroidVpn<R>>().inner()
-    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -72,18 +55,6 @@ pub struct SystemLockdownStatus {
 }
 
 pub struct AndroidVpn<R: Runtime>(PluginHandle<R>);
-
-impl<R: Runtime> Debug for AndroidVpn<R> {
-    fn fmt(&self, formatter: &mut Formatter<'_>) -> FmtResult {
-        formatter.debug_struct("AndroidVpn").finish_non_exhaustive()
-    }
-}
-
-impl<R: Runtime> Clone for AndroidVpn<R> {
-    fn clone(&self) -> Self {
-        Self(self.0.clone())
-    }
-}
 
 impl<R: Runtime> AndroidVpn<R> {
     pub async fn request_permission(&self) -> Result<(), PluginInvokeError> {
@@ -156,4 +127,33 @@ impl<R: Runtime> AndroidVpn<R> {
             .await?;
         Ok(())
     }
+}
+
+impl<R: Runtime, T: Manager<R>> AndroidVpnExt<R> for T {
+    fn android_vpn(&self) -> &AndroidVpn<R> {
+        self.state::<AndroidVpn<R>>().inner()
+    }
+}
+
+impl<R: Runtime> Debug for AndroidVpn<R> {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> FmtResult {
+        formatter.debug_struct("AndroidVpn").finish_non_exhaustive()
+    }
+}
+
+impl<R: Runtime> Clone for AndroidVpn<R> {
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
+    }
+}
+
+pub fn init<R: Runtime>() -> TauriPlugin<R> {
+    Builder::new(PLUGIN_NAME)
+        .setup(|app_handle, plugin_api| {
+            let plugin_handle =
+                plugin_api.register_android_plugin(PLUGIN_IDENTIFIER, PLUGIN_CLASS_NAME)?;
+            app_handle.manage(AndroidVpn(plugin_handle));
+            Ok(())
+        })
+        .build()
 }

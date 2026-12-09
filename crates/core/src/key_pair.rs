@@ -20,7 +20,7 @@ impl Debug for KeyPair {
     }
 }
 
-pub fn generate_keypair() -> KeyPair {
+pub fn generate_key_pair() -> KeyPair {
     let mut private_key_bytes = [0_u8; PRIVATE_KEY_LENGTH];
     rng().fill_bytes(&mut private_key_bytes);
     let private_key = StaticSecret::from(private_key_bytes);

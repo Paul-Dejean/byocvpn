@@ -21,6 +21,8 @@ pub use tunnel::TunnelError;
 
 use crate::cloud_provider::CloudProviderName;
 
+pub type Result<T> = StdResult<T, Error>;
+
 pub trait CloudError: StdError + Send + Sync + 'static {
     fn provider(&self) -> CloudProviderName;
     fn kind(&self) -> ErrorKind;
@@ -29,12 +31,6 @@ pub trait CloudError: StdError + Send + Sync + 'static {
     }
     fn code(&self) -> Option<String> {
         None
-    }
-}
-
-impl StdError for Box<dyn CloudError> {
-    fn source(&self) -> Option<&(dyn StdError + 'static)> {
-        (**self).source()
     }
 }
 
@@ -81,6 +77,17 @@ pub enum ErrorKind {
     Unknown,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct ErrorPayload {
+    pub kind: ErrorKind,
+    pub message: String,
+    pub detail: Option<String>,
+    pub operation: Option<String>,
+    pub code: Option<String>,
+}
+
 impl ErrorKind {
     pub const fn from_http_status(status: u16) -> Self {
         match status {
@@ -92,17 +99,6 @@ impl ErrorKind {
             _ => Self::Cloud,
         }
     }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(feature = "specta", derive(specta::Type))]
-pub struct ErrorPayload {
-    pub kind: ErrorKind,
-    pub message: String,
-    pub detail: Option<String>,
-    pub operation: Option<String>,
-    pub code: Option<String>,
 }
 
 impl Error {
@@ -152,17 +148,9 @@ impl Error {
     }
 }
 
-fn describe_source_chain(error: &dyn StdError) -> Option<String> {
-    let mut descriptions = Vec::new();
-    let mut current = error.source();
-    while let Some(source) = current {
-        descriptions.push(source.to_string());
-        current = source.source();
-    }
-    if descriptions.is_empty() {
-        None
-    } else {
-        Some(descriptions.join(": "))
+impl StdError for Box<dyn CloudError> {
+    fn source(&self) -> Option<&(dyn StdError + 'static)> {
+        (**self).source()
     }
 }
 
@@ -197,4 +185,16 @@ impl Type for Error {
     }
 }
 
-pub type Result<T> = StdResult<T, Error>;
+fn describe_source_chain(error: &dyn StdError) -> Option<String> {
+    let mut descriptions = Vec::new();
+    let mut current = error.source();
+    while let Some(source) = current {
+        descriptions.push(source.to_string());
+        current = source.source();
+    }
+    if descriptions.is_empty() {
+        None
+    } else {
+        Some(descriptions.join(": "))
+    }
+}

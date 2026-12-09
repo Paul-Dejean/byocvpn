@@ -1,11 +1,11 @@
 pub mod app_context;
 pub mod cloud_provider;
-pub mod crypto;
 pub mod daemon;
 pub mod duration_format;
 pub mod error;
 pub mod instances;
 pub mod jobs;
+pub mod key_pair;
 pub mod logging;
 pub mod managed_resources;
 pub mod provider_factory;

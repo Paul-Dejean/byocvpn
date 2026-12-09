@@ -10,7 +10,6 @@ use crate::{
         CapacityMode, CloudProvider, CloudProviderName, InstanceInfo, InstanceState,
         SpawnInstanceParams,
     },
-    crypto::{KeyPair, generate_keypair},
     error::{Error, ErrorPayload, InstanceError, Result},
     instances::{
         connectivity::{ReadinessProbe, wait_until_ready},
@@ -21,6 +20,7 @@ use crate::{
         registry::{SpawnJobRegistry, SpawnJobState},
         run_job_steps,
     },
+    key_pair::{KeyPair, generate_key_pair},
     storage::ledger::LedgerEntry,
     wireguard_config::write_client_config,
 };
@@ -44,6 +44,103 @@ pub trait SpawnJobObserver: JobObserver {
     fn on_instance_launched(&self, instance: &InstanceInfo);
     fn on_job_completed(&self, instance: &InstanceInfo);
     fn on_job_failed(&self, error: &Error);
+}
+
+struct SpawnSteps<'a> {
+    provider: &'a dyn CloudProvider,
+    context: &'a AppContext,
+    job: &'a SpawnJob,
+    keys: SpawnKeys,
+    launched_instance: Option<InstanceInfo>,
+    observer: &'a dyn SpawnJobObserver,
+}
+
+struct RegistryTrackingObserver<'a> {
+    registry: &'a SpawnJobRegistry,
+    job_id: &'a str,
+    observer: &'a dyn SpawnJobObserver,
+}
+
+struct SpawnKeys {
+    client: KeyPair,
+    server: KeyPair,
+}
+
+impl SpawnKeys {
+    fn generate() -> Self {
+        Self {
+            client: generate_key_pair(),
+            server: generate_key_pair(),
+        }
+    }
+}
+
+#[async_trait]
+impl JobSteps for SpawnSteps<'_> {
+    async fn run_step(&mut self, step: &JobStep) -> Result<()> {
+        match step.id.as_str() {
+            LAUNCH_STEP_ID => {
+                let instance = launch_instance(
+                    self.provider,
+                    &self.context.data_directory,
+                    self.job,
+                    &self.keys,
+                )
+                .await?;
+                self.context
+                    .spawn_jobs
+                    .set_instance_id(&self.job.job_id, instance.id.clone());
+                let pricing = match resolve_instance_pricing(
+                    self.context,
+                    instance.provider,
+                    &instance.region,
+                    &instance.instance_type,
+                    instance.capacity_mode,
+                )
+                .await
+                {
+                    Ok(pricing) => Some(pricing),
+                    Err(error) => {
+                        warn!(instance_id = %instance.id, error = %error.describe(), "pricing not recorded");
+                        None
+                    }
+                };
+                self.context
+                    .ledger
+                    .insert_entry(LedgerEntry::build_for_launched_instance(&instance, pricing));
+                self.launched_instance = Some(instance);
+                Ok(())
+            }
+            WIREGUARD_READY_STEP_ID => {
+                wait_until_wireguard_ready(
+                    self.context.readiness_probe.as_ref(),
+                    self.launched_instance.as_ref(),
+                )
+                .await
+            }
+            step_id => {
+                self.provider
+                    .run_spawn_step(step_id, &self.job.region)
+                    .await
+            }
+        }
+    }
+
+    fn on_step_completed(&mut self, step: &JobStep) {
+        if step.id == LAUNCH_STEP_ID
+            && let Some(instance) = &self.launched_instance
+        {
+            self.observer.on_instance_launched(instance);
+        }
+    }
+}
+
+impl JobObserver for RegistryTrackingObserver<'_> {
+    fn on_step_changed(&self, step: &JobStep, status: JobStepStatus, error: Option<ErrorPayload>) {
+        self.registry
+            .update_step_status(self.job_id, &step.id, status, error.clone());
+        self.observer.on_step_changed(step, status, error);
+    }
 }
 
 pub async fn run_spawn_job(
@@ -112,89 +209,6 @@ pub async fn run_spawn_job(
     }
     .instrument(span)
     .await
-}
-
-struct SpawnSteps<'a> {
-    provider: &'a dyn CloudProvider,
-    context: &'a AppContext,
-    job: &'a SpawnJob,
-    keys: SpawnKeys,
-    launched_instance: Option<InstanceInfo>,
-    observer: &'a dyn SpawnJobObserver,
-}
-
-#[async_trait]
-impl JobSteps for SpawnSteps<'_> {
-    async fn run_step(&mut self, step: &JobStep) -> Result<()> {
-        match step.id.as_str() {
-            LAUNCH_STEP_ID => {
-                let instance = launch_instance(
-                    self.provider,
-                    &self.context.data_directory,
-                    self.job,
-                    &self.keys,
-                )
-                .await?;
-                self.context
-                    .spawn_jobs
-                    .set_instance_id(&self.job.job_id, instance.id.clone());
-                let pricing = match resolve_instance_pricing(
-                    self.context,
-                    instance.provider,
-                    &instance.region,
-                    &instance.instance_type,
-                    instance.capacity_mode,
-                )
-                .await
-                {
-                    Ok(pricing) => Some(pricing),
-                    Err(error) => {
-                        warn!(instance_id = %instance.id, error = %error.describe(), "pricing not recorded");
-                        None
-                    }
-                };
-                self.context
-                    .ledger
-                    .insert_entry(LedgerEntry::build_for_launched_instance(&instance, pricing));
-                self.launched_instance = Some(instance);
-                Ok(())
-            }
-            WIREGUARD_READY_STEP_ID => {
-                wait_until_wireguard_ready(
-                    self.context.readiness_probe.as_ref(),
-                    self.launched_instance.as_ref(),
-                )
-                .await
-            }
-            step_id => {
-                self.provider
-                    .run_spawn_step(step_id, &self.job.region)
-                    .await
-            }
-        }
-    }
-
-    fn on_step_completed(&mut self, step: &JobStep) {
-        if step.id == LAUNCH_STEP_ID
-            && let Some(instance) = &self.launched_instance
-        {
-            self.observer.on_instance_launched(instance);
-        }
-    }
-}
-
-struct RegistryTrackingObserver<'a> {
-    registry: &'a SpawnJobRegistry,
-    job_id: &'a str,
-    observer: &'a dyn SpawnJobObserver,
-}
-
-impl JobObserver for RegistryTrackingObserver<'_> {
-    fn on_step_changed(&self, step: &JobStep, status: JobStepStatus, error: Option<ErrorPayload>) {
-        self.registry
-            .update_step_status(self.job_id, &step.id, status, error.clone());
-        self.observer.on_step_changed(step, status, error);
-    }
 }
 
 async fn launch_instance(
@@ -269,20 +283,6 @@ async fn wait_until_wireguard_ready(
         step: WIREGUARD_READY_STEP_ID.to_string(),
     })?;
     wait_until_ready(readiness_probe, &instance.public_ip_v4).await
-}
-
-struct SpawnKeys {
-    client: KeyPair,
-    server: KeyPair,
-}
-
-impl SpawnKeys {
-    fn generate() -> Self {
-        Self {
-            client: generate_keypair(),
-            server: generate_keypair(),
-        }
-    }
 }
 
 #[cfg(test)]

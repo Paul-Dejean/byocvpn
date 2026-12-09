@@ -3,6 +3,22 @@ use google_cloud_compute_v1::model::instance::Status as GcpInstanceStatus;
 use serde::Deserialize;
 use strum::{Display, EnumString};
 
+#[derive(Debug, Clone, PartialEq, Eq, Display, EnumString, Deserialize)]
+#[serde(from = "String")]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
+pub enum GcpServiceState {
+    Enabled,
+    Disabled,
+    #[strum(default)]
+    Other(String),
+}
+
+impl From<String> for GcpServiceState {
+    fn from(value: String) -> Self {
+        value.parse().unwrap_or(Self::Other(value))
+    }
+}
+
 pub const fn map_instance_state(status: Option<&GcpInstanceStatus>) -> InstanceState {
     match status {
         Some(GcpInstanceStatus::Running) => InstanceState::Running,
@@ -24,21 +40,5 @@ pub const fn map_instance_state(status: Option<&GcpInstanceStatus>) -> InstanceS
         ) => InstanceState::Spawning,
         Some(GcpInstanceStatus::Repairing) => InstanceState::Error,
         _ => InstanceState::Unknown,
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Display, EnumString, Deserialize)]
-#[serde(from = "String")]
-#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
-pub enum GcpServiceState {
-    Enabled,
-    Disabled,
-    #[strum(default)]
-    Other(String),
-}
-
-impl From<String> for GcpServiceState {
-    fn from(value: String) -> Self {
-        value.parse().unwrap_or(Self::Other(value))
     }
 }

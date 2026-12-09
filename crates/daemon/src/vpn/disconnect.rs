@@ -8,8 +8,10 @@ use crate::{
         route_table::system_route_table,
         routes::remove_vpn_routes,
     },
-    tunnel_manager::{TunnelHandle, lock_tunnel_manager},
-    vpn::{protection, session},
+    vpn::{
+        protection, session,
+        tunnel_manager::{TunnelHandle, lock_tunnel_manager},
+    },
 };
 
 #[instrument(name = "disconnect", skip_all)]

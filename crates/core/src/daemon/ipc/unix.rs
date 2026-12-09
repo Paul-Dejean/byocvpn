@@ -20,6 +20,11 @@ pub struct IpcSocket {
     path: PathBuf,
 }
 
+#[derive(Debug)]
+pub struct IpcStream {
+    stream: UnixStream,
+}
+
 impl IpcSocket {
     pub async fn bind(path: PathBuf) -> Result<Self, DaemonError> {
         remove_stale_socket_file(&path).await;
@@ -41,33 +46,6 @@ impl IpcSocket {
     pub const fn path(&self) -> &PathBuf {
         &self.path
     }
-}
-
-async fn remove_stale_socket_file(path: &Path) {
-    match remove_file(path).await {
-        Ok(()) => debug!("removed stale socket file at {}", path.display()),
-        Err(error) if error.kind() == ErrorKind::NotFound => {}
-        Err(error) => warn!(%error, "failed to remove stale socket file at {}",
-            path.display()
-        ),
-    }
-}
-
-impl Drop for IpcSocket {
-    fn drop(&mut self) {
-        if let Err(error) = remove_file_blocking(&self.path)
-            && error.kind() != ErrorKind::NotFound
-        {
-            warn!(%error, "failed to remove socket file at {}",
-                self.path.display()
-            );
-        }
-    }
-}
-
-#[derive(Debug)]
-pub struct IpcStream {
-    stream: UnixStream,
 }
 
 impl IpcStream {
@@ -98,5 +76,27 @@ impl IpcStream {
     pub async fn write_all(&mut self, data: &[u8]) -> Result<(), DaemonError> {
         self.stream.write_all(data).await?;
         Ok(())
+    }
+}
+
+impl Drop for IpcSocket {
+    fn drop(&mut self) {
+        if let Err(error) = remove_file_blocking(&self.path)
+            && error.kind() != ErrorKind::NotFound
+        {
+            warn!(%error, "failed to remove socket file at {}",
+                self.path.display()
+            );
+        }
+    }
+}
+
+async fn remove_stale_socket_file(path: &Path) {
+    match remove_file(path).await {
+        Ok(()) => debug!("removed stale socket file at {}", path.display()),
+        Err(error) if error.kind() == ErrorKind::NotFound => {}
+        Err(error) => warn!(%error, "failed to remove stale socket file at {}",
+            path.display()
+        ),
     }
 }

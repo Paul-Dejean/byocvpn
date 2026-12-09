@@ -14,6 +14,20 @@ pub trait EnableRegionObserver: JobObserver {
     fn on_job_failed(&self, error: &Error);
 }
 
+struct EnableRegionSteps<'a> {
+    provider: &'a dyn CloudProvider,
+    region: &'a str,
+}
+
+#[async_trait]
+impl JobSteps for EnableRegionSteps<'_> {
+    async fn run_step(&mut self, step: &JobStep) -> Result<()> {
+        self.provider
+            .run_enable_region_step(&step.id, self.region)
+            .await
+    }
+}
+
 pub async fn run_enable_region_job(
     provider: &dyn CloudProvider,
     context: &AppContext,
@@ -48,20 +62,6 @@ pub async fn run_enable_region_job(
     }
     .instrument(span)
     .await
-}
-
-struct EnableRegionSteps<'a> {
-    provider: &'a dyn CloudProvider,
-    region: &'a str,
-}
-
-#[async_trait]
-impl JobSteps for EnableRegionSteps<'_> {
-    async fn run_step(&mut self, step: &JobStep) -> Result<()> {
-        self.provider
-            .run_enable_region_step(&step.id, self.region)
-            .await
-    }
 }
 
 #[cfg(test)]

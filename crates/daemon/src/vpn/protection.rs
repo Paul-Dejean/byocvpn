@@ -18,7 +18,7 @@ use crate::{
         decide_firewall_policy, enforce_firewall_policy, system_firewall,
     },
     system::files::{FileSystem, SystemFileSystem},
-    tunnel_manager::lock_tunnel_manager,
+    vpn::tunnel_manager::lock_tunnel_manager,
 };
 
 static SYSTEM_SESSION_PROTECTION: SystemSessionProtection =

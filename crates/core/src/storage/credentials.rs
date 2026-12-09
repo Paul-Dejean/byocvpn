@@ -23,6 +23,19 @@ pub struct ProviderIdentity {
     pub verified_at: Timestamp,
 }
 
+#[derive(Debug)]
+pub struct CredentialStore {
+    ini: Ini,
+    path: PathBuf,
+}
+
+pub trait StoredCredentials: Sized {
+    const CREDENTIALS_SECTION: &'static str;
+
+    fn from_store(store: &CredentialStore) -> Result<Self>;
+    fn write_to_store(&self, store: &mut CredentialStore);
+}
+
 impl ProviderIdentity {
     pub fn new(account_id: String) -> Self {
         Self {
@@ -44,34 +57,6 @@ impl ProviderIdentity {
         store.set(section, ACCOUNT_ID_FIELD, &self.account_id);
         store.set(section, VERIFIED_AT_FIELD, &self.verified_at.to_string());
     }
-}
-
-async fn ensure_credentials_path(data_directory: &Path) -> Result<PathBuf> {
-    let dir = data_directory.to_path_buf();
-    if !try_exists(&dir)
-        .await
-        .map_err(|source| CredentialsError::Directory {
-            operation: "check",
-            path: dir.clone(),
-            source,
-        })?
-    {
-        debug!("creating credentials directory: {}", dir.display());
-        create_dir_all(&dir)
-            .await
-            .map_err(|source| CredentialsError::Directory {
-                operation: "create",
-                path: dir.clone(),
-                source,
-            })?;
-    }
-    Ok(dir.join("credentials"))
-}
-
-#[derive(Debug)]
-pub struct CredentialStore {
-    ini: Ini,
-    path: PathBuf,
 }
 
 impl CredentialStore {
@@ -129,9 +114,24 @@ impl CredentialStore {
     }
 }
 
-pub trait StoredCredentials: Sized {
-    const CREDENTIALS_SECTION: &'static str;
-
-    fn from_store(store: &CredentialStore) -> Result<Self>;
-    fn write_to_store(&self, store: &mut CredentialStore);
+async fn ensure_credentials_path(data_directory: &Path) -> Result<PathBuf> {
+    let dir = data_directory.to_path_buf();
+    if !try_exists(&dir)
+        .await
+        .map_err(|source| CredentialsError::Directory {
+            operation: "check",
+            path: dir.clone(),
+            source,
+        })?
+    {
+        debug!("creating credentials directory: {}", dir.display());
+        create_dir_all(&dir)
+            .await
+            .map_err(|source| CredentialsError::Directory {
+                operation: "create",
+                path: dir.clone(),
+                source,
+            })?;
+    }
+    Ok(dir.join("credentials"))
 }
