@@ -2,7 +2,7 @@ use std::io::{IsTerminal, stdin};
 
 use byocvpn_core::{
     app_context::AppContext,
-    cloud_provider::{CapacityMode, InstanceInfo, InstanceState},
+    cloud_provider::{CapacityMode, InstanceInfo},
     daemon::{
         client::fetch_vpn_status,
         session::{self, ConnectTarget},
@@ -39,7 +39,7 @@ pub async fn run_connect(context: &AppContext, instance_id: Option<String>) -> C
 pub async fn run_disconnect(context: &AppContext, offer_to_terminate: bool) -> CliResult<()> {
     let status = fetch_vpn_status(context.daemon_client.as_ref()).await?;
 
-    let has_session = status.is_connected() || status.is_blocked();
+    let has_session = status.has_session();
     let Some(connected_instance) = status.instance.filter(|_| has_session) else {
         if has_session {
             with_step(
@@ -96,7 +96,7 @@ async fn choose_instance_or_spawn(context: &AppContext) -> CliResult<InstanceInf
     let running_instances: Vec<InstanceInfo> = list_instances_across_providers(context, None, None)
         .await?
         .into_iter()
-        .filter(|instance| instance.state == InstanceState::Running)
+        .filter(|instance| instance.state.is_connectable())
         .collect();
 
     if running_instances.is_empty() {

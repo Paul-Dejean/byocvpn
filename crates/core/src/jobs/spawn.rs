@@ -17,6 +17,9 @@ use crate::{
     },
     jobs::{
         JobObserver, JobStep, JobStepStatus, JobSteps, build_job_id,
+        enable_region::EnableRegionObserver,
+        provision_account::ProvisionAccountObserver,
+        region_preparation::ensure_region_ready,
         registry::{SpawnJobRegistry, SpawnJobState},
         run_job_steps,
     },
@@ -141,6 +144,20 @@ impl JobObserver for RegistryTrackingObserver<'_> {
             .update_step_status(self.job_id, &step.id, status, error.clone());
         self.observer.on_step_changed(step, status, error);
     }
+}
+
+pub async fn prepare_region_and_spawn<Observer>(
+    provider: &dyn CloudProvider,
+    context: &AppContext,
+    region: &str,
+    capacity_mode: CapacityMode,
+    observer: &Observer,
+) -> Result<InstanceInfo>
+where
+    Observer: ProvisionAccountObserver + EnableRegionObserver + SpawnJobObserver,
+{
+    ensure_region_ready(provider, context, region, observer).await?;
+    run_spawn_job(provider, context, region, capacity_mode, observer).await
 }
 
 pub async fn run_spawn_job(

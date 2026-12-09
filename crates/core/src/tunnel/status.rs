@@ -72,4 +72,11 @@ impl VpnStatus {
     pub const fn is_blocked(&self) -> bool {
         matches!(self.state, TunnelState::Blocked)
     }
+
+    pub const fn has_session(&self) -> bool {
+        self.is_connected() || self.is_blocked()
+    }
 }
+
+#[cfg(test)]
+mod tests;

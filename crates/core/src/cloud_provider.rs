@@ -144,6 +144,10 @@ impl InstanceState {
     pub const fn is_gone(&self) -> bool {
         matches!(self, Self::Terminating | Self::Terminated)
     }
+
+    pub const fn is_connectable(&self) -> bool {
+        matches!(self, Self::Running)
+    }
 }
 
 impl Debug for SpawnInstanceParams<'_> {
@@ -156,3 +160,6 @@ impl Debug for SpawnInstanceParams<'_> {
             .finish_non_exhaustive()
     }
 }
+
+#[cfg(test)]
+mod tests;
