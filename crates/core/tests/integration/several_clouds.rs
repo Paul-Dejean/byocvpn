@@ -237,7 +237,7 @@ async fn keeps_tracking_the_server_of_a_cloud_that_is_down_when_listing()
     assert_eq!(
         context
             .ledger
-            .running_entries()
+            .list_running_entries()
             .iter()
             .map(|entry| entry.instance_id.as_str())
             .collect::<Vec<&str>>(),
@@ -306,7 +306,7 @@ async fn stops_tracking_a_server_that_was_removed_at_the_cloud_outside_the_app()
     assert_eq!(
         context
             .ledger
-            .running_entries()
+            .list_running_entries()
             .iter()
             .map(|entry| entry.instance_id.as_str())
             .collect::<Vec<&str>>(),

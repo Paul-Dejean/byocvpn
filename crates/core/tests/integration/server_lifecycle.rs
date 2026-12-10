@@ -264,7 +264,7 @@ async fn leaves_no_open_ledger_entry_when_the_user_terminates_the_server_they_sp
     .await?;
 
     // Then
-    assert_eq!(context.ledger.running_entries(), []);
+    assert_eq!(context.ledger.list_running_entries(), []);
     Ok(())
 }
 

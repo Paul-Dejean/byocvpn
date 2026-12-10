@@ -110,7 +110,7 @@ pub async fn resolve_instance_pricing(
 }
 
 pub async fn list_ledger_entries_with_pricing(context: &AppContext) -> Vec<LedgerEntry> {
-    let mut entries = context.ledger.all_entries();
+    let mut entries = context.ledger.list_all_entries();
     for entry in &mut entries {
         if entry.pricing.is_some() {
             continue;

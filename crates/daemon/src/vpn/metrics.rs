@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use byocvpn_core::{
-    daemon::ipc::{IpcSocket, IpcStream, metrics_socket_path},
+    daemon::ipc::{IpcSocket, IpcStream, get_metrics_socket_path},
     tunnel::{TunnelMetrics, TunnelRateTracker},
 };
 use tokio::{
@@ -27,7 +27,7 @@ pub(crate) fn spawn_metrics_task(
     metrics: Arc<RwLock<TunnelMetrics>>,
     mut metrics_shutdown_rx: watch::Receiver<()>,
 ) -> JoinHandle<()> {
-    let metrics_socket_path = metrics_socket_path();
+    let metrics_socket_path = get_metrics_socket_path();
 
     tokio::spawn(async move {
         let mut listener = match IpcSocket::bind(metrics_socket_path.clone()).await {

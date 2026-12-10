@@ -6,7 +6,7 @@ use std::{
 
 use byocvpn_daemon::{
     daemon::run_daemon,
-    firewall::{Firewall, system_firewall},
+    firewall::{Firewall, build_system_firewall},
     vpn::restore::recover_interrupted_dns_override,
 };
 use tokio::{runtime::Builder as RuntimeBuilder, task::spawn_blocking};
@@ -101,7 +101,7 @@ fn run_daemon_until_stopped(shutdown_receiver: Receiver<()>) {
             _ = spawn_blocking(move || shutdown_receiver.recv()) => {
                 info!("service stop signal received");
                 recover_interrupted_dns_override();
-                if let Err(error) = system_firewall().remove_rules() {
+                if let Err(error) = build_system_firewall().remove_rules() {
                     warn!(%error, "kill switch not removed on service stop");
                 }
             }

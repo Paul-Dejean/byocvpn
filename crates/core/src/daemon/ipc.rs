@@ -1,5 +1,5 @@
 mod socket_paths;
-pub use socket_paths::{metrics_socket_path, socket_path};
+pub use socket_paths::{get_metrics_socket_path, get_socket_path};
 
 #[cfg(unix)]
 mod unix;

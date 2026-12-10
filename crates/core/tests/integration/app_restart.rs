@@ -89,7 +89,7 @@ async fn still_tracks_the_spawned_server_when_the_app_was_restarted()
     assert_eq!(
         restarted_context
             .ledger
-            .running_entries()
+            .list_running_entries()
             .iter()
             .map(|entry| entry.instance_id.as_str())
             .collect::<Vec<&str>>(),

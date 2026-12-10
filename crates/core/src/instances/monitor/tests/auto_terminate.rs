@@ -393,7 +393,10 @@ async fn does_not_start_counting_idle_time_when_the_vpn_status_cannot_be_read()
     .await;
 
     // Then
-    assert_eq!(context.ledger.running_entries(), [build_ledger_entry()]);
+    assert_eq!(
+        context.ledger.list_running_entries(),
+        [build_ledger_entry()]
+    );
     Ok(())
 }
 
@@ -473,7 +476,7 @@ async fn closes_the_ledger_entry_when_the_idle_server_is_terminated()
     .await;
 
     // Then
-    assert_eq!(context.ledger.running_entries(), []);
+    assert_eq!(context.ledger.list_running_entries(), []);
     Ok(())
 }
 
@@ -507,7 +510,7 @@ async fn starts_counting_idle_time_when_the_vpn_is_not_connected_to_the_server()
 
     // Then
     assert_eq!(
-        context.ledger.running_entries(),
+        context.ledger.list_running_entries(),
         [LedgerEntry {
             idle_since: Some("2026-01-01T03:00:00Z".parse()?),
             ..build_ledger_entry()
@@ -546,7 +549,7 @@ async fn keeps_the_idle_time_already_counted_when_the_server_is_still_idle()
 
     // Then
     assert_eq!(
-        context.ledger.running_entries(),
+        context.ledger.list_running_entries(),
         [LedgerEntry {
             idle_since: Some("2026-01-01T01:00:00Z".parse()?),
             ..build_ledger_entry()
@@ -585,7 +588,7 @@ async fn stops_counting_idle_time_when_the_vpn_is_connected_to_the_server()
 
     // Then
     assert_eq!(
-        context.ledger.running_entries(),
+        context.ledger.list_running_entries(),
         [LedgerEntry {
             idle_since: None,
             ..build_ledger_entry()

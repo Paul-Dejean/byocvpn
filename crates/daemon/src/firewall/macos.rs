@@ -64,7 +64,7 @@ impl<R: CommandRunner, F: FileSystem> PfFirewall<R, F> {
 
     fn remove_anchor_from_pf_conf(&self) -> Result<()> {
         let content = self.read_pf_conf()?;
-        let Some(updated) = without_anchor_directive(&content) else {
+        let Some(updated) = remove_anchor_directive(&content) else {
             return Ok(());
         };
         self.write_pf_conf(&updated)?;
@@ -168,7 +168,7 @@ pub fn with_anchor_directive(pf_conf: &str) -> Option<String> {
     Some(format!("{}\n{ANCHOR_DIRECTIVE}\n", pf_conf.trim_end()))
 }
 
-pub fn without_anchor_directive(pf_conf: &str) -> Option<String> {
+pub fn remove_anchor_directive(pf_conf: &str) -> Option<String> {
     if !pf_conf.lines().any(is_anchor_line) {
         return None;
     }

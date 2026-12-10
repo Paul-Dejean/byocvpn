@@ -191,7 +191,7 @@ async fn records_the_price_of_the_server_in_the_ledger() -> StdResult<(), Box<dy
     assert_eq!(
         context
             .ledger
-            .running_entries()
+            .list_running_entries()
             .first()
             .and_then(|entry| entry.pricing),
         Some(PricingInfo {
@@ -268,7 +268,7 @@ async fn marks_the_setup_as_complete_in_the_ledger_when_the_job_completes()
     assert_eq!(
         context
             .ledger
-            .running_entries()
+            .list_running_entries()
             .first()
             .map(|entry| entry.setup_complete),
         Some(true)
@@ -627,7 +627,7 @@ async fn records_nothing_in_the_ledger_when_the_server_cannot_be_launched()
     );
 
     // Then
-    assert_eq!(context.ledger.all_entries(), []);
+    assert_eq!(context.ledger.list_all_entries(), []);
     Ok(())
 }
 

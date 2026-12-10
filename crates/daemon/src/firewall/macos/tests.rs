@@ -73,7 +73,7 @@ fn leaves_pf_conf_alone_when_the_anchor_is_already_registered() {
 #[test]
 fn removes_only_the_anchor_directive_when_pf_conf_registers_it() {
     // When
-    let updated = without_anchor_directive(REGISTERED_PF_CONF);
+    let updated = remove_anchor_directive(REGISTERED_PF_CONF);
 
     // Then
     assert_eq!(updated, Some(STOCK_PF_CONF.to_string()));
@@ -82,7 +82,7 @@ fn removes_only_the_anchor_directive_when_pf_conf_registers_it() {
 #[test]
 fn leaves_pf_conf_alone_when_the_anchor_was_never_registered() {
     // When
-    let updated = without_anchor_directive(STOCK_PF_CONF);
+    let updated = remove_anchor_directive(STOCK_PF_CONF);
 
     // Then
     assert_eq!(updated, None);

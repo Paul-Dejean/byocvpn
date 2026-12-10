@@ -236,7 +236,7 @@ async fn records_the_price_in_the_ledger_when_it_could_only_be_fetched_after_the
     assert_eq!(
         restarted_context
             .ledger
-            .all_entries()
+            .list_all_entries()
             .iter()
             .map(|entry| entry.pricing)
             .collect::<Vec<Option<PricingInfo>>>(),

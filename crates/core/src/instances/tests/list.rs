@@ -301,7 +301,7 @@ async fn closes_the_ledger_entry_when_the_provider_reports_its_instance_terminat
     list_instances(&context, None, None).await?;
 
     // Then
-    assert_eq!(context.ledger.running_entries(), []);
+    assert_eq!(context.ledger.list_running_entries(), []);
     Ok(())
 }
 
@@ -327,7 +327,7 @@ async fn closes_the_ledger_entry_when_the_provider_reports_its_instance_terminat
     list_instances(&context, None, None).await?;
 
     // Then
-    assert_eq!(context.ledger.running_entries(), []);
+    assert_eq!(context.ledger.list_running_entries(), []);
     Ok(())
 }
 
@@ -353,7 +353,10 @@ async fn keeps_the_ledger_entry_open_when_the_provider_is_still_creating_its_ins
     list_instances(&context, None, None).await?;
 
     // Then
-    assert_eq!(context.ledger.running_entries(), [build_ledger_entry()]);
+    assert_eq!(
+        context.ledger.list_running_entries(),
+        [build_ledger_entry()]
+    );
     Ok(())
 }
 
@@ -379,7 +382,10 @@ async fn keeps_the_ledger_entry_open_when_the_state_of_its_instance_is_unknown()
     list_instances(&context, None, None).await?;
 
     // Then
-    assert_eq!(context.ledger.running_entries(), [build_ledger_entry()]);
+    assert_eq!(
+        context.ledger.list_running_entries(),
+        [build_ledger_entry()]
+    );
     Ok(())
 }
 
@@ -402,7 +408,7 @@ async fn closes_the_ledger_entry_when_its_instance_is_no_longer_listed()
     list_instances(&context, None, None).await?;
 
     // Then
-    assert_eq!(context.ledger.running_entries(), []);
+    assert_eq!(context.ledger.list_running_entries(), []);
     Ok(())
 }
 
@@ -426,7 +432,10 @@ async fn keeps_the_ledger_entry_open_when_its_provider_cannot_be_listed()
     list_instances(&context, None, None).await?;
 
     // Then
-    assert_eq!(context.ledger.running_entries(), [build_ledger_entry()]);
+    assert_eq!(
+        context.ledger.list_running_entries(),
+        [build_ledger_entry()]
+    );
     Ok(())
 }
 
@@ -513,7 +522,7 @@ async fn records_the_setup_as_complete_when_the_server_reports_ready()
 
     // Then
     assert_eq!(
-        context.ledger.running_entries(),
+        context.ledger.list_running_entries(),
         [LedgerEntry {
             setup_complete: true,
             ..build_ledger_entry()

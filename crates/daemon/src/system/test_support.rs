@@ -291,7 +291,7 @@ impl CommandRunner for ScriptedCommandRunner {
 
 #[async_trait]
 impl RouteTable for InMemoryRouteTable {
-    async fn default_gateway(&self) -> IoResult<Option<IpAddr>> {
+    async fn find_default_gateway(&self) -> IoResult<Option<IpAddr>> {
         Ok(self.default_gateway)
     }
 

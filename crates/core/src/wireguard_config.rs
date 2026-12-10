@@ -16,6 +16,9 @@ use crate::{
     storage::data_directory::locate_wireguard_config_file,
 };
 
+#[cfg(unix)]
+const OWNER_ONLY_FILE_MODE: u32 = 0o600;
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct WireguardConfig {
     pub instance_id: String,
@@ -122,24 +125,7 @@ pub async fn write_client_config(
         })?;
 
     #[cfg(unix)]
-    {
-        let metadata = fs::metadata(wireguard_file_path.clone())
-            .await
-            .map_err(|source| ConfigurationError::DataFile {
-                operation: "read metadata of",
-                path: wireguard_file_path.clone(),
-                source,
-            })?;
-        let mut perms = metadata.permissions();
-        perms.set_mode(0o600);
-        fs::set_permissions(wireguard_file_path.clone(), perms)
-            .await
-            .map_err(|source| ConfigurationError::DataFile {
-                operation: "set permissions on",
-                path: wireguard_file_path.clone(),
-                source,
-            })?;
-    }
+    restrict_file_permissions(&wireguard_file_path).await?;
 
     if let Some(path_str) = wireguard_file_path.to_str() {
         debug!(path = %path_str, "client config written");
@@ -168,6 +154,27 @@ pub fn generate_client_config(
         .map_err(ConfigurationError::TemplateRender)?;
     debug!("wireGuard client config generated for server IP: {server_ip_v4}");
     Ok(config)
+}
+
+#[cfg(unix)]
+async fn restrict_file_permissions(path: &Path) -> Result<()> {
+    let metadata = fs::metadata(path)
+        .await
+        .map_err(|source| ConfigurationError::DataFile {
+            operation: "read metadata of",
+            path: path.to_path_buf(),
+            source,
+        })?;
+    let mut permissions = metadata.permissions();
+    permissions.set_mode(OWNER_ONLY_FILE_MODE);
+    fs::set_permissions(path, permissions)
+        .await
+        .map_err(|source| ConfigurationError::DataFile {
+            operation: "set permissions on",
+            path: path.to_path_buf(),
+            source,
+        })?;
+    Ok(())
 }
 
 fn require_section<'a>(config: &'a Ini, name: &str) -> Result<&'a Properties> {

@@ -12,7 +12,7 @@ use byocvpn_core::{
 };
 use byocvpn_daemon::{
     daemon::run_daemon,
-    firewall::{Firewall, system_firewall},
+    firewall::{Firewall, build_system_firewall},
     vpn::restore::recover_interrupted_dns_override,
 };
 #[cfg(windows)]
@@ -31,7 +31,7 @@ async fn main() -> Result<()> {
     }
     if args().nth(1).as_deref() == Some(REMOVE_KILL_SWITCH_ARGUMENT) {
         initialize_logging("info", LoggingFormat::DETAILED);
-        return system_firewall().remove_rules();
+        return build_system_firewall().remove_rules();
     }
     run_daemon().await
 }
@@ -57,7 +57,7 @@ fn main() -> ExitCode {
     reason = "the logger is only initialized once the daemon runs, so the failure can only reach stderr"
 )]
 fn remove_kill_switch() -> ExitCode {
-    match system_firewall().remove_rules() {
+    match build_system_firewall().remove_rules() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("Failed to remove the kill switch: {error}");

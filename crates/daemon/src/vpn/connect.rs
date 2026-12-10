@@ -16,10 +16,10 @@ use crate::{
     firewall::TunnelPassage,
     routing::{
         dns::{
-            DnsConfigurator, SystemDnsOverride, monitor::MonitoredDnsOverride,
-            system_dns_configurator, watch_system_dns_settings,
+            DnsConfigurator, SystemDnsOverride, build_system_dns_configurator,
+            monitor::MonitoredDnsOverride, watch_system_dns_settings,
         },
-        route_table::system_route_table,
+        route_table::build_system_route_table,
         routes::add_vpn_routes,
     },
     vpn::{
@@ -225,7 +225,7 @@ async fn setup_routing(
     dns_servers: &[String],
 ) -> Result<RoutingSetup> {
     debug!("adding VPN routes");
-    add_vpn_routes(&system_route_table(), interface_index, server_ip).await?;
+    add_vpn_routes(&build_system_route_table(), interface_index, server_ip).await?;
     let (route_monitor_shutdown, route_monitor_shutdown_receiver) = watch::channel(());
     let route_monitor_task =
         spawn_route_monitor_task(server_ip.to_string(), route_monitor_shutdown_receiver);
@@ -263,7 +263,7 @@ fn apply_dns_servers(interface_name: &str, dns_servers: &[String]) -> Option<Sys
     }
 
     let as_refs: Vec<&str> = dns_servers.iter().map(String::as_str).collect();
-    match system_dns_configurator().override_system_dns(interface_name, &as_refs) {
+    match build_system_dns_configurator().override_system_dns(interface_name, &as_refs) {
         Ok(guard) => {
             info!(servers = ?dns_servers, "dns servers applied");
             Some(MonitoredDnsOverride::start(

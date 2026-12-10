@@ -6,7 +6,7 @@ use byocvpn_core::{
 use tracing::{info, warn};
 
 use crate::{
-    routing::dns::{DnsConfigurator, system_dns_configurator},
+    routing::dns::{DnsConfigurator, build_system_dns_configurator},
     vpn::{
         connect::connect_vpn,
         protection,
@@ -15,7 +15,7 @@ use crate::{
 };
 
 pub fn recover_interrupted_dns_override() {
-    if let Err(error) = system_dns_configurator().recover_interrupted_override() {
+    if let Err(error) = build_system_dns_configurator().recover_interrupted_override() {
         warn!(%error, "failed to recover the dns configuration");
     }
 }

@@ -157,7 +157,7 @@ async fn saves_the_price_it_filled_in_to_the_ledger() -> StdResult<(), Box<dyn S
 
     // Then
     assert_eq!(
-        context.ledger.all_entries(),
+        context.ledger.list_all_entries(),
         [LedgerEntry {
             pricing: Some(PricingInfo {
                 hourly_rate: 0.0118,

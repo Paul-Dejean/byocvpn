@@ -3,7 +3,7 @@ use dialoguer::{Select, theme::ColorfulTheme};
 
 use crate::{
     error::{CliError, CliResult},
-    providers::{
+    instances::{
         describe_instance, find_instance, list_instances_across_providers, terminate_instance,
     },
 };

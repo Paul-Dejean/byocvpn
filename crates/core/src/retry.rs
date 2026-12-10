@@ -33,7 +33,7 @@ impl RetryPolicy {
         }
     }
 
-    pub fn delay_before_attempt(&self, attempt: u32) -> Duration {
+    pub fn compute_delay_before_attempt(&self, attempt: u32) -> Duration {
         let completed_retries = attempt.saturating_sub(2);
         let multiplier = self.backoff_multiplier.saturating_pow(completed_retries);
         self.initial_delay
@@ -69,7 +69,7 @@ where
                     return Err(error);
                 }
                 attempt += 1;
-                sleep(policy.delay_before_attempt(attempt)).await;
+                sleep(policy.compute_delay_before_attempt(attempt)).await;
             }
         }
     }
