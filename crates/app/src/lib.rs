@@ -12,6 +12,7 @@ use byocvpn_core::{
     app_context::AppContext,
     daemon::client::{DaemonClient, IpcDaemonClient},
     error::Result,
+    instances::connectivity::StatusPortProbe,
     managed_resources::ResourceNamespace,
     storage::data_directory::get_data_directory,
 };
@@ -30,7 +31,13 @@ pub fn open_app_context() -> Result<AppContext> {
 pub fn open_app_context_with_daemon_client(
     daemon_client: Arc<dyn DaemonClient>,
 ) -> Result<AppContext> {
-    let providers = StoredCredentialsProviderFactory::new(get_data_directory()?)
+    let data_directory = get_data_directory()?;
+    let providers = StoredCredentialsProviderFactory::new(data_directory.clone())
         .in_namespace(ResourceNamespace::from_environment()?);
-    AppContext::open(Arc::new(providers), daemon_client)
+    AppContext::open_in(
+        data_directory,
+        Arc::new(providers),
+        daemon_client,
+        Arc::new(StatusPortProbe),
+    )
 }
