@@ -1,12 +1,12 @@
 use byocvpn_core::{
     daemon::client::VpnConnectParams,
-    storage::data_directory::get_wireguard_config_file_path,
     wireguard_config::{WireguardConfig, parse_wireguard_config},
 };
 use tracing::{info, warn};
 
 use crate::{
     routing::dns::{DnsConfigurator, build_system_dns_configurator},
+    storage::locate_daemon_storage,
     vpn::{
         connect::connect_vpn,
         protection,
@@ -42,13 +42,19 @@ pub async fn try_restore_session() {
 }
 
 async fn load_connect_params(persisted_session: PersistedSession) -> Option<VpnConnectParams> {
-    let config_path = match get_wireguard_config_file_path(
-        &persisted_session.provider,
-        &persisted_session.region,
-        &persisted_session.instance_id,
-    )
-    .await
-    {
+    let resolved_path = match locate_daemon_storage() {
+        Ok(storage) => {
+            storage
+                .prepare_wireguard_config_file(
+                    &persisted_session.provider,
+                    &persisted_session.region,
+                    &persisted_session.instance_id,
+                )
+                .await
+        }
+        Err(error) => Err(error),
+    };
+    let config_path = match resolved_path {
         Ok(config_path) => config_path,
         Err(error) => {
             warn!(%error, "wireguard config path not resolved, session not restored");

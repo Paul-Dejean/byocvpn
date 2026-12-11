@@ -9,7 +9,6 @@ use byocvpn_core::{
     },
     error::{Error, Result},
     logging::{LoggingFormat, initialize_logging},
-    storage::data_directory::get_data_directory,
 };
 use serde_json::Value;
 use tokio::fs::create_dir_all;
@@ -19,6 +18,7 @@ use tracing::{Instrument, debug_span, error, info, warn};
 
 use crate::{
     relay::run_cloud_relay,
+    storage::locate_daemon_storage,
     vpn::{
         connect::connect_vpn,
         disconnect::disconnect_vpn,
@@ -124,14 +124,15 @@ async fn handle_command(command: DaemonCommand) -> Result<Value> {
 }
 
 async fn ensure_data_directory_exists() {
-    let data_directory = match get_data_directory() {
-        Ok(data_directory) => data_directory,
+    let storage = match locate_daemon_storage() {
+        Ok(storage) => storage,
         Err(error) => {
             warn!(%error, "data directory not resolved");
             return;
         }
     };
-    if let Err(error) = create_dir_all(&data_directory).await {
+    let data_directory = storage.data_directory();
+    if let Err(error) = create_dir_all(data_directory).await {
         warn!(%error, path = %data_directory.display(), "failed to create the data directory");
     }
 }

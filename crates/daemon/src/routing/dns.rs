@@ -9,12 +9,12 @@ pub mod windows;
 use std::io::Result as IoResult;
 
 use byocvpn_core::error::Result;
-#[cfg(target_os = "macos")]
-use byocvpn_core::storage::data_directory::get_dns_recovery_file_path;
 use tokio::sync::mpsc::UnboundedReceiver;
 #[cfg(target_os = "macos")]
 use tracing::warn;
 
+#[cfg(target_os = "macos")]
+use crate::storage::locate_daemon_storage;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 use crate::system::command::SystemCommandRunner;
 #[cfg(target_os = "macos")]
@@ -60,7 +60,9 @@ pub fn build_system_dns_configurator() -> SystemDnsConfigurator {
     SystemDnsConfigurator::new(
         SystemCommandRunner,
         SystemFileSystem,
-        get_dns_recovery_file_path().ok(),
+        locate_daemon_storage()
+            .ok()
+            .map(|storage| storage.dns_recovery_file()),
     )
 }
 

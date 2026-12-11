@@ -6,10 +6,7 @@ use serde::{Deserialize, Serialize};
 use tokio::fs::{create_dir_all, try_exists};
 use tracing::debug;
 
-use crate::{
-    error::{CredentialsError, Result},
-    storage::data_directory::get_data_directory,
-};
+use crate::error::{CredentialsError, Result};
 
 const ACCOUNT_ID_FIELD: &str = "account_id";
 const VERIFIED_AT_FIELD: &str = "verified_at";
@@ -60,10 +57,6 @@ impl ProviderIdentity {
 }
 
 impl CredentialStore {
-    pub async fn load() -> Result<Self> {
-        Self::open_in(&get_data_directory()?).await
-    }
-
     pub async fn open_in(data_directory: &Path) -> Result<Self> {
         let path = ensure_credentials_path(data_directory).await?;
         debug!("loading credentials from: {}", path.display());

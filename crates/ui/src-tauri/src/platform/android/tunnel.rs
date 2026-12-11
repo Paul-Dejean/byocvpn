@@ -115,16 +115,15 @@ pub async fn disconnect_tunnel(vpn_service: &AndroidVpn<Wry>) -> Result<()> {
     info!("disconnecting");
     let active_tunnel = lock_active_tunnel()?.take();
 
-    match active_tunnel {
-        Some(active_tunnel) => {
-            if active_tunnel.shutdown.send(()).is_err() {
-                debug!("tunnel task already stopped");
-            }
-            if let Err(error) = active_tunnel.task.await {
-                warn!(?error, "tunnel task panicked while shutting down");
-            }
+    if let Some(active_tunnel) = active_tunnel {
+        if active_tunnel.shutdown.send(()).is_err() {
+            debug!("tunnel task already stopped");
         }
-        None => warn!("no active tunnel in memory"),
+        if let Err(error) = active_tunnel.task.await {
+            warn!(?error, "tunnel task panicked while shutting down");
+        }
+    } else {
+        warn!("no active tunnel in memory");
     }
 
     vpn_service.stop().await.map_err(convert_plugin_error)?;
@@ -289,6 +288,7 @@ fn is_tunnel_running() -> Result<bool> {
     if !is_running {
         *active_tunnel = None;
     }
+    drop(active_tunnel);
     Ok(is_running)
 }
 

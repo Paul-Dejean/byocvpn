@@ -1,5 +1,3 @@
-use std::path::Path;
-
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use tracing::{Instrument, debug, info, info_span, warn};
@@ -24,7 +22,7 @@ use crate::{
         run_job_steps,
     },
     key_pair::{KeyPair, generate_key_pair},
-    storage::ledger::LedgerEntry,
+    storage::{ledger::LedgerEntry, storage_layout::StorageLayout},
     wireguard_config::write_client_config,
 };
 
@@ -83,13 +81,9 @@ impl JobSteps for SpawnSteps<'_> {
     async fn run_step(&mut self, step: &JobStep) -> Result<()> {
         match step.id.as_str() {
             LAUNCH_STEP_ID => {
-                let instance = launch_instance(
-                    self.provider,
-                    &self.context.data_directory,
-                    self.job,
-                    &self.keys,
-                )
-                .await?;
+                let instance =
+                    launch_instance(self.provider, &self.context.storage, self.job, &self.keys)
+                        .await?;
                 self.context
                     .spawn_jobs
                     .set_instance_id(&self.job.job_id, instance.id.clone());
@@ -230,7 +224,7 @@ pub async fn run_spawn_job(
 
 async fn launch_instance(
     provider: &dyn CloudProvider,
-    data_directory: &Path,
+    storage: &StorageLayout,
     job: &SpawnJob,
     keys: &SpawnKeys,
 ) -> Result<InstanceInfo> {
@@ -238,7 +232,7 @@ async fn launch_instance(
     debug!(instance_id = %instance.id, capacity_mode = %instance.capacity_mode, "instance launched");
 
     write_client_config(
-        data_directory,
+        storage,
         &job.provider,
         &job.region,
         &instance,

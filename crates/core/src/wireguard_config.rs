@@ -13,7 +13,7 @@ use tracing::debug;
 use crate::{
     cloud_provider::{CloudProviderName, InstanceInfo},
     error::{ConfigurationError, Result},
-    storage::data_directory::locate_wireguard_config_file,
+    storage::storage_layout::StorageLayout,
 };
 
 #[cfg(unix)]
@@ -93,7 +93,7 @@ pub async fn parse_wireguard_config(config_path: &str) -> Result<WireguardConfig
 }
 
 pub async fn write_client_config(
-    data_directory: &Path,
+    storage: &StorageLayout,
     provider_name: &CloudProviderName,
     region: &str,
     instance: &InstanceInfo,
@@ -106,8 +106,9 @@ pub async fn write_client_config(
         &instance.public_ip_v4,
     )?;
 
-    let wireguard_file_path =
-        locate_wireguard_config_file(data_directory, provider_name, region, &instance.id).await?;
+    let wireguard_file_path = storage
+        .prepare_wireguard_config_file(provider_name, region, &instance.id)
+        .await?;
 
     let mut file = fs::File::create(wireguard_file_path.clone())
         .await

@@ -18,7 +18,6 @@ use crate::{
     error::{ConfigurationError, Error, InstanceError, Result},
     instances::connectivity::ProbeStatus,
     provider_factory::ProviderFactory,
-    storage::data_directory::locate_wireguard_config_file,
 };
 
 #[derive(Debug)]
@@ -140,9 +139,10 @@ pub async fn terminate_instance(
         outcome => outcome?,
     }
 
-    let wireguard_file_path =
-        locate_wireguard_config_file(&context.data_directory, &provider_name, region, instance_id)
-            .await?;
+    let wireguard_file_path = context
+        .storage
+        .prepare_wireguard_config_file(&provider_name, region, instance_id)
+        .await?;
     if fs::metadata(&wireguard_file_path).await.is_ok() {
         fs::remove_file(&wireguard_file_path)
             .await

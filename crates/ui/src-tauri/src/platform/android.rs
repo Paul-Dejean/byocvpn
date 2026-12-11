@@ -4,10 +4,9 @@ mod tunnel;
 use std::{env, error::Error as StdError, path::Path, result::Result as StdResult, sync::Arc};
 
 use android_logger::Config as AndroidLoggerConfig;
-use byocvpn_app::open_app_context_with_daemon_client;
+use byocvpn_app::open_app_context_in;
 use byocvpn_core::{
     error::{DaemonError, Error, Result},
-    storage::data_directory::set_data_directory,
     tunnel::VpnStatus,
 };
 use log::LevelFilter;
@@ -55,16 +54,20 @@ pub fn configure_builder(builder: Builder<Wry>) -> Builder<Wry> {
 }
 
 pub fn set_up_application(app: &App) -> StdResult<(), Box<dyn StdError>> {
-    set_data_directory(app.path().app_data_dir()?);
     let daemon_client = create_daemon_client(app.handle());
-    app.manage(open_app_context_with_daemon_client(Arc::new(
-        daemon_client,
-    ))?);
+    app.manage(open_app_context_in(
+        app.path().app_data_dir()?,
+        Arc::new(daemon_client),
+    )?);
     Ok(())
 }
 
 pub const fn show_vpn_status(_app_handle: &AppHandle, _vpn_status: &VpnStatus) {}
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the desktop version of this platform function can fail"
+)]
 pub fn open_system_vpn_settings(app_handle: &AppHandle) -> Result<()> {
     let vpn_service = app_handle.android_vpn().clone();
     async_runtime::spawn(async move {

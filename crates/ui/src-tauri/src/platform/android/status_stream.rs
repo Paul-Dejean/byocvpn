@@ -31,6 +31,10 @@ pub fn start_status_stream(
     start_status_subscription(app_handle, connected_instance, connected_at)
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the desktop version of this platform function can fail"
+)]
 pub fn start_status_subscription(
     app_handle: &AppHandle,
     connected_instance: ConnectedInstance,
@@ -44,6 +48,10 @@ pub fn start_status_subscription(
     Ok(())
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the desktop version of this platform function can fail"
+)]
 pub fn stop_status_stream() -> Result<()> {
     STATUS_STREAM_GENERATION.fetch_add(1, Ordering::SeqCst);
     Ok(())

@@ -14,7 +14,7 @@ pub async fn get_credentials(
     app_handle: AppHandle,
 ) -> Result<Option<ProviderCredentials>> {
     let context = app_handle.state::<AppContext>();
-    match ProviderCredentials::load(&context.data_directory, provider).await {
+    match ProviderCredentials::load(context.storage.data_directory(), provider).await {
         Ok(credentials) => Ok(Some(credentials)),
         Err(Error::Credentials(CredentialsError::MissingField { .. })) => Ok(None),
         Err(error) => Err(error),
@@ -29,7 +29,7 @@ pub async fn save_credentials(
 ) -> Result<ProviderIdentity> {
     let context = app_handle.state::<AppContext>();
     credentials
-        .save(&context.data_directory, &CloudEndpoints::default())
+        .save(context.storage.data_directory(), &CloudEndpoints::default())
         .await
 }
 
@@ -40,14 +40,14 @@ pub async fn get_provider_identity(
     app_handle: AppHandle,
 ) -> Result<Option<ProviderIdentity>> {
     let context = app_handle.state::<AppContext>();
-    ProviderCredentials::load_identity(&context.data_directory, provider).await
+    ProviderCredentials::load_identity(context.storage.data_directory(), provider).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn delete_credentials(provider: CloudProviderName, app_handle: AppHandle) -> Result<()> {
     let context = app_handle.state::<AppContext>();
-    ProviderCredentials::delete(&context.data_directory, provider).await?;
+    ProviderCredentials::delete(context.storage.data_directory(), provider).await?;
     context.provider_flags.clear_provisioned(&provider);
     Ok(())
 }

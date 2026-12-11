@@ -3,12 +3,14 @@ use std::{io::ErrorKind, path::Path};
 use byocvpn_core::{
     cloud_provider::CloudProviderName,
     error::{ConfigurationError, Result},
-    storage::data_directory::get_session_file_path,
 };
 use serde::{Deserialize, Serialize};
 use tracing::{debug, warn};
 
-use crate::system::files::{FileSystem, SystemFileSystem};
+use crate::{
+    storage::locate_daemon_storage,
+    system::files::{FileSystem, SystemFileSystem},
+};
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PersistedSession {
@@ -20,15 +22,22 @@ pub struct PersistedSession {
 }
 
 pub fn write_session(session: &PersistedSession) -> Result<()> {
-    write_session_to(&SystemFileSystem, &get_session_file_path()?, session)
+    write_session_to(
+        &SystemFileSystem,
+        &locate_daemon_storage()?.session_file(),
+        session,
+    )
 }
 
 pub fn clear_session() -> Result<()> {
-    clear_session_at(&SystemFileSystem, &get_session_file_path()?)
+    clear_session_at(&SystemFileSystem, &locate_daemon_storage()?.session_file())
 }
 
 pub fn read_session() -> Option<PersistedSession> {
-    read_session_from(&SystemFileSystem, &get_session_file_path().ok()?)
+    read_session_from(
+        &SystemFileSystem,
+        &locate_daemon_storage().ok()?.session_file(),
+    )
 }
 
 pub fn write_session_to<F: FileSystem>(
