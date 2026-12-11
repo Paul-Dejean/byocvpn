@@ -14,9 +14,9 @@ use std::{
 use byocvpn_core::{
     daemon::client::{DaemonClient, DaemonCommand, IpcDaemonClient},
     error::Error,
-    storage::data_directory::get_data_directory,
     tunnel::{TunnelState, VpnStatus},
 };
+use byocvpn_daemon::storage::locate_daemon_storage;
 use serde_json::{Value, from_value};
 use tokio::{
     runtime::Builder as RuntimeBuilder,
@@ -125,9 +125,9 @@ impl RunningDaemon {
 
     pub fn save_wireguard_config(&self, file_name: &str, content: &str) -> IoResult<()> {
         if cfg!(windows) {
-            let configs_directory = get_data_directory()
+            let configs_directory = locate_daemon_storage()
                 .map_err(IoError::other)?
-                .join("configs");
+                .configs_directory();
             create_dir_all(&configs_directory)?;
             return write(configs_directory.join(file_name), content);
         }
@@ -241,10 +241,10 @@ fn remove_state_left_in_the_real_home() {
     if !cfg!(windows) {
         return;
     }
-    if let Ok(data_directory) = get_data_directory() {
-        drop(remove_file(data_directory.join("lockdown.json")));
-        drop(remove_file(data_directory.join("session.json")));
-        drop(remove_dir_all(data_directory.join("configs")));
+    if let Ok(storage) = locate_daemon_storage() {
+        drop(remove_file(storage.lockdown_file()));
+        drop(remove_file(storage.session_file()));
+        drop(remove_dir_all(storage.configs_directory()));
     }
 }
 

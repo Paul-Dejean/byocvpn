@@ -5,7 +5,6 @@ use crate::{
     cloud_provider::{CloudProviderName, InstanceInfo},
     daemon::client::{DaemonClient, DaemonCommand, VpnConnectParams, fetch_vpn_status},
     error::{DaemonError, Result},
-    storage::data_directory::locate_wireguard_config_file,
     tunnel::ConnectedInstance,
     wireguard_config::parse_wireguard_config,
 };
@@ -47,13 +46,10 @@ pub async fn connect(context: &AppContext, target: ConnectTarget) -> Result<()> 
     let daemon_client = context.daemon_client.as_ref();
     reject_if_already_connected(daemon_client).await?;
 
-    let wireguard_file_path = locate_wireguard_config_file(
-        &context.data_directory,
-        &target.provider,
-        &target.region,
-        &target.instance_id,
-    )
-    .await?;
+    let wireguard_file_path = context
+        .storage
+        .prepare_wireguard_config_file(&target.provider, &target.region, &target.instance_id)
+        .await?;
     let wireguard_config = parse_wireguard_config(&wireguard_file_path.to_string_lossy()).await?;
 
     debug!("sending connect command to daemon");

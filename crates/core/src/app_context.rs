@@ -12,7 +12,10 @@ use crate::{
     },
     jobs::registry::SpawnJobRegistry,
     provider_factory::ProviderFactory,
-    storage::{ledger::Ledger, provider_flags::ProviderFlags, settings::Settings},
+    storage::{
+        ledger::Ledger, provider_flags::ProviderFlags, settings::Settings,
+        storage_layout::StorageLayout,
+    },
 };
 
 pub struct AppContext {
@@ -25,7 +28,7 @@ pub struct AppContext {
     pub providers: Arc<dyn ProviderFactory>,
     pub daemon_client: Arc<dyn DaemonClient>,
     pub readiness_probe: Arc<dyn ReadinessProbe>,
-    pub data_directory: PathBuf,
+    pub storage: StorageLayout,
 }
 
 impl AppContext {
@@ -45,7 +48,7 @@ impl AppContext {
             providers,
             daemon_client,
             readiness_probe,
-            data_directory,
+            storage: StorageLayout::rooted_at(data_directory),
         })
     }
 }

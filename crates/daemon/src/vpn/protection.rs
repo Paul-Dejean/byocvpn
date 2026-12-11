@@ -6,7 +6,6 @@ use std::{
 
 use byocvpn_core::{
     error::{ConfigurationError, DaemonError, Result},
-    storage::data_directory::get_lockdown_file_path,
     tunnel::TunnelState,
 };
 use serde::{Deserialize, Serialize};
@@ -17,6 +16,7 @@ use crate::{
         Firewall, FirewallPolicy, IS_ENFORCED, SystemFirewall, TunnelPassage,
         build_system_firewall, decide_firewall_policy, enforce_firewall_policy,
     },
+    storage::locate_daemon_storage,
     system::files::{FileSystem, SystemFileSystem},
     vpn::tunnel_manager::lock_tunnel_manager,
 };
@@ -123,10 +123,10 @@ impl<W: Firewall, F: FileSystem> SessionProtection<W, F> {
 }
 
 pub fn restore_lockdown() {
-    let Ok(lockdown_path) = get_lockdown_file_path() else {
+    let Ok(storage) = locate_daemon_storage() else {
         return;
     };
-    SYSTEM_SESSION_PROTECTION.restore_lockdown(&lockdown_path);
+    SYSTEM_SESSION_PROTECTION.restore_lockdown(&storage.lockdown_file());
 }
 
 pub fn set_lockdown(enabled: bool) -> Result<()> {
@@ -137,7 +137,11 @@ pub fn set_lockdown(enabled: bool) -> Result<()> {
         .into());
     }
     let has_tunnel = lock_tunnel_manager()?.is_some();
-    SYSTEM_SESSION_PROTECTION.set_lockdown(&get_lockdown_file_path()?, enabled, has_tunnel)
+    SYSTEM_SESSION_PROTECTION.set_lockdown(
+        &locate_daemon_storage()?.lockdown_file(),
+        enabled,
+        has_tunnel,
+    )
 }
 
 pub fn is_lockdown_enabled() -> bool {
