@@ -64,6 +64,10 @@ pub fn set_up_application(app: &App) -> StdResult<(), Box<dyn StdError>> {
 
 pub const fn show_vpn_status(_app_handle: &AppHandle, _vpn_status: &VpnStatus) {}
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the desktop version of this platform function can fail"
+)]
 pub fn open_system_vpn_settings(app_handle: &AppHandle) -> Result<()> {
     let vpn_service = app_handle.android_vpn().clone();
     async_runtime::spawn(async move {

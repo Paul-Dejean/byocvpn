@@ -1,5 +1,4 @@
 use std::{
-    cell::Cell,
     path::{Path, PathBuf},
     sync::{
         Mutex as StdMutex, MutexGuard,
@@ -37,25 +36,11 @@ where
     G: Fn(u64, u64) + Send + Sync + 'static,
 {
     debug!("starting metrics subscription");
-    start(connected_instance, connected_at, move |vpn_status| {
-        thread_local! {
-            static LAST_PERSIST: Cell<Option<Instant>> = const { Cell::new(None) };
-        }
-        let should_persist = LAST_PERSIST.with(|last_persist| {
-            let is_due = last_persist
-                .get()
-                .is_none_or(|instant| instant.elapsed() >= METRICS_PERSIST_INTERVAL);
-            if is_due {
-                last_persist.set(Some(Instant::now()));
-            }
-            is_due
-        });
-
-        if should_persist && let Some(metrics) = vpn_status.metrics.as_ref() {
-            on_metrics_persist(metrics.bytes_sent, metrics.bytes_received);
-        }
-        on_status_update(vpn_status);
-    })
+    start(
+        connected_instance,
+        connected_at,
+        build_persisting_handler(Instant::now, on_status_update, on_metrics_persist),
+    )
 }
 
 pub fn start<F>(
@@ -201,6 +186,38 @@ fn clear_stream_state() {
     }
 }
 
+fn build_persisting_handler<C, F, G>(
+    clock: C,
+    on_status_update: F,
+    on_metrics_persist: G,
+) -> impl Fn(VpnStatus) + Send + Sync + 'static
+where
+    C: Fn() -> Instant + Send + Sync + 'static,
+    F: Fn(VpnStatus) + Send + Sync + 'static,
+    G: Fn(u64, u64) + Send + Sync + 'static,
+{
+    let last_persist = StdMutex::new(None);
+    move |vpn_status| {
+        let should_persist = claim_persist_slot(&last_persist, clock());
+        if should_persist && let Some(metrics) = vpn_status.metrics.as_ref() {
+            on_metrics_persist(metrics.bytes_sent, metrics.bytes_received);
+        }
+        on_status_update(vpn_status);
+    }
+}
+
+fn claim_persist_slot(last_persist: &StdMutex<Option<Instant>>, now: Instant) -> bool {
+    let Ok(mut last_persist) = last_persist.lock() else {
+        return false;
+    };
+    let is_due = last_persist
+        .is_none_or(|instant| now.saturating_duration_since(instant) >= METRICS_PERSIST_INTERVAL);
+    if is_due {
+        *last_persist = Some(now);
+    }
+    is_due
+}
+
 #[expect(
     clippy::map_err_ignore,
     reason = "a PoisonError carries the guard, not a cause worth chaining"
@@ -213,3 +230,6 @@ fn lock_stream_state() -> Result<MutexGuard<'static, StreamState>> {
         .into()
     })
 }
+
+#[cfg(test)]
+mod tests;
