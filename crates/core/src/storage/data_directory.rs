@@ -59,15 +59,15 @@ async fn ensure_configs_directory(data_directory: &Path) -> Result<PathBuf> {
     Ok(byocvpn_dir)
 }
 
-pub fn session_file_path() -> Result<PathBuf> {
+pub fn get_session_file_path() -> Result<PathBuf> {
     Ok(get_data_directory()?.join("session.json"))
 }
 
-pub fn lockdown_file_path() -> Result<PathBuf> {
+pub fn get_lockdown_file_path() -> Result<PathBuf> {
     Ok(get_data_directory()?.join("lockdown.json"))
 }
 
-pub fn dns_recovery_file_path() -> Result<PathBuf> {
+pub fn get_dns_recovery_file_path() -> Result<PathBuf> {
     Ok(get_data_directory()?.join("dns-recovery.json"))
 }
 

@@ -9,7 +9,7 @@ use tracing::debug;
 
 use crate::{
     cloud_provider::CloudProviderName,
-    daemon::ipc::{IpcStream, socket_path},
+    daemon::ipc::{IpcStream, get_socket_path},
     error::{DaemonError, Error, ErrorPayload, Result},
     tunnel::VpnStatus,
 };
@@ -66,11 +66,11 @@ impl DaemonClient for IpcDaemonClient {
         if !self.is_daemon_running().await {
             return Err(DaemonError::NotRunning.into());
         }
-        request_daemon(&socket_path(), &command, COMMAND_TIMEOUT).await
+        request_daemon(&get_socket_path(), &command, COMMAND_TIMEOUT).await
     }
 
     async fn is_daemon_running(&self) -> bool {
-        is_daemon_answering(&socket_path(), HEALTH_CHECK_TIMEOUT).await
+        is_daemon_answering(&get_socket_path(), HEALTH_CHECK_TIMEOUT).await
     }
 }
 

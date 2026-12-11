@@ -181,7 +181,7 @@ async fn list_provider_instances(
 }
 
 async fn refresh_instance_states(context: &AppContext, instances: &mut [InstanceInfo]) {
-    let in_progress_ids = context.spawn_jobs.instance_ids_in_progress();
+    let in_progress_ids = context.spawn_jobs.list_instance_ids_in_progress();
 
     let mut probe_tasks = JoinSet::new();
     for instance in instances.iter() {

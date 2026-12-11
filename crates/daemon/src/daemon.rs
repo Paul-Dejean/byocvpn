@@ -5,7 +5,7 @@ use byocvpn_core::error::DaemonError;
 use byocvpn_core::{
     daemon::{
         client::{DaemonCommand, DaemonResponse},
-        ipc::{IpcSocket, socket_path},
+        ipc::{IpcSocket, get_socket_path},
     },
     error::{Error, Result},
     logging::{LoggingFormat, initialize_logging},
@@ -31,7 +31,7 @@ use crate::{
 
 pub async fn run_daemon() -> Result<()> {
     initialize_logging("info", LoggingFormat::DETAILED);
-    let socket_path = socket_path();
+    let socket_path = get_socket_path();
 
     #[cfg(unix)]
     if let Some(socket_dir) = socket_path.parent() {

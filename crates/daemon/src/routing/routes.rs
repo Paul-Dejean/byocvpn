@@ -62,7 +62,7 @@ pub async fn update_server_host_route<T: RouteTable>(
     server_ip: &str,
     last_gateway: &mut Option<IpAddr>,
 ) {
-    let current_gateway = table.default_gateway().await.ok().flatten();
+    let current_gateway = table.find_default_gateway().await.ok().flatten();
     if current_gateway == *last_gateway {
         return;
     }
@@ -137,7 +137,7 @@ async fn delete_server_host_route<T: RouteTable>(table: &T, server_address: IpAd
 
 async fn resolve_default_gateway<T: RouteTable>(table: &T) -> Result<IpAddr> {
     table
-        .default_gateway()
+        .find_default_gateway()
         .await
         .map_err(TunnelError::route("default gateway lookup"))?
         .ok_or_else(|| TunnelError::NoDefaultGateway.into())

@@ -14,10 +14,10 @@ use tracing::info;
 
 use crate::{
     error::CliResult,
-    progress::with_step,
-    providers::{
+    instances::{
         describe_instance, find_instance, list_instances_across_providers, terminate_instance,
     },
+    progress::with_step,
     spawn::spawn_new_server,
 };
 

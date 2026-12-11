@@ -7,8 +7,8 @@ use std::{
 
 mod connect;
 mod error;
+mod instances;
 mod progress;
-mod providers;
 mod spawn;
 mod terminate;
 
@@ -28,9 +28,15 @@ use tracing::{error, info};
 use crate::{
     connect::{run_connect, run_disconnect},
     error::{CliError, CliResult},
-    providers::{describe_instance, list_instances_across_providers},
+    instances::{describe_instance, list_instances_across_providers},
     spawn::spawn_new_server,
     terminate::run_terminate,
+};
+
+const DEFAULT_LOG_FILTER: &str = if cfg!(debug_assertions) {
+    "info"
+} else {
+    "warn,byocvpn_cli=info"
 };
 
 #[derive(Parser)]
@@ -92,7 +98,7 @@ enum LockdownAction {
 }
 
 fn main() -> ExitCode {
-    initialize_logging(default_log_filter(), LoggingFormat::MESSAGE_ONLY);
+    initialize_logging(DEFAULT_LOG_FILTER, LoggingFormat::MESSAGE_ONLY);
 
     rerun_through_cloud_relay().unwrap_or_else(run_cli)
 }
@@ -200,12 +206,4 @@ async fn run_lockdown(context: &AppContext, action: LockdownAction) -> CliResult
     };
     info!("lockdown is {lockdown_state}");
     Ok(())
-}
-
-const fn default_log_filter() -> &'static str {
-    if cfg!(debug_assertions) {
-        "info"
-    } else {
-        "warn,byocvpn_cli=info"
-    }
 }

@@ -90,22 +90,22 @@ pub fn enforce_firewall_policy<F: Firewall>(firewall: &F, policy: &FirewallPolic
 }
 
 #[cfg(target_os = "macos")]
-pub const fn system_firewall() -> SystemFirewall {
+pub const fn build_system_firewall() -> SystemFirewall {
     SystemFirewall::new(SystemCommandRunner, SystemFileSystem)
 }
 
 #[cfg(target_os = "linux")]
-pub const fn system_firewall() -> SystemFirewall {
+pub const fn build_system_firewall() -> SystemFirewall {
     SystemFirewall::new(SystemCommandRunner)
 }
 
 #[cfg(target_os = "windows")]
-pub const fn system_firewall() -> SystemFirewall {
+pub const fn build_system_firewall() -> SystemFirewall {
     windows_wfp::WfpFirewall
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
-pub const fn system_firewall() -> SystemFirewall {
+pub const fn build_system_firewall() -> SystemFirewall {
     NoopFirewall
 }
 

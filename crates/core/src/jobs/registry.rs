@@ -103,7 +103,7 @@ impl SpawnJobRegistry {
         }
     }
 
-    pub fn instance_ids_in_progress(&self) -> Vec<String> {
+    pub fn list_instance_ids_in_progress(&self) -> Vec<String> {
         self.lock_jobs()
             .values()
             .filter(|job| job.status == SpawnJobStatus::Running)

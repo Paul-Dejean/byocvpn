@@ -85,16 +85,16 @@ fn is_action_granted(action: &str, permission_sets: &[PermissionSet]) -> bool {
         let allowed = permission_set
             .actions
             .iter()
-            .any(|pattern| wildcard_matches(pattern, action));
+            .any(|pattern| matches_wildcard(pattern, action));
         let denied = permission_set
             .not_actions
             .iter()
-            .any(|pattern| wildcard_matches(pattern, action));
+            .any(|pattern| matches_wildcard(pattern, action));
         allowed && !denied
     })
 }
 
-fn wildcard_matches(pattern: &str, action: &str) -> bool {
+fn matches_wildcard(pattern: &str, action: &str) -> bool {
     let pattern: Vec<char> = pattern.to_lowercase().chars().collect();
     let action: Vec<char> = action.to_lowercase().chars().collect();
     let mut pattern_index = 0;

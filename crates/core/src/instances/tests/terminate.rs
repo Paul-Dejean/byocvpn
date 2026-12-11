@@ -54,7 +54,7 @@ async fn closes_the_ledger_entry_when_the_instance_is_terminated()
     .await?;
 
     // Then
-    assert_eq!(context.ledger.running_entries(), []);
+    assert_eq!(context.ledger.list_running_entries(), []);
     Ok(())
 }
 
@@ -277,7 +277,7 @@ async fn closes_the_ledger_entry_when_the_provider_no_longer_has_the_instance()
     );
 
     // Then
-    assert_eq!(context.ledger.running_entries(), []);
+    assert_eq!(context.ledger.list_running_entries(), []);
     Ok(())
 }
 
@@ -310,7 +310,10 @@ async fn keeps_the_ledger_entry_open_when_the_provider_cannot_terminate()
     );
 
     // Then
-    assert_eq!(context.ledger.running_entries(), [build_ledger_entry()]);
+    assert_eq!(
+        context.ledger.list_running_entries(),
+        [build_ledger_entry()]
+    );
     Ok(())
 }
 

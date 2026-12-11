@@ -4,7 +4,7 @@ use tokio::{sync::watch, task::JoinHandle};
 use tracing::{debug, warn};
 
 use crate::routing::{
-    route_table::{RouteTable, system_route_table},
+    route_table::{RouteTable, build_system_route_table},
     routes::update_server_host_route,
 };
 
@@ -21,8 +21,8 @@ pub fn spawn_route_monitor_task(
             }
         };
 
-        let route_table = system_route_table();
-        let mut last_gateway = route_table.default_gateway().await.ok().flatten();
+        let route_table = build_system_route_table();
+        let mut last_gateway = route_table.find_default_gateway().await.ok().flatten();
 
         let stream = route_handle.route_listen_stream();
         futures::pin_mut!(stream);

@@ -20,7 +20,7 @@ pub struct RouteEntry {
 
 #[async_trait]
 pub trait RouteTable: Send + Sync {
-    async fn default_gateway(&self) -> IoResult<Option<IpAddr>>;
+    async fn find_default_gateway(&self) -> IoResult<Option<IpAddr>>;
     async fn add(&self, route: &RouteEntry) -> IoResult<()>;
     async fn delete(&self, route: &RouteEntry) -> IoResult<()>;
 }
@@ -47,7 +47,7 @@ impl RouteEntry {
 
 #[async_trait]
 impl RouteTable for NetRouteTable {
-    async fn default_gateway(&self) -> IoResult<Option<IpAddr>> {
+    async fn find_default_gateway(&self) -> IoResult<Option<IpAddr>> {
         let default_route = Handle::new()?.default_route().await?;
         Ok(default_route.and_then(|route| route.gateway))
     }
@@ -65,7 +65,7 @@ impl RouteTable for NetRouteTable {
     }
 }
 
-pub const fn system_route_table() -> SystemRouteTable {
+pub const fn build_system_route_table() -> SystemRouteTable {
     NetRouteTable
 }
 

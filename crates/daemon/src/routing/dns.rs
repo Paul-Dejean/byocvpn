@@ -10,7 +10,7 @@ use std::io::Result as IoResult;
 
 use byocvpn_core::error::Result;
 #[cfg(target_os = "macos")]
-use byocvpn_core::storage::data_directory::dns_recovery_file_path;
+use byocvpn_core::storage::data_directory::get_dns_recovery_file_path;
 use tokio::sync::mpsc::UnboundedReceiver;
 #[cfg(target_os = "macos")]
 use tracing::warn;
@@ -56,21 +56,21 @@ pub trait DnsOverride: Send {
 }
 
 #[cfg(target_os = "macos")]
-pub fn system_dns_configurator() -> SystemDnsConfigurator {
+pub fn build_system_dns_configurator() -> SystemDnsConfigurator {
     SystemDnsConfigurator::new(
         SystemCommandRunner,
         SystemFileSystem,
-        dns_recovery_file_path().ok(),
+        get_dns_recovery_file_path().ok(),
     )
 }
 
 #[cfg(target_os = "linux")]
-pub const fn system_dns_configurator() -> SystemDnsConfigurator {
+pub const fn build_system_dns_configurator() -> SystemDnsConfigurator {
     SystemDnsConfigurator::new(SystemCommandRunner)
 }
 
 #[cfg(windows)]
-pub const fn system_dns_configurator() -> SystemDnsConfigurator {
+pub const fn build_system_dns_configurator() -> SystemDnsConfigurator {
     windows::NrptDns
 }
 

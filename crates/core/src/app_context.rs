@@ -8,16 +8,11 @@ use crate::{
     daemon::client::DaemonClient,
     error::Result,
     instances::{
-        connectivity::{ReadinessProbe, StatusPortProbe},
-        monitor::UptimeNoticeTracker,
-        pricing::PricingCache,
+        connectivity::ReadinessProbe, monitor::UptimeNoticeTracker, pricing::PricingCache,
     },
     jobs::registry::SpawnJobRegistry,
     provider_factory::ProviderFactory,
-    storage::{
-        data_directory::get_data_directory, ledger::Ledger, provider_flags::ProviderFlags,
-        settings::Settings,
-    },
+    storage::{ledger::Ledger, provider_flags::ProviderFlags, settings::Settings},
 };
 
 pub struct AppContext {
@@ -34,18 +29,6 @@ pub struct AppContext {
 }
 
 impl AppContext {
-    pub fn open(
-        providers: Arc<dyn ProviderFactory>,
-        daemon_client: Arc<dyn DaemonClient>,
-    ) -> Result<Self> {
-        Self::open_in(
-            get_data_directory()?,
-            providers,
-            daemon_client,
-            Arc::new(StatusPortProbe),
-        )
-    }
-
     pub fn open_in(
         data_directory: PathBuf,
         providers: Arc<dyn ProviderFactory>,

@@ -47,13 +47,13 @@ impl UptimeNoticeTracker {
         entries
             .iter()
             .filter_map(|entry| {
-                let running_for = elapsed_between(entry.launched_at, now);
+                let running_for = compute_elapsed_between(entry.launched_at, now);
                 if running_for < threshold {
                     return None;
                 }
                 let is_due = last_notified_at
                     .get(&entry.instance_id)
-                    .is_none_or(|last| elapsed_between(*last, now) >= threshold);
+                    .is_none_or(|last| compute_elapsed_between(*last, now) >= threshold);
                 if !is_due {
                     return None;
                 }
@@ -78,7 +78,7 @@ pub async fn run_monitor_tick_at(
     observer: &dyn InstanceMonitorObserver,
     now: Timestamp,
 ) {
-    let running_entries = context.ledger.running_entries();
+    let running_entries = context.ledger.list_running_entries();
     if running_entries.is_empty() {
         return;
     }
@@ -113,7 +113,7 @@ pub async fn run_auto_terminate_check_at(
     observer: &dyn InstanceMonitorObserver,
     now: Timestamp,
 ) {
-    let running_entries = context.ledger.running_entries();
+    let running_entries = context.ledger.list_running_entries();
     if running_entries.is_empty() {
         return;
     }
@@ -227,7 +227,7 @@ fn refresh_idle_state(
         .collect()
 }
 
-fn elapsed_between(earlier: Timestamp, later: Timestamp) -> Duration {
+fn compute_elapsed_between(earlier: Timestamp, later: Timestamp) -> Duration {
     Duration::try_from(later.duration_since(earlier)).unwrap_or_default()
 }
 

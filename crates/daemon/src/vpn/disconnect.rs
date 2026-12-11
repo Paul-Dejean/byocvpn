@@ -5,7 +5,7 @@ use tracing::{debug, error, info, instrument, warn};
 use crate::{
     routing::{
         dns::{DnsOverride, SystemDnsOverride},
-        route_table::system_route_table,
+        route_table::build_system_route_table,
         routes::remove_vpn_routes,
     },
     vpn::{
@@ -45,7 +45,7 @@ pub(crate) async fn tear_down_tunnel(handle: TunnelHandle) {
     } = handle;
 
     stop_route_monitor(route_monitor_shutdown, route_monitor_task).await;
-    remove_vpn_routes(&system_route_table(), interface_index, &server_ip).await;
+    remove_vpn_routes(&build_system_route_table(), interface_index, &server_ip).await;
     debug!("removed VPN routes");
     restore_dns(dns_override_guard);
     stop_tunnel_tasks(shutdown, task, metrics_shutdown, metrics_task).await;

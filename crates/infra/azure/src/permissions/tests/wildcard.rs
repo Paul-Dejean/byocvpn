@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn matches_when_the_pattern_is_the_action_itself() {
     // When
-    let is_match = wildcard_matches("Microsoft.Compute/skus/read", "Microsoft.Compute/skus/read");
+    let is_match = matches_wildcard("Microsoft.Compute/skus/read", "Microsoft.Compute/skus/read");
 
     // Then
     assert!(is_match);
@@ -12,7 +12,7 @@ fn matches_when_the_pattern_is_the_action_itself() {
 #[test]
 fn matches_when_a_wildcard_stands_for_several_path_segments() {
     // When
-    let is_match = wildcard_matches(
+    let is_match = matches_wildcard(
         "Microsoft.Network/*/read",
         "Microsoft.Network/virtualNetworks/subnets/read",
     );
@@ -24,7 +24,7 @@ fn matches_when_a_wildcard_stands_for_several_path_segments() {
 #[test]
 fn matches_when_a_wildcard_stands_for_nothing() {
     // When
-    let is_match = wildcard_matches(
+    let is_match = matches_wildcard(
         "Microsoft.Compute/skus/read*",
         "Microsoft.Compute/skus/read",
     );
@@ -36,7 +36,7 @@ fn matches_when_a_wildcard_stands_for_nothing() {
 #[test]
 fn matches_when_the_text_after_the_wildcard_first_appears_too_early() {
     // When
-    let is_match = wildcard_matches("*/read", "Microsoft.Compute/readers/read");
+    let is_match = matches_wildcard("*/read", "Microsoft.Compute/readers/read");
 
     // Then
     assert!(is_match);
@@ -45,7 +45,7 @@ fn matches_when_the_text_after_the_wildcard_first_appears_too_early() {
 #[test]
 fn matches_when_the_pattern_has_two_wildcards() {
     // When
-    let is_match = wildcard_matches(
+    let is_match = matches_wildcard(
         "Microsoft.*/virtualMachines/*",
         "Microsoft.Compute/virtualMachines/delete",
     );
@@ -57,7 +57,7 @@ fn matches_when_the_pattern_has_two_wildcards() {
 #[test]
 fn does_not_match_when_the_action_continues_after_the_pattern() {
     // When
-    let is_match = wildcard_matches("Microsoft.Compute/skus", "Microsoft.Compute/skus/read");
+    let is_match = matches_wildcard("Microsoft.Compute/skus", "Microsoft.Compute/skus/read");
 
     // Then
     assert!(!is_match);
@@ -66,7 +66,7 @@ fn does_not_match_when_the_action_continues_after_the_pattern() {
 #[test]
 fn does_not_match_when_the_pattern_continues_after_the_action() {
     // When
-    let is_match = wildcard_matches(
+    let is_match = matches_wildcard(
         "Microsoft.Compute/skus/read/all",
         "Microsoft.Compute/skus/read",
     );
@@ -78,7 +78,7 @@ fn does_not_match_when_the_pattern_continues_after_the_action() {
 #[test]
 fn does_not_match_when_the_text_after_the_wildcard_is_missing() {
     // When
-    let is_match = wildcard_matches(
+    let is_match = matches_wildcard(
         "Microsoft.Network/*/write",
         "Microsoft.Network/virtualNetworks/read",
     );
@@ -90,7 +90,7 @@ fn does_not_match_when_the_text_after_the_wildcard_is_missing() {
 #[test]
 fn does_not_match_when_the_pattern_is_empty() {
     // When
-    let is_match = wildcard_matches("", "Microsoft.Compute/skus/read");
+    let is_match = matches_wildcard("", "Microsoft.Compute/skus/read");
 
     // Then
     assert!(!is_match);

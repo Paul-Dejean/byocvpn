@@ -12,7 +12,7 @@ use tokio::time::sleep;
 use tracing::{debug, info, warn};
 
 use crate::{
-    daemon::ipc::{IpcStream, metrics_socket_path},
+    daemon::ipc::{IpcStream, get_metrics_socket_path},
     error::{InternalError, Result},
     tunnel::{ConnectedInstance, TunnelMetrics, TunnelState, VpnStatus},
 };
@@ -76,7 +76,7 @@ where
         STREAM_GENERATION.fetch_add(1, Ordering::SeqCst) + 1
     };
 
-    tokio::spawn(run_stream(metrics_socket_path(), generation, on_update));
+    tokio::spawn(run_stream(get_metrics_socket_path(), generation, on_update));
     Ok(())
 }
 

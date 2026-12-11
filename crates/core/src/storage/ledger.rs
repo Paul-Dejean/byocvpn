@@ -156,7 +156,7 @@ impl Ledger {
         });
     }
 
-    pub fn running_entries(&self) -> Vec<LedgerEntry> {
+    pub fn list_running_entries(&self) -> Vec<LedgerEntry> {
         self.store.read(|data| {
             data.entries
                 .values()
@@ -166,7 +166,7 @@ impl Ledger {
         })
     }
 
-    pub fn all_entries(&self) -> Vec<LedgerEntry> {
+    pub fn list_all_entries(&self) -> Vec<LedgerEntry> {
         self.store
             .read(|data| data.entries.values().cloned().collect())
     }
