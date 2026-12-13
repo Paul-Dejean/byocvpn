@@ -3,10 +3,13 @@ import backgroundImageUrl from "../../assets/onboarding-background.png";
 const BACKGROUND_HEIGHT = 425;
 const IMAGE_WIDTH = 1439;
 const IMAGE_HEIGHT = 446;
-const GLOW_WIDTH = 2446;
-const GLOW_HEIGHT = 324;
-const GLOW_TOP = 249;
+const TEXTURE_OPACITY = 0.013;
+const GLOW_WIDTH = 3246;
+const GLOW_HEIGHT = 1124;
+const GLOW_CENTER_TOP = 411;
 const GLOW_CENTER_OFFSET = 8;
+const GLOW_GRADIENT =
+  "radial-gradient(closest-side, rgb(255 255 255 / 1%), rgb(255 255 255 / 0.5%) 50%, transparent)";
 
 export function OnboardingBackground() {
   return (
@@ -16,17 +19,19 @@ export function OnboardingBackground() {
       style={{ height: BACKGROUND_HEIGHT }}
     >
       <div
-        className="absolute left-1/2 rounded-full bg-white/2 mix-blend-overlay blur-[400px]"
+        className="absolute left-1/2"
         style={{
-          top: GLOW_TOP,
+          top: GLOW_CENTER_TOP - GLOW_HEIGHT / 2,
           width: GLOW_WIDTH,
           height: GLOW_HEIGHT,
           marginLeft: GLOW_CENTER_OFFSET - GLOW_WIDTH / 2,
+          backgroundImage: GLOW_GRADIENT,
         }}
       />
       <div
-        className="absolute inset-0 -scale-x-100 bg-bottom bg-no-repeat opacity-22 mix-blend-screen"
+        className="absolute inset-0 -scale-x-100 bg-bottom bg-no-repeat"
         style={{
+          opacity: TEXTURE_OPACITY,
           backgroundImage: `url(${backgroundImageUrl})`,
           backgroundSize: `${IMAGE_WIDTH}px ${IMAGE_HEIGHT}px`,
         }}

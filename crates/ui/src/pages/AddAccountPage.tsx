@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { Icon } from "../components/primitives/Icon";
 import { IconName } from "../types/icons";
-import { toast } from "react-hot-toast";
-import { ErrorBanner } from "../components/common/ErrorBanner";
+import { AccountSetupModal } from "../components/accounts/AccountSetupModal";
 import { ConnectAccountForm } from "../components/accounts/ConnectAccountForm";
 import { ProviderChooser } from "../components/accounts/ProviderChooser";
 import {
@@ -15,9 +14,9 @@ import { Button } from "../components/primitives/Button";
 import { IconButton } from "../components/primitives/IconButton";
 import { ProviderLogo } from "../components/providers/ProviderLogo";
 import { PROVIDER_SETUP_GUIDES } from "../constants/providerSetup";
-import { useAccounts } from "../hooks/useAccounts";
-import { useCredentials } from "../hooks/useCredentials";
+import { useAccountSetup } from "../hooks/useAccountSetup";
 import { CloudProviderName } from "../types";
+import { AccountSetupStage } from "../types/accountSetup";
 
 interface AddAccountPageProps {
   initialProvider?: CloudProviderName | null;
@@ -36,14 +35,8 @@ export function AddAccountPage({
   const [formValues, setFormValues] = useState<CredentialFormValues>(() =>
     initialProvider ? buildEmptyFormValues(initialProvider) : {},
   );
-  const { isSaving, saveCredentials } = useCredentials();
-  const { isProvisioning, provisionError, provisionAccount } = useAccounts({
-    onComplete: (provider) => {
-      toast.success(`${PROVIDER_SETUP_GUIDES[provider].displayName} connected`);
-      onAccountAdded(provider);
-    },
-  });
-  const isConnecting = isSaving || isProvisioning;
+  const { setupState, setUpAccount, resetSetup } = useAccountSetup();
+  const isSettingUp = setupState.stage === AccountSetupStage.SETTING_UP;
 
   function handleSelectProvider(provider: CloudProviderName) {
     setSelectedProvider(provider);
@@ -62,12 +55,15 @@ export function AddAccountPage({
     if (!selectedProvider) {
       return;
     }
-    const saved = await saveCredentials(
-      buildProviderCredentialsFromForm(selectedProvider, formValues, null),
-    );
-    if (saved) {
-      void provisionAccount(selectedProvider);
+    await setUpAccount(buildProviderCredentialsFromForm(selectedProvider, formValues, null));
+  }
+
+  function handleSetupDone() {
+    if (!selectedProvider) {
+      return;
     }
+    resetSetup();
+    onAccountAdded(selectedProvider);
   }
 
   const isFormValid =
@@ -106,23 +102,29 @@ export function AddAccountPage({
         </div>
       </div>
 
-      {provisionError && <ErrorBanner title="Setup failed" error={provisionError} />}
-
       {selectedProvider && (
         <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-bd-lighter pt-5">
-          <Button variant="ghost" size="md" onClick={onNavigateBack} disabled={isConnecting}>
+          <Button variant="ghost" size="md" onClick={onNavigateBack} disabled={isSettingUp}>
             Cancel
           </Button>
           <Button
             variant="primary"
             size="md"
             onClick={handleConnect}
-            loading={isConnecting}
-            disabled={!isFormValid}
+            disabled={!isFormValid || isSettingUp}
           >
-            {isConnecting ? "Verifying…" : "Connect"}
+            Connect
           </Button>
         </footer>
+      )}
+
+      {selectedProvider && (
+        <AccountSetupModal
+          provider={selectedProvider}
+          setupState={setupState}
+          onDone={handleSetupDone}
+          onBack={resetSetup}
+        />
       )}
     </div>
   );

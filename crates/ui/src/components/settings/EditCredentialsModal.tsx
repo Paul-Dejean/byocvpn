@@ -2,7 +2,6 @@ import { useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { CloudProviderName, ProviderCredentials } from "../../types";
 import { PROVIDER_SETUP_GUIDES } from "../../constants/providerSetup";
-import { useCredentials } from "../../hooks/useCredentials";
 import { useProviderCredentials } from "../../hooks/useProviderCredentials";
 import {
   buildEmptyFormValues,
@@ -13,7 +12,6 @@ import {
   listConfiguredSecretKeys,
 } from "../accounts/credentialFields";
 import { CredentialsFields } from "../accounts/CredentialsFields";
-import { ErrorBanner } from "../common/ErrorBanner";
 import { Button } from "../primitives/Button";
 import { Link } from "../primitives/Link";
 import { Modal, ModalFooter, ModalHeader } from "../primitives/Modal";
@@ -22,10 +20,13 @@ import { Spinner } from "../primitives/Spinner";
 interface EditCredentialsModalProps {
   provider: CloudProviderName | null;
   onClose: () => void;
-  onSaved: (provider: CloudProviderName) => void;
+  onSave: (
+    credentials: ProviderCredentials,
+    previousCredentials: ProviderCredentials | null,
+  ) => void;
 }
 
-export function EditCredentialsModal({ provider, onClose, onSaved }: EditCredentialsModalProps) {
+export function EditCredentialsModal({ provider, onClose, onSave }: EditCredentialsModalProps) {
   const { credentials, isPending } = useProviderCredentials(provider);
 
   if (!provider) {
@@ -51,7 +52,7 @@ export function EditCredentialsModal({ provider, onClose, onSaved }: EditCredent
           existingCredentials={credentials}
           consoleUrl={guide.consoleUrl}
           onClose={onClose}
-          onSaved={onSaved}
+          onSave={onSave}
         />
       )}
     </Modal>
@@ -63,7 +64,10 @@ interface EditCredentialsFormProps {
   existingCredentials: ProviderCredentials | null;
   consoleUrl: string;
   onClose: () => void;
-  onSaved: (provider: CloudProviderName) => void;
+  onSave: (
+    credentials: ProviderCredentials,
+    previousCredentials: ProviderCredentials | null,
+  ) => void;
 }
 
 function EditCredentialsForm({
@@ -71,9 +75,8 @@ function EditCredentialsForm({
   existingCredentials,
   consoleUrl,
   onClose,
-  onSaved,
+  onSave,
 }: EditCredentialsFormProps) {
-  const { isSaving, error, saveCredentials, clearError } = useCredentials();
   const [values, setValues] = useState<CredentialFormValues>(() =>
     existingCredentials
       ? buildFormValuesFromCredentials(existingCredentials)
@@ -84,18 +87,11 @@ function EditCredentialsForm({
     : [];
   const isFormValid = isCredentialFormValid(provider, values, configuredSecretKeys);
 
-  function handleClose() {
-    clearError();
-    onClose();
-  }
-
-  async function handleSave() {
-    const saved = await saveCredentials(
+  function handleSave() {
+    onSave(
       buildProviderCredentialsFromForm(provider, values, existingCredentials),
+      existingCredentials,
     );
-    if (saved) {
-      onSaved(provider);
-    }
   }
 
   return (
@@ -107,7 +103,6 @@ function EditCredentialsForm({
           configuredSecretKeys={configuredSecretKeys}
           onChange={setValues}
         />
-        {error && <ErrorBanner error={error} />}
       </div>
       <ModalFooter
         leading={
@@ -116,16 +111,10 @@ function EditCredentialsForm({
           </Link>
         }
       >
-        <Button variant="secondary" size="md" onClick={handleClose}>
+        <Button variant="secondary" size="md" onClick={onClose}>
           Cancel
         </Button>
-        <Button
-          variant="primary"
-          size="md"
-          onClick={handleSave}
-          loading={isSaving}
-          disabled={!isFormValid}
-        >
+        <Button variant="primary" size="md" onClick={handleSave} disabled={!isFormValid}>
           Save
         </Button>
       </ModalFooter>
