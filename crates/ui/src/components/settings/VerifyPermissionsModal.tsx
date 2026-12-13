@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Check, ChevronDown, ChevronRight, X } from "lucide-react";
+import { Icon } from "../primitives/Icon";
+import { IconName } from "../../types/icons";
 import { AppError, CloudProviderName, Permissions } from "../../types";
 import { PROVIDER_POLICIES, PROVIDER_SETUP_GUIDES } from "../../constants/providerSetup";
 import { ErrorBanner } from "../common/ErrorBanner";
@@ -135,7 +136,7 @@ function PermissionsCard({ permissions }: { permissions: Permissions }) {
       </div>
       {missing.map((status) => (
         <div key={status.permission} className="flex items-center gap-2">
-          <X size={16} className="shrink-0 text-icon-danger-medium" />
+          <Icon name={IconName.TIMES} size={16} className="shrink-0 text-icon-danger-medium" />
           <span className="text-caption text-fg-danger-medium">{status.permission}</span>
         </div>
       ))}
@@ -149,21 +150,25 @@ function PermissionsCard({ permissions }: { permissions: Permissions }) {
               missing.length > 0 ? "border-t border-bd-lighter pt-2" : ""
             }`}
           >
-            <Check size={16} className="shrink-0 text-icon-success-medium" />
+            <Icon name={IconName.CHECK} size={16} className="shrink-0 text-icon-success-medium" />
             <span className="flex-1 text-caption font-medium text-fg-medium">
               {granted.length} permissions granted
             </span>
             {isGrantedOpen ? (
-              <ChevronDown size={16} className="shrink-0 text-icon-medium" />
+              <Icon name={IconName.ANGLE_DOWN} size={16} className="shrink-0 text-icon-medium" />
             ) : (
-              <ChevronRight size={16} className="shrink-0 text-icon-medium" />
+              <Icon name={IconName.ANGLE_RIGHT} size={16} className="shrink-0 text-icon-medium" />
             )}
           </button>
           {isGrantedOpen && (
             <ul className="flex flex-col gap-1.5 pl-5">
               {granted.map((status) => (
                 <li key={status.permission} className="flex items-center gap-2">
-                  <Check size={16} className="shrink-0 text-icon-success-medium" />
+                  <Icon
+                    name={IconName.CHECK}
+                    size={16}
+                    className="shrink-0 text-icon-success-medium"
+                  />
                   <span className="text-caption text-fg-medium">{status.permission}</span>
                 </li>
               ))}

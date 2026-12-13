@@ -1,4 +1,5 @@
-import { Plus, Server } from "lucide-react";
+import { Icon } from "../primitives/Icon";
+import { IconName } from "../../types/icons";
 import { PROVIDER_METADATA } from "../../constants/providers";
 import { CloudProviderName } from "../../types";
 import { Button } from "../primitives/Button";
@@ -17,11 +18,16 @@ export function EmptyServers({ onDeploy, connectedProvider = null }: EmptyServer
 
   return (
     <EmptyState
-      icon={<Server size={24} />}
+      icon={<Icon name={IconName.SERVER} size={24} />}
       title={title}
       description={description}
       action={
-        <Button variant="primary" size="md" onClick={onDeploy} icon={<Plus size={16} />}>
+        <Button
+          variant="primary"
+          size="md"
+          onClick={onDeploy}
+          icon={<Icon name={IconName.PLUS} size={16} />}
+        >
           Deploy server
         </Button>
       }

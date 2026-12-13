@@ -1,4 +1,5 @@
-import { Star } from "lucide-react";
+import { Icon } from "../primitives/Icon";
+import { IconName } from "../../types/icons";
 import { Region } from "../../types";
 import { FlagIcon } from "../FlagIcon";
 import { Checkbox } from "../primitives/Checkbox";
@@ -65,7 +66,7 @@ export function RegionRow({
         aria-pressed={isFavorite}
         accent={isFavorite ? "brand" : "neutral"}
       >
-        <Star size={16} className={isFavorite ? "fill-current" : ""} />
+        <Icon name={isFavorite ? IconName.STAR_FILLED : IconName.STAR} size={16} />
       </IconButton>
     </div>
   );

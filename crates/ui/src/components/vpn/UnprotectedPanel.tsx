@@ -1,4 +1,5 @@
-import { ShieldOff } from "lucide-react";
+import { Icon } from "../primitives/Icon";
+import { IconName } from "../../types/icons";
 import { useLockdown } from "../../hooks/useLockdown";
 import { useNetworkLocation } from "../../hooks/useNetworkLocation";
 import { describeServerLocation } from "../../lib/serverLocation";
@@ -35,7 +36,7 @@ export function UnprotectedPanel({
     <div className="flex h-full flex-col gap-3">
       <StatusHero
         tone="unprotected"
-        icon={<ShieldOff size={48} strokeWidth={1.5} className="text-icon-danger-moderate" />}
+        icon={<Icon name={IconName.SHIELD_SLASH} size={48} className="text-icon-danger-moderate" />}
         title="Unprotected"
       >
         <p className="max-w-64 text-body-sm text-fg-medium">

@@ -1,5 +1,6 @@
 import { ReactNode } from "react";
-import { Info } from "lucide-react";
+import { Icon } from "../primitives/Icon";
+import { IconName } from "../../types/icons";
 import { Tooltip } from "../primitives/Tooltip";
 
 interface SettingsRowProps {
@@ -33,7 +34,12 @@ export function SettingsRow({
             </h3>
             {tooltip && (
               <Tooltip title={tooltipTitle ?? title} content={tooltip} align="start">
-                <Info size={14} className="text-icon-moderate" aria-label={`About ${title}`} />
+                <Icon
+                  name={IconName.INFO_CIRCLE}
+                  size={14}
+                  className="text-icon-moderate"
+                  aria-label={`About ${title}`}
+                />
               </Tooltip>
             )}
           </div>

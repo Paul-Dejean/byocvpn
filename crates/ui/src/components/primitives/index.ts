@@ -7,6 +7,7 @@ export { Drawer } from "./Drawer";
 export { EmptyState } from "./EmptyState";
 export { FilterChip } from "./FilterChip";
 export { FormField } from "./FormField";
+export { Icon } from "./Icon";
 export { IconButton } from "./IconButton";
 export { IconTile } from "./IconTile";
 export { Input, SearchInput } from "./Input";

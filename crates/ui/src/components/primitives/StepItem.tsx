@@ -1,5 +1,6 @@
 import { ReactNode } from "react";
-import { Circle, CircleCheck, Sparkles } from "lucide-react";
+import { Icon } from "./Icon";
+import { IconName } from "../../types/icons";
 
 export type StepItemStatus = "todo" | "in-progress" | "done";
 
@@ -27,10 +28,12 @@ export function StepItem({ status, children }: StepItemProps) {
 
 function StepItemIcon({ status }: { status: StepItemStatus }) {
   if (status === "done") {
-    return <CircleCheck size={16} className="text-icon-brand-medium" />;
+    return <Icon name={IconName.CHECK_CIRCLE} size={16} className="text-icon-brand-medium" />;
   }
   if (status === "in-progress") {
-    return <Sparkles size={16} className="animate-pulse text-icon-brand-medium" />;
+    return (
+      <Icon name={IconName.SPARKLE} size={16} className="animate-pulse text-icon-brand-medium" />
+    );
   }
-  return <Circle size={16} className="text-icon-brand-medium" />;
+  return <Icon name={IconName.CIRCLE} size={16} className="text-icon-brand-medium" />;
 }

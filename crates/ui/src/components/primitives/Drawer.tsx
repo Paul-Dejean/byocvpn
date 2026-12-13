@@ -1,5 +1,6 @@
 import { ReactNode } from "react";
-import { X } from "lucide-react";
+import { Icon } from "./Icon";
+import { IconName } from "../../types/icons";
 import { useIsMobileLayout } from "../../hooks/useIsMobileLayout";
 import { IconButton } from "./IconButton";
 import { MobileSheet } from "./MobileSheet";
@@ -67,7 +68,7 @@ function DrawerContent({ title, subtitle, footer, onClose, children }: DrawerCon
           {subtitle && <p className="text-caption text-fg-medium">{subtitle}</p>}
         </div>
         <IconButton size="sm" onClick={onClose} aria-label="Close">
-          <X size={16} />
+          <Icon name={IconName.CLOSE} size={16} />
         </IconButton>
       </div>
 

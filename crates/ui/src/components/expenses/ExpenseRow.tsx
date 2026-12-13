@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { Icon } from "../primitives/Icon";
+import { IconName } from "../../types/icons";
 import { PROVIDER_METADATA } from "../../constants/providers";
 import { getRegionInfo } from "../../constants/regionInfo";
 import { formatCompactDate, formatCompactUptime } from "../../lib/time";
@@ -37,7 +38,8 @@ export function ExpenseRow({ entry }: ExpenseRowProps) {
               setIsExpanded((previous) => !previous);
             }}
           >
-            <ChevronRight
+            <Icon
+              name={IconName.ANGLE_RIGHT}
               size={16}
               className={`transition-transform ${isExpanded ? "rotate-90" : ""}`}
             />

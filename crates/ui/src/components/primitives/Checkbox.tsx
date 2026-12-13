@@ -1,5 +1,6 @@
 import { ReactNode } from "react";
-import { Check, Minus } from "lucide-react";
+import { Icon } from "./Icon";
+import { IconName } from "../../types/icons";
 
 interface CheckboxProps {
   checked: boolean;
@@ -44,9 +45,9 @@ export function Checkbox({
           }`}
         >
           {indeterminate ? (
-            <Minus size={12} strokeWidth={3} />
+            <Icon name={IconName.MINUS} size={12} />
           ) : (
-            <Check size={12} strokeWidth={3} />
+            <Icon name={IconName.CHECK} size={12} />
           )}
         </span>
       </span>

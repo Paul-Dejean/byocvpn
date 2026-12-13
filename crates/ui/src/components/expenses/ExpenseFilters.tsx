@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Filter } from "lucide-react";
+import { Icon } from "../primitives/Icon";
+import { IconName } from "../../types/icons";
 import {
   EMPTY_FILTER_SELECTION,
   ExpenseFilterOptions,
@@ -47,7 +48,7 @@ export function ExpenseFilters({ selection, options, isActive, onApply }: Expens
         <Button
           variant="outline"
           size="sm"
-          icon={<Filter size={14} />}
+          icon={<Icon name={IconName.FILTER} size={14} />}
           className={
             isActive ? "border-bd-brand-strong bg-bg-brand-light text-fg-brand-moderate" : ""
           }

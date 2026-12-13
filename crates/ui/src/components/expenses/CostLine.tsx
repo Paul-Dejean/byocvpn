@@ -1,5 +1,6 @@
 import { ReactNode } from "react";
-import { Info } from "lucide-react";
+import { Icon } from "../primitives/Icon";
+import { IconName } from "../../types/icons";
 import { Tooltip } from "../primitives/Tooltip";
 import { formatCost } from "./formatCost";
 
@@ -20,7 +21,12 @@ export function CostLine({ label, tooltip, detail, amount, isDimmed = false }: C
         <span className="truncate">{label}</span>
         {tooltip && (
           <Tooltip content={tooltip}>
-            <Info size={14} className="text-icon-moderate" aria-label={`About ${label}`} />
+            <Icon
+              name={IconName.INFO_CIRCLE}
+              size={14}
+              className="text-icon-moderate"
+              aria-label={`About ${label}`}
+            />
           </Tooltip>
         )}
       </span>

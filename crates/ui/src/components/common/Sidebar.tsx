@@ -1,4 +1,5 @@
-import { Server, Settings, Wallet } from "lucide-react";
+import { Icon } from "../primitives/Icon";
+import { IconName } from "../../types/icons";
 import { version } from "../../../package.json";
 import { useSidebarSummary } from "../../hooks/useSidebarSummary";
 import { Page } from "../../types/pages";
@@ -25,21 +26,21 @@ export function Sidebar({ currentPage, onNavigate }: SidebarProps) {
 
         <div className="flex flex-col gap-3">
           <NavItem
-            icon={<Server size={16} />}
+            icon={<Icon name={IconName.SERVER} size={16} />}
             label="Servers"
             value={serverCount}
             isActive={currentPage === Page.SERVERS}
             onClick={() => onNavigate(Page.SERVERS)}
           />
           <NavItem
-            icon={<Wallet size={16} />}
+            icon={<Icon name={IconName.MONEYBAG} size={16} />}
             label="Expenses"
             value={monthlyExpenses}
             isActive={currentPage === Page.PRICING}
             onClick={() => onNavigate(Page.PRICING)}
           />
           <NavItem
-            icon={<Settings size={16} />}
+            icon={<Icon name={IconName.COG} size={16} />}
             label="Settings"
             isActive={currentPage === Page.SETTINGS || currentPage === Page.ADD_ACCOUNT}
             onClick={() => onNavigate(Page.SETTINGS)}

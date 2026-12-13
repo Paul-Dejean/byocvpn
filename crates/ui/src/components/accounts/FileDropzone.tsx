@@ -1,5 +1,6 @@
 import { DragEvent, useRef, useState } from "react";
-import { Upload } from "lucide-react";
+import { Icon } from "../primitives/Icon";
+import { IconName } from "../../types/icons";
 import { toAppError } from "../../lib/appError";
 import { readTextFile } from "../../lib/readTextFile";
 import { Link } from "../primitives/Link";
@@ -110,7 +111,8 @@ export function FileDropzone({
               : "gap-2 border-bd-medium bg-bg-medium"
           }`}
         >
-          <Upload
+          <Icon
+            name={IconName.UPLOAD}
             size={24}
             className={isDragging ? "text-icon-brand-medium" : "text-icon-medium"}
           />

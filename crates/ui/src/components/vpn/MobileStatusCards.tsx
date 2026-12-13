@@ -1,4 +1,5 @@
-import { ShieldCheck, ShieldOff } from "lucide-react";
+import { Icon } from "../primitives/Icon";
+import { IconName } from "../../types/icons";
 import { ConnectedInstance, TunnelMetrics } from "../../bindings";
 import { useLockdown } from "../../hooks/useLockdown";
 import { useNetworkLocation } from "../../hooks/useNetworkLocation";
@@ -122,9 +123,9 @@ function StatusIcon({ isProtected }: StatusIconProps) {
       }`}
     >
       {isProtected ? (
-        <ShieldCheck size={24} strokeWidth={1.5} className="text-fg-success-moderate" />
+        <Icon name={IconName.SHIELD_CHECK} size={24} className="text-fg-success-moderate" />
       ) : (
-        <ShieldOff size={24} strokeWidth={1.5} className="text-fg-danger-medium" />
+        <Icon name={IconName.SHIELD_SLASH} size={24} className="text-fg-danger-medium" />
       )}
     </div>
   );

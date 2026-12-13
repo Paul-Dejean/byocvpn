@@ -1,4 +1,5 @@
-import { Cloud } from "lucide-react";
+import { Icon } from "../primitives/Icon";
+import { IconName } from "../../types/icons";
 import { PROVIDER_ORDER } from "../../constants/providers";
 import { PROVIDER_SETUP_GUIDES } from "../../constants/providerSetup";
 import { CloudProviderName } from "../../types";
@@ -17,7 +18,7 @@ export function ConnectAccountPanel({ onConnectProvider }: ConnectAccountPanelPr
       <div className="flex w-110 flex-col items-center gap-6">
         <div className="flex w-70 flex-col items-center gap-4 text-center">
           <IconTile>
-            <Cloud size={24} />
+            <Icon name={IconName.CLOUD} size={24} />
           </IconTile>
           <div className="flex flex-col gap-2">
             <h2 className="text-body-sm font-semibold text-fg-lighter">Connect a cloud account</h2>

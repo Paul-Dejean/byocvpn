@@ -1,5 +1,6 @@
 import { ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
+import { Icon } from "./Icon";
+import { IconName } from "../../types/icons";
 
 interface CollapsibleSectionProps {
   title: string;
@@ -31,7 +32,8 @@ export function CollapsibleSection({
           <span className="text-body-sm font-medium text-fg-lighter">{title}</span>
           {subtitle && <span className="text-caption text-fg-medium">{subtitle}</span>}
         </span>
-        <ChevronDown
+        <Icon
+          name={IconName.ANGLE_DOWN}
           size={16}
           className={`shrink-0 text-icon-medium transition-transform ${isOpen ? "rotate-180" : ""}`}
         />

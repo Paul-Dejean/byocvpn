@@ -1,5 +1,6 @@
 import { InputHTMLAttributes, ReactNode } from "react";
-import { Search, X } from "lucide-react";
+import { Icon } from "./Icon";
+import { IconName } from "../../types/icons";
 
 interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "onChange"> {
   value: string;
@@ -55,7 +56,7 @@ export function Input({
           aria-label="Clear"
           className="absolute right-2 flex items-center text-icon-moderate transition-colors hover:text-icon-lighter"
         >
-          <X size={14} />
+          <Icon name={IconName.CLOSE} size={14} />
         </button>
       )}
     </div>
@@ -79,7 +80,7 @@ export function SearchInput({
       value={value}
       onChange={onChange}
       placeholder={placeholder}
-      leadingIcon={<Search size={16} />}
+      leadingIcon={<Icon name={IconName.SEARCH} size={16} />}
       onClear={() => onChange("")}
       {...inputProps}
     />

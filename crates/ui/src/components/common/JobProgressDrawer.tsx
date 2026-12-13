@@ -1,4 +1,5 @@
-import { Check, Circle, Sparkles, X } from "lucide-react";
+import { Icon } from "../primitives/Icon";
+import { IconName } from "../../types/icons";
 import { AppError, CloudProviderName, JobStepState, JobStepStatus } from "../../types";
 import { PROVIDER_SETUP_GUIDES } from "../../constants/providerSetup";
 import { Banner } from "../primitives/Banner";
@@ -69,13 +70,15 @@ export function JobProgressDrawer({
 function StepStatusIcon({ status }: { status: JobStepStatus }) {
   switch (status) {
     case JobStepStatus.Running:
-      return <Sparkles size={16} className="animate-pulse text-fg-brand-moderate" />;
+      return (
+        <Icon name={IconName.SPARKLE} size={16} className="animate-pulse text-fg-brand-moderate" />
+      );
     case JobStepStatus.Completed:
-      return <Check size={16} className="text-fg-success-moderate" />;
+      return <Icon name={IconName.CHECK} size={16} className="text-fg-success-moderate" />;
     case JobStepStatus.Failed:
-      return <X size={16} className="text-fg-danger-medium" />;
+      return <Icon name={IconName.CLOSE} size={16} className="text-fg-danger-medium" />;
     case JobStepStatus.Pending:
-      return <Circle size={16} className="text-fg-moderate" />;
+      return <Icon name={IconName.CIRCLE} size={16} className="text-fg-moderate" />;
     default:
       return null;
   }

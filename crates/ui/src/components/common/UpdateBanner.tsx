@@ -1,5 +1,6 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { ExternalLink } from "lucide-react";
+import { Icon } from "../primitives/Icon";
+import { IconName } from "../../types/icons";
 import { useUpdateNotice } from "../../hooks/useUpdateNotice";
 import { Banner } from "../primitives/Banner";
 import { Button } from "../primitives/Button";
@@ -32,7 +33,7 @@ export function UpdateBanner() {
         <Button
           variant="secondary"
           size="md"
-          icon={<ExternalLink size={14} />}
+          icon={<Icon name={IconName.EXTERNAL_LINK} size={14} />}
           onClick={handleOpenRelease}
         >
           View release

@@ -1,5 +1,6 @@
 import { ButtonHTMLAttributes, ReactNode } from "react";
-import { ExternalLink } from "lucide-react";
+import { Icon } from "./Icon";
+import { IconName } from "../../types/icons";
 
 export type LinkTone = "brand" | "neutral" | "inherit";
 export type LinkSize = "sm" | "md";
@@ -37,7 +38,7 @@ export function Link({
       {...buttonProps}
     >
       {children}
-      {external && <ExternalLink size={size === "sm" ? 12 : 14} aria-hidden="true" />}
+      {external && <Icon name={IconName.ARROW_UP_RIGHT} size={size === "sm" ? 12 : 14} />}
     </button>
   );
 }

@@ -1,4 +1,5 @@
-import { ReceiptText, RefreshCw } from "lucide-react";
+import { Icon } from "../components/primitives/Icon";
+import { IconName } from "../types/icons";
 import { ExpenseFilters } from "../components/expenses/ExpenseFilters";
 import { ExpenseSummary } from "../components/expenses/ExpenseSummary";
 import { ExpenseTable } from "../components/expenses/ExpenseTable";
@@ -63,7 +64,11 @@ export function ExpensesPage() {
               disabled={isFetching}
               aria-label="Refresh expenses"
             >
-              <RefreshCw size={16} className={isFetching ? "animate-spin" : ""} />
+              <Icon
+                name={IconName.REFRESH}
+                size={16}
+                className={isFetching ? "animate-spin" : ""}
+              />
             </IconButton>
           </div>
         }
@@ -91,7 +96,7 @@ export function ExpensesPage() {
           {monthEntries.length === 0 ? (
             <div className="flex flex-1 items-center justify-center">
               <EmptyState
-                icon={<ReceiptText size={24} />}
+                icon={<Icon name={IconName.INVOICE} size={24} />}
                 title="No expenses this month"
                 description="Costs show up here as soon as you deploy a server. Billing goes straight to your cloud account."
               />

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ArrowLeft } from "lucide-react";
+import { Icon } from "../components/primitives/Icon";
+import { IconName } from "../types/icons";
 import { toast } from "react-hot-toast";
 import { JobProgressDrawer } from "../components/common/JobProgressDrawer";
 import { ConnectAccountForm } from "../components/accounts/ConnectAccountForm";
@@ -89,7 +90,7 @@ export function AddAccountPage({
     <div className="flex h-full min-h-0 flex-col gap-3 rounded-xl bg-bg-moderate p-4 md:p-5">
       <header className="flex shrink-0 items-center gap-3">
         <IconButton size="sm" onClick={handleBack} aria-label="Back">
-          <ArrowLeft size={20} />
+          <Icon name={IconName.ARROW_LEFT} size={20} />
         </IconButton>
         {selectedProvider && <ProviderLogo provider={selectedProvider} />}
         <div className="flex min-w-0 flex-col gap-0.5">

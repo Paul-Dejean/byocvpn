@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { X } from "lucide-react";
+import { Icon } from "../primitives/Icon";
+import { IconName } from "../../types/icons";
 import { CloudProviderName, Region } from "../../types";
 import { PROVIDER_METADATA } from "../../constants/providers";
 import { useDeployments } from "../../contexts/DeploymentsContext";
@@ -78,7 +79,7 @@ export function DeployServerModal({
           </p>
         </div>
         <IconButton size="md" onClick={handleClose} aria-label="Close">
-          <X size={16} className="text-icon-moderate" />
+          <Icon name={IconName.CLOSE} size={16} className="text-icon-moderate" />
         </IconButton>
       </header>
 

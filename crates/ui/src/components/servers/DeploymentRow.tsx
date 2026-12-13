@@ -1,4 +1,5 @@
-import { CircleAlert, Zap } from "lucide-react";
+import { Icon } from "../primitives/Icon";
+import { IconName } from "../../types/icons";
 import {
   AppError,
   CapacityMode,
@@ -57,7 +58,7 @@ export function DeploymentRow({
           <span className="flex items-center gap-1.5 text-caption text-fg-medium">
             {PROVIDER_METADATA[provider].shortLabel}
             {capacityMode === CapacityMode.Spot && (
-              <Tag tone="brand" icon={<Zap size={10} aria-hidden="true" />}>
+              <Tag tone="brand" icon={<Icon name={IconName.BOLT} size={10} />}>
                 Spot
               </Tag>
             )}
@@ -70,7 +71,11 @@ export function DeploymentRow({
 
       {hasFailed ? (
         <p className="flex items-center gap-1.5 text-caption">
-          <CircleAlert size={16} className="shrink-0 text-icon-danger-medium" />
+          <Icon
+            name={IconName.EXCLAMATION_CIRCLE}
+            size={16}
+            className="shrink-0 text-icon-danger-medium"
+          />
           <span className="shrink-0 text-fg-lighter">Couldn't deploy server</span>
           {error && (
             <>

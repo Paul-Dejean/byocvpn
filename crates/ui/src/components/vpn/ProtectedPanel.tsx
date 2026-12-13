@@ -1,4 +1,5 @@
-import { ShieldCheck } from "lucide-react";
+import { Icon } from "../primitives/Icon";
+import { IconName } from "../../types/icons";
 import { ConnectedInstance, TunnelMetrics } from "../../bindings";
 import { PROVIDER_METADATA } from "../../constants/providers";
 import { useSessionSeconds } from "../../hooks/useSessionSeconds";
@@ -36,7 +37,7 @@ export function ProtectedPanel({
     <div className="flex h-full flex-col gap-3">
       <StatusHero
         tone="protected"
-        icon={<ShieldCheck size={48} strokeWidth={1.5} className="text-icon-success-medium" />}
+        icon={<Icon name={IconName.SHIELD_CHECK} size={48} className="text-icon-success-medium" />}
         title="You're protected"
       >
         <p className="flex items-center gap-1.5 text-body-sm text-fg-medium">

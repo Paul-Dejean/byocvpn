@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ChevronRight, Zap } from "lucide-react";
+import { Icon } from "../primitives/Icon";
+import { IconName } from "../../types/icons";
 import { CapacityMode, Instance, InstanceState } from "../../types";
 import { PROVIDER_METADATA } from "../../constants/providers";
 import { useInstanceUptime } from "../../hooks/useInstanceUptime";
@@ -54,7 +55,8 @@ export function ServerRow({
           aria-label={isExpanded ? "Hide details" : "Show details"}
           className="flex size-4 shrink-0 items-center justify-center rounded-xs text-icon-moderate transition-colors group-hover/row:text-icon-lighter"
         >
-          <ChevronRight
+          <Icon
+            name={IconName.ANGLE_RIGHT}
             size={16}
             className={`transition-transform ${isExpanded ? "rotate-90" : ""}`}
           />
@@ -67,7 +69,7 @@ export function ServerRow({
           <span className="flex items-center gap-1.5 text-caption text-fg-medium">
             {PROVIDER_METADATA[instance.provider].shortLabel}
             {capacityMode === CapacityMode.Spot && (
-              <Tag tone="brand" icon={<Zap size={10} aria-hidden="true" />}>
+              <Tag tone="brand" icon={<Icon name={IconName.BOLT} size={10} />}>
                 Spot
               </Tag>
             )}

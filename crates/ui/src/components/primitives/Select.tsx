@@ -1,5 +1,6 @@
 import { ReactNode } from "react";
-import { Check, ChevronDown } from "lucide-react";
+import { Icon } from "./Icon";
+import { IconName } from "../../types/icons";
 import { Menu, MenuItem } from "./Menu";
 import { Popover } from "./Popover";
 
@@ -58,7 +59,7 @@ export function Select<Value extends string>({
               {selectedOption?.label ?? placeholder}
             </span>
           </span>
-          <ChevronDown size={16} className="shrink-0 text-icon-moderate" />
+          <Icon name={IconName.ANGLE_DOWN} size={16} className="shrink-0 text-icon-moderate" />
         </button>
       }
     >
@@ -71,7 +72,7 @@ export function Select<Value extends string>({
               aria-selected={option.value === value}
               trailing={
                 option.value === value ? (
-                  <Check size={16} className="text-icon-brand-medium" />
+                  <Icon name={IconName.CHECK} size={16} className="text-icon-brand-medium" />
                 ) : undefined
               }
               onClick={() => {

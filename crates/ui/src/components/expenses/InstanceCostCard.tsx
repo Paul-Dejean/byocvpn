@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { Icon } from "../primitives/Icon";
+import { IconName } from "../../types/icons";
 import { getRegionInfo } from "../../constants/regionInfo";
 import { formatCompactDate, formatCompactUptime } from "../../lib/time";
 import { LedgerEntryWithCost } from "../../types/ledger";
@@ -45,7 +46,8 @@ export function InstanceCostCard({ entry }: InstanceCostCardProps) {
         <span className="text-body-sm font-medium text-fg-lighter text-numeric">
           {entry.isPricingUnknown ? "—" : formatCost(entry.estimatedCost)}
         </span>
-        <ChevronDown
+        <Icon
+          name={IconName.ANGLE_DOWN}
           size={16}
           className={`shrink-0 text-fg-moderate transition-transform ${isExpanded ? "rotate-180" : ""}`}
         />

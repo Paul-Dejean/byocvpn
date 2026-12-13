@@ -1,4 +1,5 @@
-import { CircleAlert, File, X } from "lucide-react";
+import { Icon } from "../primitives/Icon";
+import { IconName } from "../../types/icons";
 import { IconButton } from "../primitives/IconButton";
 
 interface FileCardProps {
@@ -16,9 +17,13 @@ export function FileCard({ name, detail, hasError = false, onRemove }: FileCardP
       }`}
     >
       {hasError ? (
-        <CircleAlert size={24} className="shrink-0 text-icon-danger-medium" />
+        <Icon
+          name={IconName.FILE_EXCLAMATION}
+          size={24}
+          className="shrink-0 text-icon-danger-medium"
+        />
       ) : (
-        <File size={32} strokeWidth={1.5} className="shrink-0 text-icon-moderate" />
+        <Icon name={IconName.FILE_CHECK} size={32} className="shrink-0 text-icon-moderate" />
       )}
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-caption font-medium text-fg-lighter">{name}</span>
@@ -29,7 +34,7 @@ export function FileCard({ name, detail, hasError = false, onRemove }: FileCardP
         </span>
       </div>
       <IconButton size="sm" onClick={onRemove} aria-label="Remove file">
-        <X size={16} />
+        <Icon name={IconName.TIMES} size={16} />
       </IconButton>
     </div>
   );

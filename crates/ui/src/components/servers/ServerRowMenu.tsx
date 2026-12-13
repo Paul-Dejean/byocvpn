@@ -1,4 +1,5 @@
-import { Copy, EllipsisVertical, Trash2 } from "lucide-react";
+import { Icon } from "../primitives/Icon";
+import { IconName } from "../../types/icons";
 import { toast } from "react-hot-toast";
 import { Instance } from "../../types";
 import { IconButton } from "../primitives/IconButton";
@@ -25,14 +26,14 @@ export function ServerRowMenu({ instance, isTerminating, onTerminate }: ServerRo
       width={MENU_WIDTH}
       trigger={
         <IconButton size="md" aria-label="Server actions" disabled={isTerminating}>
-          <EllipsisVertical size={16} />
+          <Icon name={IconName.ELLIPSIS_VERTICAL} size={16} />
         </IconButton>
       }
     >
       {(close) => (
         <Menu>
           <MenuItem
-            icon={<Copy size={16} />}
+            icon={<Icon name={IconName.COPY} size={16} />}
             disabled={instance.publicIpV4.length === 0}
             onClick={() => {
               close();
@@ -42,7 +43,7 @@ export function ServerRowMenu({ instance, isTerminating, onTerminate }: ServerRo
             Copy IPv4 address
           </MenuItem>
           <MenuItem
-            icon={<Trash2 size={16} />}
+            icon={<Icon name={IconName.TRASH} size={16} />}
             tone="danger"
             onClick={() => {
               close();
