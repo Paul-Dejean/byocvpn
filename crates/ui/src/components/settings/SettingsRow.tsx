@@ -32,7 +32,7 @@ export function SettingsRow({
               {title}
             </h3>
             {tooltip && (
-              <Tooltip title={tooltipTitle ?? title} content={tooltip}>
+              <Tooltip title={tooltipTitle ?? title} content={tooltip} align="start">
                 <Info size={14} className="text-icon-moderate" aria-label={`About ${title}`} />
               </Tooltip>
             )}

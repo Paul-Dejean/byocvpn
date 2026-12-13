@@ -8,14 +8,14 @@ import { useSpotPreference } from "../../hooks/useSpotPreference";
 import { Button } from "../primitives/Button";
 import { IconButton } from "../primitives/IconButton";
 import { SearchInput } from "../primitives/Input";
-import { Link } from "../primitives/Link";
-import { Modal, ModalHeader } from "../primitives/Modal";
+import { Modal } from "../primitives/Modal";
 import { Select, SelectOption } from "../primitives/Select";
 import { Spinner } from "../primitives/Spinner";
+import { ProviderIcon } from "../providers/ProviderIcon";
 import { RegionList } from "../regions/RegionList";
 
-const MODAL_WIDTH = 624;
-const PROVIDER_SELECT_WIDTH = 216;
+const MODAL_WIDTH = 626;
+const PROVIDER_SELECT_WIDTH = 220;
 
 interface DeployServerModalProps {
   isOpen: boolean;
@@ -35,7 +35,11 @@ export function DeployServerModal({
   const [selectedRegion, setSelectedRegion] = useState<Region | null>(null);
 
   const providerOptions: SelectOption<CloudProviderName>[] = configuredProviders.map(
-    (candidate) => ({ value: candidate, label: PROVIDER_METADATA[candidate].shortLabel }),
+    (candidate) => ({
+      value: candidate,
+      label: PROVIDER_METADATA[candidate].shortLabel,
+      icon: <ProviderIcon provider={candidate} className="size-4" />,
+    }),
   );
   const providerLabel = provider ? PROVIDER_METADATA[provider].shortLabel : "your cloud";
 
@@ -59,18 +63,26 @@ export function DeployServerModal({
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={handleClose} width={MODAL_WIDTH} className="h-156">
-      <ModalHeader
-        title="Select servers"
-        subtitle={`Pick a location to deploy your server on ${providerLabel}.`}
-        action={
-          <IconButton size="sm" onClick={handleClose} aria-label="Close">
-            <X size={16} />
-          </IconButton>
-        }
-      />
+    <Modal
+      isOpen={isOpen}
+      onClose={handleClose}
+      width={MODAL_WIDTH}
+      spacing="list"
+      className="h-[625px]"
+    >
+      <header className="flex shrink-0 items-start justify-between gap-3 px-2 py-1">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h2 className="text-body-sm font-medium text-fg-lighter">Select servers</h2>
+          <p className="text-caption text-fg-medium">
+            Pick a location to deploy your server on {providerLabel}.
+          </p>
+        </div>
+        <IconButton size="md" onClick={handleClose} aria-label="Close">
+          <X size={16} className="text-icon-moderate" />
+        </IconButton>
+      </header>
 
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2 px-2">
         <SearchInput
           value={searchQuery}
           onChange={setSearchQuery}
@@ -88,15 +100,6 @@ export function DeployServerModal({
         )}
       </div>
 
-      <div className="flex items-center justify-between">
-        <span className="text-body-sm text-fg-lighter">
-          {selectedRegion ? "1 selected" : "0 selected"}
-        </span>
-        <Link size="sm" onClick={() => setSelectedRegion(null)} disabled={selectedRegion === null}>
-          Clear
-        </Link>
-      </div>
-
       {isLoading || provider === null ? (
         <div className="flex flex-1 items-center justify-center">
           <Spinner size="md" />
@@ -111,8 +114,8 @@ export function DeployServerModal({
         />
       )}
 
-      <footer className="flex items-center justify-between gap-4 border-t border-bd-moderate pt-4">
-        <p className="text-caption text-fg-moderate">
+      <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-bd-medium px-2 pt-5">
+        <p className="min-w-0 flex-1 text-caption text-fg-medium">
           Billed by {providerLabel} while the server runs. The ledger tracks the exact cost.
         </p>
         <Button variant="primary" size="md" onClick={onDeploy} disabled={selectedRegion === null}>

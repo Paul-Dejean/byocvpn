@@ -86,41 +86,41 @@ export function AddAccountPage({
     selectedProvider !== null && isCredentialFormValid(selectedProvider, formValues, []);
 
   return (
-    <div className="flex h-full min-h-0 flex-col rounded-xl bg-bg-moderate">
-      <header className="flex shrink-0 items-center gap-3 p-4 pb-3 md:p-6 md:pb-4">
-        <IconButton size="md" onClick={handleBack} aria-label="Back">
-          <ArrowLeft size={16} />
+    <div className="flex h-full min-h-0 flex-col gap-3 rounded-xl bg-bg-moderate p-4 md:p-5">
+      <header className="flex shrink-0 items-center gap-3">
+        <IconButton size="sm" onClick={handleBack} aria-label="Back">
+          <ArrowLeft size={20} />
         </IconButton>
         {selectedProvider && <ProviderLogo provider={selectedProvider} />}
         <div className="flex min-w-0 flex-col gap-0.5">
-          <h1 className="text-body font-medium text-fg-lighter">
+          <h1 className="text-body-sm font-medium text-fg-lighter">
             {selectedProvider
               ? `Connect ${PROVIDER_SETUP_GUIDES[selectedProvider].displayName}`
               : "Connect a cloud account"}
           </h1>
-          <p className="text-caption text-fg-moderate">
+          <p className="text-caption text-fg-medium">
             Your credentials stay on this device. We never store them.
           </p>
         </div>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 md:px-6 md:pb-6">
-        {selectedProvider ? (
-          <ConnectAccountForm
-            provider={selectedProvider}
-            values={formValues}
-            onChange={setFormValues}
-          />
-        ) : (
-          <div className="w-full max-w-180">
+      <div className="min-h-0 flex-1 overflow-y-auto pt-3 pb-6">
+        <div className="mx-auto w-full max-w-140">
+          {selectedProvider ? (
+            <ConnectAccountForm
+              provider={selectedProvider}
+              values={formValues}
+              onChange={setFormValues}
+            />
+          ) : (
             <ProviderChooser onSelectProvider={handleSelectProvider} />
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {selectedProvider && (
-        <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-bd-medium px-4 py-3 md:px-6 md:py-4">
-          <Button variant="ghost" size="md" onClick={onNavigateBack}>
+        <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-bd-lighter pt-5">
+          <Button variant="ghost" size="md" onClick={onNavigateBack} disabled={isSaving}>
             Cancel
           </Button>
           <Button

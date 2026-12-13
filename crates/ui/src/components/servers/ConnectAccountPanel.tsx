@@ -13,21 +13,21 @@ interface ConnectAccountPanelProps {
 
 export function ConnectAccountPanel({ onConnectProvider }: ConnectAccountPanelProps) {
   return (
-    <Panel padding="lg" className="h-full items-center justify-center">
+    <Panel className="h-full items-center justify-center">
       <div className="flex w-110 flex-col items-center gap-6">
-        <div className="flex flex-col items-center gap-4 text-center">
+        <div className="flex w-70 flex-col items-center gap-4 text-center">
           <IconTile>
             <Cloud size={24} />
           </IconTile>
-          <div className="flex flex-col gap-1.5">
-            <h2 className="text-body font-semibold text-fg-lighter">Connect a cloud account</h2>
-            <p className="text-caption text-fg-moderate">
+          <div className="flex flex-col gap-2">
+            <h2 className="text-body-sm font-semibold text-fg-lighter">Connect a cloud account</h2>
+            <p className="text-caption text-fg-medium">
               ByocVPN runs servers in your own cloud. Your credentials stay on this device.
             </p>
           </div>
         </div>
 
-        <div className="w-full divide-y divide-bd-medium rounded-lg bg-bg-light">
+        <div className="w-full divide-y divide-bd-lighter rounded-xl bg-bg-light">
           {PROVIDER_ORDER.map((provider) => (
             <ProviderListRow
               key={provider}

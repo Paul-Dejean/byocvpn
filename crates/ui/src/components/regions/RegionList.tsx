@@ -3,6 +3,7 @@ import { getRegionInfo } from "../../constants/regionInfo";
 import { getCountryName } from "../../lib/countryName";
 import { useFavoriteRegions } from "../../hooks/useFavoriteRegions";
 import { useProviderRegions } from "../../hooks/useProviderRegions";
+import { Button } from "../primitives/Button";
 import { Spinner } from "../primitives/Spinner";
 import { RegionRow, RegionRowData } from "./RegionRow";
 
@@ -62,14 +63,24 @@ export function RegionList({
   }
 
   return (
-    <div className="scroll-fade flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto py-3 pr-1">
+    <div className="scroll-fade flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
       {favoriteRows.length > 0 && (
-        <RegionSection title="Favorites" count={favoriteRows.length}>
+        <RegionSection
+          title="Favorites"
+          count={favoriteRows.length}
+          hasSelection={selectedRegion !== null}
+          onClearSelection={() => onSelectRegion(null)}
+        >
           {favoriteRows.map(renderRow)}
         </RegionSection>
       )}
       {otherRows.length > 0 && (
-        <RegionSection title={favoriteRows.length > 0 ? "Others" : "All"} count={otherRows.length}>
+        <RegionSection
+          title={favoriteRows.length > 0 ? "Others" : "All"}
+          count={otherRows.length}
+          hasSelection={favoriteRows.length === 0 && selectedRegion !== null}
+          onClearSelection={() => onSelectRegion(null)}
+        >
           {otherRows.map(renderRow)}
         </RegionSection>
       )}
@@ -116,15 +127,37 @@ function compareRows(first: RegionRowData, second: RegionRowData): number {
 interface RegionSectionProps {
   title: string;
   count: number;
+  hasSelection: boolean;
+  onClearSelection: () => void;
   children: React.ReactNode;
 }
 
-function RegionSection({ title, count, children }: RegionSectionProps) {
+function RegionSection({
+  title,
+  count,
+  hasSelection,
+  onClearSelection,
+  children,
+}: RegionSectionProps) {
   return (
     <section className="flex flex-col gap-1">
-      <h3 className="px-3 py-1 text-caption font-medium text-fg-moderate">
-        {title} [{count}]
-      </h3>
+      <div className="flex h-14 shrink-0 items-center justify-between gap-2 px-2">
+        <h3 className="flex items-center gap-1.5 text-body-sm font-medium text-fg-medium">
+          {hasSelection ? (
+            "1 selected"
+          ) : (
+            <>
+              <span>{title}</span>
+              <span>[{count}]</span>
+            </>
+          )}
+        </h3>
+        {hasSelection && (
+          <Button variant="ghost" size="sm" onClick={onClearSelection}>
+            Clear
+          </Button>
+        )}
+      </div>
       {children}
     </section>
   );

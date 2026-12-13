@@ -1,10 +1,10 @@
 import { DragEvent, useRef, useState } from "react";
-import { FileText, Upload, X } from "lucide-react";
+import { Upload } from "lucide-react";
 import { toAppError } from "../../lib/appError";
 import { readTextFile } from "../../lib/readTextFile";
-import { IconButton } from "../primitives/IconButton";
 import { Link } from "../primitives/Link";
 import { TextArea } from "../primitives/TextArea";
+import { FileCard } from "./FileCard";
 
 interface FileDropzoneProps {
   label: string;
@@ -35,12 +35,12 @@ export function FileDropzone({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [loadedFile, setLoadedFile] = useState<LoadedFile | null>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const [hasError, setHasError] = useState(false);
+  const [failedFileName, setFailedFileName] = useState<string | null>(null);
   const [isPasting, setIsPasting] = useState(false);
 
   async function loadFile(file: File) {
     if (!matchesAccept(file.name, accept)) {
-      setHasError(true);
+      setFailedFileName(file.name);
       setLoadedFile(null);
       return;
     }
@@ -48,12 +48,12 @@ export function FileDropzone({
     try {
       content = await readTextFile(file);
     } catch (error) {
-      setHasError(true);
+      setFailedFileName(file.name);
       setLoadedFile(null);
       console.error(`Could not read ${file.name}:`, toAppError(error).message);
       return;
     }
-    setHasError(false);
+    setFailedFileName(null);
     setLoadedFile({ name: file.name, size: file.size });
     onChange(content);
     onFileLoaded?.(content);
@@ -70,7 +70,7 @@ export function FileDropzone({
 
   function handleRemove() {
     setLoadedFile(null);
-    setHasError(false);
+    setFailedFileName(null);
     onChange("");
   }
 
@@ -79,15 +79,21 @@ export function FileDropzone({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-3">
-        <span className="text-body-sm text-fg-lighter">{label}</span>
-        {!loadedFile && (
+        <span className="text-body-sm font-medium text-fg-medium">{label}</span>
+        {!loadedFile && !failedFileName && (
           <Link size="sm" onClick={() => setIsPasting((previous) => !previous)}>
             {isPasting ? "Upload a file instead" : "Paste instead"}
           </Link>
         )}
       </div>
       {loadedFile ? (
-        <LoadedFileCard file={loadedFile} onRemove={handleRemove} />
+        <FileCard
+          name={loadedFile.name}
+          detail={`${formatFileSize(loadedFile.size)} · Stays on this device`}
+          onRemove={handleRemove}
+        />
+      ) : failedFileName ? (
+        <FileCard name={failedFileName} detail={errorMessage} hasError onRemove={handleRemove} />
       ) : isPasting || hasPastedValue ? (
         <TextArea value={value} onChange={onChange} placeholder={pastePlaceholder} mono rows={5} />
       ) : (
@@ -98,31 +104,35 @@ export function FileDropzone({
           }}
           onDragLeave={() => setIsDragging(false)}
           onDrop={handleDrop}
-          className={`flex flex-col items-center gap-1.5 rounded-xl border border-dashed p-6 text-center transition-colors ${
+          className={`flex flex-col items-center rounded-xl border border-dashed px-4 py-6 text-center transition-colors ${
             isDragging
-              ? "border-bd-brand-strong bg-bg-brand-light"
-              : hasError
-                ? "border-bd-danger-strong"
-                : "border-bd-moderate"
+              ? "gap-1.5 border-bd-brand-moderate bg-bg-brand-faint"
+              : "gap-2 border-bd-medium bg-bg-medium"
           }`}
         >
           <Upload
-            size={20}
-            className={isDragging ? "text-fg-brand-moderate" : "text-fg-moderate"}
+            size={24}
+            className={isDragging ? "text-icon-brand-medium" : "text-icon-medium"}
           />
-          {isDragging ? (
-            <span className="text-body-sm text-fg-brand-moderate">Drop to add the file</span>
-          ) : (
-            <span className="text-body-sm text-fg-lighter">
-              Drop your file here or{" "}
-              <Link onClick={() => fileInputRef.current?.click()}>browse</Link>
+          <div className="flex flex-col items-center gap-1">
+            {isDragging ? (
+              <span className="text-caption font-medium text-fg-brand-medium">
+                Drop to add the file
+              </span>
+            ) : (
+              <span className="flex items-center gap-1 text-caption font-medium text-fg-lighter">
+                Drop your file here or
+                <Link size="sm" onClick={() => fileInputRef.current?.click()}>
+                  browse
+                </Link>
+              </span>
+            )}
+            <span className="text-caption text-fg-moderate">
+              {alreadyConfigured
+                ? "A key is already configured. Add a file to replace it."
+                : "Stays on this device. Never uploaded."}
             </span>
-          )}
-          <span className="text-caption text-fg-moderate">
-            {alreadyConfigured
-              ? "A key is already configured. Add a file to replace it."
-              : "Stays on this device. Never uploaded."}
-          </span>
+          </div>
           <input
             ref={fileInputRef}
             type="file"
@@ -138,29 +148,6 @@ export function FileDropzone({
           />
         </div>
       )}
-      {hasError && <p className="text-caption text-fg-danger-medium">{errorMessage}</p>}
-    </div>
-  );
-}
-
-interface LoadedFileCardProps {
-  file: LoadedFile;
-  onRemove: () => void;
-}
-
-function LoadedFileCard({ file, onRemove }: LoadedFileCardProps) {
-  return (
-    <div className="flex items-center gap-3 rounded-lg bg-bg-light p-3">
-      <FileText size={20} className="shrink-0 text-fg-moderate" />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-body-sm font-medium text-fg-lighter">{file.name}</span>
-        <span className="text-caption text-fg-moderate">
-          {formatFileSize(file.size)} · Stays on this device
-        </span>
-      </div>
-      <IconButton size="sm" onClick={onRemove} aria-label="Remove file">
-        <X size={14} />
-      </IconButton>
     </div>
   );
 }

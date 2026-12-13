@@ -64,7 +64,7 @@ export function CloudAccountRow({
           width={220}
           trigger={
             <IconButton
-              size="md"
+              size="sm"
               aria-label={`${PROVIDER_SETUP_GUIDES[provider].displayName} actions`}
             >
               <MoreHorizontal size={16} />

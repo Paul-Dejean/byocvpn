@@ -1,3 +1,4 @@
+import { ReactNode } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { Menu, MenuItem } from "./Menu";
 import { Popover } from "./Popover";
@@ -5,6 +6,7 @@ import { Popover } from "./Popover";
 export interface SelectOption<Value extends string> {
   value: Value;
   label: string;
+  icon?: ReactNode;
 }
 
 interface SelectProps<Value extends string> {
@@ -50,8 +52,11 @@ export function Select<Value extends string>({
           style={width === undefined ? undefined : { width }}
           className={TRIGGER_CLASSES}
         >
-          <span className={`truncate ${selectedOption ? "" : "font-normal text-fg-moderate"}`}>
-            {selectedOption?.label ?? placeholder}
+          <span className="flex min-w-0 flex-1 items-center gap-2">
+            {selectedOption?.icon}
+            <span className={`truncate ${selectedOption ? "" : "font-normal text-fg-moderate"}`}>
+              {selectedOption?.label ?? placeholder}
+            </span>
           </span>
           <ChevronDown size={16} className="shrink-0 text-icon-moderate" />
         </button>
