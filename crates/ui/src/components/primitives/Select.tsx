@@ -69,6 +69,7 @@ export function Select<Value extends string>({
             <MenuItem
               key={option.value}
               role="option"
+              icon={option.icon}
               aria-selected={option.value === value}
               trailing={
                 option.value === value ? (
