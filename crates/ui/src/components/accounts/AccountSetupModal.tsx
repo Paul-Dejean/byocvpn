@@ -127,7 +127,7 @@ function ResultContent({ provider, setupState, onDone, onBack }: AccountSetupMod
         <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto">
           <Banner variant="warning">
             {missingCount} {missingCount === 1 ? "permission" : "permissions"} missing. Add{" "}
-            {missingCount === 1 ? "it" : "them"} to your key, then connect again.
+            {missingCount === 1 ? "it" : "them"} to your key, then try again.
           </Banner>
           <PermissionsCard permissions={permissions} />
         </div>
@@ -150,7 +150,7 @@ function ResultContent({ provider, setupState, onDone, onBack }: AccountSetupMod
             text={`Couldn't set up ${displayName}`}
           />
         }
-        subtitle="Check your credentials, then connect again."
+        subtitle="Check your credentials, then try again."
       />
       <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto">
         {error && <ErrorBanner error={error} />}

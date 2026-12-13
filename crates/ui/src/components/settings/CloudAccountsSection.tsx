@@ -1,13 +1,12 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { toast } from "react-hot-toast";
-import { CloudProviderName } from "../../types";
+import { CloudProviderName, ProviderCredentials } from "../../types";
 import { PROVIDER_ORDER } from "../../constants/providers";
-import { PROVIDER_SETUP_GUIDES } from "../../constants/providerSetup";
-import { useAccounts } from "../../hooks/useAccounts";
+import { useAccountSetup } from "../../hooks/useAccountSetup";
 import { usePermissions } from "../../hooks/usePermissions";
-import { summarizeError } from "../../lib/describeError";
 import { configuredProvidersQueryOptions } from "../../queries/configuredProviders";
+import { AccountSetupStage } from "../../types/accountSetup";
+import { AccountSetupModal } from "../accounts/AccountSetupModal";
 import { CloudAccountRow } from "./CloudAccountRow";
 import { DeleteCredentialsModal } from "./DeleteCredentialsModal";
 import { EditCredentialsModal } from "./EditCredentialsModal";
@@ -24,11 +23,7 @@ export function CloudAccountsSection({ onNavigateToAddAccount }: CloudAccountsSe
   const [deletingProvider, setDeletingProvider] = useState<CloudProviderName | null>(null);
   const [verifyingProvider, setVerifyingProvider] = useState<CloudProviderName | null>(null);
 
-  const { provisionAccount } = useAccounts({
-    onComplete: (provider) =>
-      toast.success(`${PROVIDER_SETUP_GUIDES[provider].displayName} connected`),
-    onFailed: (error) => toast.error(`Account setup failed: ${summarizeError(error)}`),
-  });
+  const { setupState, setUpAccount, resetSetup } = useAccountSetup();
   const { permissions, isVerifying, error, verifyPermissions, clearPermissions } = usePermissions();
 
   function handleVerify(provider: CloudProviderName) {
@@ -41,9 +36,22 @@ export function CloudAccountsSection({ onNavigateToAddAccount }: CloudAccountsSe
     clearPermissions();
   }
 
-  function handleCredentialsSaved(provider: CloudProviderName) {
+  function handleSaveCredentials(
+    credentials: ProviderCredentials,
+    previousCredentials: ProviderCredentials | null,
+  ) {
+    void setUpAccount(credentials, previousCredentials);
+  }
+
+  function handleCloseEdit() {
+    if (setupState.stage === AccountSetupStage.IDLE) {
+      setEditingProvider(null);
+    }
+  }
+
+  function handleSetupDone() {
+    resetSetup();
     setEditingProvider(null);
-    void provisionAccount(provider);
   }
 
   return (
@@ -65,9 +73,17 @@ export function CloudAccountsSection({ onNavigateToAddAccount }: CloudAccountsSe
 
       <EditCredentialsModal
         provider={editingProvider}
-        onClose={() => setEditingProvider(null)}
-        onSaved={handleCredentialsSaved}
+        onClose={handleCloseEdit}
+        onSave={handleSaveCredentials}
       />
+      {editingProvider && (
+        <AccountSetupModal
+          provider={editingProvider}
+          setupState={setupState}
+          onDone={handleSetupDone}
+          onBack={resetSetup}
+        />
+      )}
       <DeleteCredentialsModal
         provider={deletingProvider}
         onClose={() => setDeletingProvider(null)}

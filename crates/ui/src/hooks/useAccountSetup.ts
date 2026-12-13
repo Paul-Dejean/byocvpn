@@ -4,8 +4,12 @@ import { ProvisionAccountEvent, commands } from "../bindings";
 import { isPermissionCheckUnavailable } from "../lib/permissions";
 import { AppError, CloudProviderName, Permissions, ProviderCredentials } from "../types";
 import { AccountSetupStage } from "../types/accountSetup";
-import { ProvisionEventKind } from "./useAccounts";
 import { useCredentials } from "./useCredentials";
+
+const ProvisionEventKind = {
+  Complete: "COMPLETE",
+  Failed: "FAILED",
+} as const satisfies Record<string, ProvisionAccountEvent["kind"]>;
 
 export interface AccountSetupState {
   stage: AccountSetupStage;
@@ -25,7 +29,10 @@ export function useAccountSetup() {
   const [setupState, setSetupState] = useState<AccountSetupState>(IDLE_STATE);
   const { saveCredentials, deleteCredentials } = useCredentials();
 
-  async function setUpAccount(credentials: ProviderCredentials) {
+  async function setUpAccount(
+    credentials: ProviderCredentials,
+    previousCredentials: ProviderCredentials | null = null,
+  ) {
     const provider = credentials.provider;
     setSetupState({ ...IDLE_STATE, stage: AccountSetupStage.SETTING_UP });
 
@@ -40,19 +47,37 @@ export function useAccountSetup() {
       permissionResult.status === "error" &&
       isPermissionCheckUnavailable(provider, permissionResult.error);
     if (permissionResult.status === "error" && !isPermissionCheckSkipped) {
-      await abandonSetup(provider, AccountSetupStage.FAILED, null, permissionResult.error);
+      await abandonSetup(
+        previousCredentials,
+        provider,
+        AccountSetupStage.FAILED,
+        null,
+        permissionResult.error,
+      );
       return;
     }
 
     const permissions = permissionResult.status === "ok" ? permissionResult.data : null;
     if (permissions?.some((status) => !status.granted)) {
-      await abandonSetup(provider, AccountSetupStage.MISSING_PERMISSIONS, permissions, null);
+      await abandonSetup(
+        previousCredentials,
+        provider,
+        AccountSetupStage.MISSING_PERMISSIONS,
+        permissions,
+        null,
+      );
       return;
     }
 
     const provisionError = await runProvisioning(provider);
     if (provisionError) {
-      await abandonSetup(provider, AccountSetupStage.FAILED, null, provisionError);
+      await abandonSetup(
+        previousCredentials,
+        provider,
+        AccountSetupStage.FAILED,
+        null,
+        provisionError,
+      );
       return;
     }
 
@@ -65,12 +90,17 @@ export function useAccountSetup() {
   }
 
   async function abandonSetup(
+    previousCredentials: ProviderCredentials | null,
     provider: CloudProviderName,
     stage: AccountSetupStage,
     permissions: Permissions | null,
     error: AppError | null,
   ) {
-    await deleteCredentials(provider);
+    if (previousCredentials) {
+      await saveCredentials(previousCredentials);
+    } else {
+      await deleteCredentials(provider);
+    }
     setSetupState({ stage, permissions, isPermissionCheckSkipped: false, error });
   }
 
