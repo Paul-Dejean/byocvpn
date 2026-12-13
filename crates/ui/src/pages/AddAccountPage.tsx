@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Icon } from "../components/primitives/Icon";
 import { IconName } from "../types/icons";
 import { toast } from "react-hot-toast";
-import { JobProgressDrawer } from "../components/common/JobProgressDrawer";
+import { ErrorBanner } from "../components/common/ErrorBanner";
 import { ConnectAccountForm } from "../components/accounts/ConnectAccountForm";
 import { ProviderChooser } from "../components/accounts/ProviderChooser";
 import {
@@ -17,7 +17,6 @@ import { ProviderLogo } from "../components/providers/ProviderLogo";
 import { PROVIDER_SETUP_GUIDES } from "../constants/providerSetup";
 import { useAccounts } from "../hooks/useAccounts";
 import { useCredentials } from "../hooks/useCredentials";
-import { summarizeError } from "../lib/describeError";
 import { CloudProviderName } from "../types";
 
 interface AddAccountPageProps {
@@ -38,15 +37,13 @@ export function AddAccountPage({
     initialProvider ? buildEmptyFormValues(initialProvider) : {},
   );
   const { isSaving, saveCredentials } = useCredentials();
-  const {
-    activeProvisionJob,
-    isProvisionComplete,
-    provisionError,
-    provisionAccount,
-    resetProvisionState,
-  } = useAccounts({
-    onFailed: (error) => toast.error(`Account setup failed: ${summarizeError(error)}`),
+  const { isProvisioning, provisionError, provisionAccount } = useAccounts({
+    onComplete: (provider) => {
+      toast.success(`${PROVIDER_SETUP_GUIDES[provider].displayName} connected`);
+      onAccountAdded(provider);
+    },
   });
+  const isConnecting = isSaving || isProvisioning;
 
   function handleSelectProvider(provider: CloudProviderName) {
     setSelectedProvider(provider);
@@ -70,16 +67,6 @@ export function AddAccountPage({
     );
     if (saved) {
       void provisionAccount(selectedProvider);
-    }
-  }
-
-  function handleCloseProvisionDrawer() {
-    const provisioningStarted = activeProvisionJob !== null;
-    const hasNoSteps = (activeProvisionJob?.steps ?? []).length === 0;
-    const provider = activeProvisionJob?.provider ?? selectedProvider;
-    resetProvisionState();
-    if (provisioningStarted && (isProvisionComplete || hasNoSteps) && provider) {
-      onAccountAdded(provider);
     }
   }
 
@@ -119,31 +106,24 @@ export function AddAccountPage({
         </div>
       </div>
 
+      {provisionError && <ErrorBanner title="Setup failed" error={provisionError} />}
+
       {selectedProvider && (
         <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-bd-lighter pt-5">
-          <Button variant="ghost" size="md" onClick={onNavigateBack} disabled={isSaving}>
+          <Button variant="ghost" size="md" onClick={onNavigateBack} disabled={isConnecting}>
             Cancel
           </Button>
           <Button
             variant="primary"
             size="md"
             onClick={handleConnect}
-            loading={isSaving}
+            loading={isConnecting}
             disabled={!isFormValid}
           >
-            {isSaving ? "Verifying…" : "Connect"}
+            {isConnecting ? "Verifying…" : "Connect"}
           </Button>
         </footer>
       )}
-
-      <JobProgressDrawer
-        isOpen={activeProvisionJob !== null}
-        onClose={handleCloseProvisionDrawer}
-        provider={activeProvisionJob?.provider ?? selectedProvider ?? CloudProviderName.Aws}
-        steps={activeProvisionJob?.steps ?? []}
-        isComplete={isProvisionComplete}
-        error={provisionError}
-      />
     </div>
   );
 }

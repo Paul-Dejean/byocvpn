@@ -8,6 +8,7 @@ import {
   InstanceInfo,
   ProviderCredentials,
   ProviderIdentity,
+  ProvisionAccountEvent,
   SpawnInstanceEvent,
   SpawnJobState,
   UiPreferences,
@@ -26,6 +27,7 @@ import {
 const VPN_STATUS_EVENT = "vpn-status";
 const METRICS_INTERVAL_MILLISECONDS = 1000;
 const SPAWN_STEP_INTERVAL_MILLISECONDS = 1500;
+const PROVISION_DURATION_MILLISECONDS = 2500;
 
 const DISCONNECTED_STATUS: VpnStatus = {
   state: "disconnected",
@@ -78,6 +80,11 @@ function handlePreviewCommand(command: string, args?: InvokeArgs): unknown {
         readStringArgument(commandArgs, "region"),
         readCapacityModeArgument(commandArgs),
         readSpawnEventChannel(commandArgs),
+      );
+    case "provision_account":
+      return simulateProvisioning(
+        readProviderArgument(commandArgs),
+        readProvisionEventChannel(commandArgs),
       );
     case "terminate_instance":
       instances = instances.filter((instance) => instance.id !== commandArgs.instanceId);
@@ -225,6 +232,19 @@ function startMetricsTimer() {
   }, METRICS_INTERVAL_MILLISECONDS);
 }
 
+function simulateProvisioning(
+  provider: CloudProviderName,
+  channel: Channel<ProvisionAccountEvent>,
+): null {
+  const sendEvent = channel.onmessage;
+  sendEvent({ kind: "STARTED", jobId: `provision-${provider}-${Date.now()}`, steps: [] });
+  window.setTimeout(
+    () => sendEvent({ kind: "COMPLETE", provider }),
+    PROVISION_DURATION_MILLISECONDS,
+  );
+  return null;
+}
+
 function simulateSpawn(
   provider: CloudProviderName,
   region: string,
@@ -347,6 +367,20 @@ function readSpawnEventChannel(
     return value;
   }
   throw new Error("[preview] expected a spawn event channel argument");
+}
+
+function readProvisionEventChannel(
+  commandArguments: Record<string, unknown>,
+): Channel<ProvisionAccountEvent> {
+  const value = commandArguments.onEvent;
+  if (isProvisionEventChannel(value)) {
+    return value;
+  }
+  throw new Error("[preview] expected a provision event channel argument");
+}
+
+function isProvisionEventChannel(value: unknown): value is Channel<ProvisionAccountEvent> {
+  return value instanceof Channel;
 }
 
 function isSpawnEventChannel(value: unknown): value is Channel<SpawnInstanceEvent> {

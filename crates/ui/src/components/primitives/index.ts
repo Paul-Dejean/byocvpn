@@ -3,7 +3,6 @@ export { Button } from "./Button";
 export { Card } from "./Card";
 export { Checkbox } from "./Checkbox";
 export { CollapsibleSection } from "./CollapsibleSection";
-export { Drawer } from "./Drawer";
 export { EmptyState } from "./EmptyState";
 export { FilterChip } from "./FilterChip";
 export { FormField } from "./FormField";
