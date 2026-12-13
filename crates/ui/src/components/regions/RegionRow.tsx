@@ -1,4 +1,5 @@
-import { Star } from "lucide-react";
+import { Icon } from "../primitives/Icon";
+import { IconName } from "../../types/icons";
 import { Region } from "../../types";
 import { FlagIcon } from "../FlagIcon";
 import { Checkbox } from "../primitives/Checkbox";
@@ -38,7 +39,7 @@ export function RegionRow({
           onSelect();
         }
       }}
-      className={`flex h-[58px] cursor-pointer items-center gap-3 rounded-lg px-3 transition-colors ${
+      className={`flex shrink-0 cursor-pointer items-center gap-3 rounded-lg p-2 transition-colors ${
         isSelected ? "bg-bg-light" : "hover:bg-bg-light"
       }`}
     >
@@ -50,15 +51,13 @@ export function RegionRow({
         />
       </span>
       <FlagIcon countryCode={row.countryCode} round size={28} />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-body-sm text-fg-lighter">{row.countryName}</span>
-        <span className="truncate text-caption text-fg-moderate">
-          {row.city || row.region.name}
-        </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="truncate text-body-sm font-medium text-fg-lighter">{row.countryName}</span>
+        <span className="truncate text-body-sm text-fg-medium">{row.city || row.region.name}</span>
       </div>
       <IconButton
         variant="outline"
-        size="sm"
+        size="md"
         onClick={(event) => {
           event.stopPropagation();
           onToggleFavorite();
@@ -67,7 +66,7 @@ export function RegionRow({
         aria-pressed={isFavorite}
         accent={isFavorite ? "brand" : "neutral"}
       >
-        <Star size={14} className={isFavorite ? "fill-current" : ""} />
+        <Icon name={isFavorite ? IconName.STAR_FILLED : IconName.STAR} size={16} />
       </IconButton>
     </div>
   );

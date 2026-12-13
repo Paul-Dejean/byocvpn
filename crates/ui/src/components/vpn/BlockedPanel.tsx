@@ -1,4 +1,5 @@
-import { ShieldAlert } from "lucide-react";
+import { Icon } from "../primitives/Icon";
+import { IconName } from "../../types/icons";
 import { ConnectedInstance } from "../../bindings";
 import { describeServerLocation } from "../../lib/serverLocation";
 import { FlagIcon } from "../FlagIcon";
@@ -29,7 +30,9 @@ export function BlockedPanel({
     <div className="flex h-full flex-col gap-4">
       <StatusHero
         tone="blocked"
-        icon={<ShieldAlert size={40} strokeWidth={1.5} className="text-fg-warning-medium" />}
+        icon={
+          <Icon name={IconName.SHIELD_EXCLAMATION} size={40} className="text-fg-warning-medium" />
+        }
         title="Traffic blocked"
       >
         {location && (

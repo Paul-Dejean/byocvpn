@@ -21,12 +21,19 @@ export function ConnectAccountForm({ provider, values, onChange }: ConnectAccoun
   const [isPolicyOpen, setIsPolicyOpen] = useState(false);
 
   return (
-    <div className="flex w-full max-w-180 flex-col gap-6">
-      <SetupStep number={1} title={guide.createKeyTitle} description={guide.createKeyDescription}>
-        <ul className="flex flex-col gap-1.5">
+    <div className="flex w-full flex-col">
+      <SetupStep
+        number={1}
+        title={guide.createKeyTitle}
+        description={guide.createKeyDescription}
+        hasNextStep
+      >
+        <ul className="flex flex-col gap-2">
           {guide.createKeySteps.map((step) => (
             <li key={step} className="flex gap-2 text-caption text-fg-medium">
-              <span aria-hidden="true">•</span>
+              <span aria-hidden="true" className="text-fg-moderate">
+                •
+              </span>
               <span>{step}</span>
             </li>
           ))}
@@ -61,17 +68,21 @@ interface SetupStepProps {
   number: number;
   title: string;
   description: string;
+  hasNextStep?: boolean;
   children: React.ReactNode;
 }
 
-function SetupStep({ number, title, description, children }: SetupStepProps) {
+function SetupStep({ number, title, description, hasNextStep = false, children }: SetupStepProps) {
   return (
     <section className="flex gap-3">
-      <StepNumber number={number} />
-      <div className="flex min-w-0 flex-1 flex-col gap-3">
-        <div className="flex flex-col gap-0.5">
+      <div className="flex shrink-0 flex-col items-center gap-1">
+        <StepNumber number={number} isActive />
+        {hasNextStep && <span className="w-px flex-1 bg-bd-medium" aria-hidden="true" />}
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-4 pt-0.5 pb-6">
+        <div className="flex flex-col gap-1">
           <h2 className="text-body-sm font-medium text-fg-lighter">{title}</h2>
-          <p className="text-caption text-fg-moderate">{description}</p>
+          <p className="text-caption text-fg-medium">{description}</p>
         </div>
         {children}
       </div>

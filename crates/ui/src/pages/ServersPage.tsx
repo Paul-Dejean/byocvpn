@@ -12,7 +12,7 @@ import { Button } from "../components/primitives/Button";
 import { SearchInput } from "../components/primitives/Input";
 import { Spinner } from "../components/primitives/Spinner";
 
-const STATUS_PANEL_WIDTH = 320;
+const STATUS_PANEL_WIDTH = 332;
 
 interface ServersPageProps {
   firstConnectedProvider?: CloudProviderName | null;
@@ -45,8 +45,9 @@ export function ServersPage({ firstConnectedProvider = null }: ServersPageProps)
 
   return (
     <div className="flex h-full min-h-0 gap-1">
-      <Panel className="min-w-0 flex-1 gap-4">
+      <Panel className="min-w-0 flex-1 gap-3">
         <PanelHeader
+          className="py-1"
           title="Servers"
           description={
             hasServers
@@ -76,7 +77,7 @@ export function ServersPage({ firstConnectedProvider = null }: ServersPageProps)
             <Spinner size="md" />
           </div>
         ) : hasServers ? (
-          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
+          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
             <ServerList serversPage={serversPage} />
           </div>
         ) : (

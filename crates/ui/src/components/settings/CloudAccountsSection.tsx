@@ -3,11 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { toast } from "react-hot-toast";
 import { CloudProviderName } from "../../types";
 import { PROVIDER_ORDER } from "../../constants/providers";
+import { PROVIDER_SETUP_GUIDES } from "../../constants/providerSetup";
 import { useAccounts } from "../../hooks/useAccounts";
 import { usePermissions } from "../../hooks/usePermissions";
 import { summarizeError } from "../../lib/describeError";
 import { configuredProvidersQueryOptions } from "../../queries/configuredProviders";
-import { JobProgressDrawer } from "../common/JobProgressDrawer";
 import { CloudAccountRow } from "./CloudAccountRow";
 import { DeleteCredentialsModal } from "./DeleteCredentialsModal";
 import { EditCredentialsModal } from "./EditCredentialsModal";
@@ -24,13 +24,9 @@ export function CloudAccountsSection({ onNavigateToAddAccount }: CloudAccountsSe
   const [deletingProvider, setDeletingProvider] = useState<CloudProviderName | null>(null);
   const [verifyingProvider, setVerifyingProvider] = useState<CloudProviderName | null>(null);
 
-  const {
-    activeProvisionJob,
-    isProvisionComplete,
-    provisionError,
-    provisionAccount,
-    resetProvisionState,
-  } = useAccounts({
+  const { provisionAccount } = useAccounts({
+    onComplete: (provider) =>
+      toast.success(`${PROVIDER_SETUP_GUIDES[provider].displayName} connected`),
     onFailed: (error) => toast.error(`Account setup failed: ${summarizeError(error)}`),
   });
   const { permissions, isVerifying, error, verifyPermissions, clearPermissions } = usePermissions();
@@ -88,14 +84,6 @@ export function CloudAccountsSection({ onNavigateToAddAccount }: CloudAccountsSe
             void verifyPermissions(verifyingProvider);
           }
         }}
-      />
-      <JobProgressDrawer
-        isOpen={activeProvisionJob !== null}
-        onClose={resetProvisionState}
-        provider={activeProvisionJob?.provider ?? CloudProviderName.Aws}
-        steps={activeProvisionJob?.steps ?? []}
-        isComplete={isProvisionComplete}
-        error={provisionError}
       />
     </>
   );

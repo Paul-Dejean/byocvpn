@@ -4,18 +4,27 @@ import { MobileSheet } from "./MobileSheet";
 
 export const MODAL_WIDTH_DEFAULT = 440;
 
+export type ModalSpacing = "dialog" | "list";
+
 interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
   width?: number;
+  spacing?: ModalSpacing;
   className?: string;
   children: ReactNode;
 }
+
+const SPACING_CLASSES: Record<ModalSpacing, string> = {
+  dialog: "gap-6 p-5",
+  list: "gap-3 px-3 py-5",
+};
 
 export function Modal({
   isOpen,
   onClose,
   width = MODAL_WIDTH_DEFAULT,
+  spacing = "dialog",
   className = "",
   children,
 }: ModalProps) {
@@ -56,7 +65,7 @@ export function Modal({
         aria-modal="true"
         onClick={(event) => event.stopPropagation()}
         style={{ width }}
-        className={`flex max-h-[calc(100%-48px)] max-w-[calc(100%-48px)] flex-col gap-4 overflow-hidden rounded-2xl bg-bg-moderate p-6 ${className}`}
+        className={`flex max-h-[calc(100%-48px)] max-w-[calc(100%-48px)] flex-col overflow-hidden rounded-2xl bg-bg-moderate ${SPACING_CLASSES[spacing]} ${className}`}
       >
         {children}
       </div>
@@ -73,9 +82,9 @@ interface ModalHeaderProps {
 export function ModalHeader({ title, subtitle, action }: ModalHeaderProps) {
   return (
     <header className="flex shrink-0 items-start justify-between gap-4">
-      <div className="flex min-w-0 flex-col gap-1">
-        <h2 className="text-body font-semibold text-fg-lighter">{title}</h2>
-        {subtitle && <p className="text-body-sm text-fg-moderate">{subtitle}</p>}
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <h2 className="text-body-sm font-medium text-fg-lighter">{title}</h2>
+        {subtitle && <p className="text-body-sm text-fg-medium">{subtitle}</p>}
       </div>
       {action}
     </header>

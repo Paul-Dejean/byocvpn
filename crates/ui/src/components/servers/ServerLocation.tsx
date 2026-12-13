@@ -1,4 +1,5 @@
-import { Zap } from "lucide-react";
+import { Icon } from "../primitives/Icon";
+import { IconName } from "../../types/icons";
 import { CapacityMode, CloudProviderName } from "../../types";
 import { getRegionInfo } from "../../constants/regionInfo";
 import { PROVIDER_METADATA } from "../../constants/providers";
@@ -30,7 +31,7 @@ export function ServerLocation({
       <Tag>{PROVIDER_METADATA[provider].shortLabel}</Tag>
       {capacityMode === CapacityMode.Spot && (
         <Tag tone="brand">
-          <Zap size={12} aria-hidden="true" />
+          <Icon name={IconName.BOLT} size={12} />
           Spot
         </Tag>
       )}

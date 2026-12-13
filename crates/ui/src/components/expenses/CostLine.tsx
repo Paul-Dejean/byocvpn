@@ -1,5 +1,6 @@
 import { ReactNode } from "react";
-import { Info } from "lucide-react";
+import { Icon } from "../primitives/Icon";
+import { IconName } from "../../types/icons";
 import { Tooltip } from "../primitives/Tooltip";
 import { formatCost } from "./formatCost";
 
@@ -12,23 +13,27 @@ interface CostLineProps {
 }
 
 export function CostLine({ label, tooltip, detail, amount, isDimmed = false }: CostLineProps) {
-  const labelClasses = isDimmed ? "text-fg-faint" : "text-fg-medium";
-  const amountClasses = isDimmed ? "text-fg-faint" : "text-fg-lighter";
+  const labelClasses = isDimmed ? "text-fg-moderate" : "text-fg-medium";
 
   return (
-    <div className="flex h-6 items-center gap-3 text-body-sm">
-      <span className={`flex min-w-0 flex-1 items-center gap-1 ${labelClasses}`}>
+    <div className="flex h-5 items-center gap-3 text-body-sm">
+      <span className={`flex min-w-0 flex-1 items-center gap-0.5 ${labelClasses}`}>
         <span className="truncate">{label}</span>
         {tooltip && (
           <Tooltip content={tooltip}>
-            <Info size={14} className="text-fg-moderate" aria-label={`About ${label}`} />
+            <Icon
+              name={IconName.INFO_CIRCLE}
+              size={14}
+              className="text-icon-moderate"
+              aria-label={`About ${label}`}
+            />
           </Tooltip>
         )}
       </span>
-      <span className={`shrink-0 text-numeric ${isDimmed ? "text-fg-faint" : "text-fg-moderate"}`}>
+      <span className="w-60 shrink-0 truncate text-right text-fg-moderate text-numeric">
         {detail}
       </span>
-      <span className={`w-20 shrink-0 text-right font-medium text-numeric ${amountClasses}`}>
+      <span className={`w-18 shrink-0 text-right text-numeric ${labelClasses}`}>
         {formatCost(amount)}
       </span>
     </div>
@@ -43,8 +48,8 @@ interface CostTotalLineProps {
 
 export function CostTotalLine({ label, amount, caption }: CostTotalLineProps) {
   return (
-    <div className="flex flex-col gap-0.5 border-t border-bd-medium pt-2">
-      <div className="flex h-6 items-center justify-between gap-3 text-body-sm font-medium text-fg-lighter">
+    <div className="flex flex-col gap-2 border-t border-bd-moderate pt-2">
+      <div className="flex h-5 items-center justify-between gap-3 text-body-sm text-fg-lighter">
         <span>{label}</span>
         <span className="text-numeric">{formatCost(amount)}</span>
       </div>

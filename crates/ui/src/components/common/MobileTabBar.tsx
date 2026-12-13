@@ -1,5 +1,6 @@
 import { ReactNode } from "react";
-import { Server, Settings, Wallet } from "lucide-react";
+import { Icon } from "../primitives/Icon";
+import { IconName } from "../../types/icons";
 import { Page } from "../../types/pages";
 
 interface MobileTabBarProps {
@@ -11,19 +12,19 @@ export function MobileTabBar({ currentPage, onNavigate }: MobileTabBarProps) {
   return (
     <nav className="-mx-4 flex shrink-0 items-stretch border-t border-bd-moderate bg-bg-moderate safe-area-bottom">
       <MobileTab
-        icon={<Server size={20} />}
+        icon={<Icon name={IconName.SERVER} size={20} />}
         label="Servers"
         isActive={currentPage === Page.SERVERS}
         onClick={() => onNavigate(Page.SERVERS)}
       />
       <MobileTab
-        icon={<Wallet size={20} />}
+        icon={<Icon name={IconName.MONEYBAG} size={20} />}
         label="Expenses"
         isActive={currentPage === Page.PRICING}
         onClick={() => onNavigate(Page.PRICING)}
       />
       <MobileTab
-        icon={<Settings size={20} />}
+        icon={<Icon name={IconName.COG} size={20} />}
         label="Settings"
         isActive={currentPage === Page.SETTINGS}
         onClick={() => onNavigate(Page.SETTINGS)}

@@ -1,10 +1,13 @@
-import { Check, ChevronDown } from "lucide-react";
+import { ReactNode } from "react";
+import { Icon } from "./Icon";
+import { IconName } from "../../types/icons";
 import { Menu, MenuItem } from "./Menu";
 import { Popover } from "./Popover";
 
 export interface SelectOption<Value extends string> {
   value: Value;
   label: string;
+  icon?: ReactNode;
 }
 
 interface SelectProps<Value extends string> {
@@ -20,7 +23,7 @@ interface SelectProps<Value extends string> {
 }
 
 const TRIGGER_CLASSES =
-  "flex h-8 w-full items-center justify-between gap-2 rounded-lg border border-bd-moderate bg-bg-bolder px-2 text-left text-body-sm font-medium text-fg-lighter transition-[border-color,box-shadow] group-aria-expanded/popover:border-bd-bolder hover:border-bd-bolder focus-visible:shadow-focus disabled:cursor-not-allowed disabled:border-bd-disabled disabled:bg-bg-disabled disabled:text-fg-disabled";
+  "flex h-8 w-full items-center justify-between gap-2 rounded-lg border border-bd-moderate bg-bg-bolder px-2 text-left text-body-sm font-medium text-fg-lighter transition-[border-color,box-shadow] group-aria-expanded/popover:border-bd-bolder hover:border-bd-bolder focus-visible:shadow-focus disabled:cursor-not-allowed disabled:border-bd-disabled disabled:bg-bg-disabled disabled:text-fg-disabled disabled:[&_svg]:text-icon-disabled";
 
 export function Select<Value extends string>({
   value,
@@ -50,10 +53,13 @@ export function Select<Value extends string>({
           style={width === undefined ? undefined : { width }}
           className={TRIGGER_CLASSES}
         >
-          <span className={`truncate ${selectedOption ? "" : "font-normal text-fg-moderate"}`}>
-            {selectedOption?.label ?? placeholder}
+          <span className="flex min-w-0 flex-1 items-center gap-2">
+            {selectedOption?.icon}
+            <span className={`truncate ${selectedOption ? "" : "font-normal text-fg-moderate"}`}>
+              {selectedOption?.label ?? placeholder}
+            </span>
           </span>
-          <ChevronDown size={16} className="shrink-0 text-icon-moderate" />
+          <Icon name={IconName.ANGLE_DOWN} size={16} className="shrink-0 text-icon-moderate" />
         </button>
       }
     >
@@ -64,10 +70,9 @@ export function Select<Value extends string>({
               key={option.value}
               role="option"
               aria-selected={option.value === value}
-              selected={option.value === value}
               trailing={
                 option.value === value ? (
-                  <Check size={14} className="text-icon-brand-medium" />
+                  <Icon name={IconName.CHECK} size={16} className="text-icon-brand-medium" />
                 ) : undefined
               }
               onClick={() => {

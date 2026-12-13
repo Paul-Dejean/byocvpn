@@ -1,5 +1,6 @@
 import { ButtonHTMLAttributes, ReactNode } from "react";
-import { ExternalLink } from "lucide-react";
+import { Icon } from "./Icon";
+import { IconName } from "../../types/icons";
 
 export type LinkTone = "brand" | "neutral" | "inherit";
 export type LinkSize = "sm" | "md";
@@ -33,11 +34,11 @@ export function Link({
   return (
     <button
       type="button"
-      className={`inline-flex items-center gap-1 rounded-sm font-medium transition-colors disabled:pointer-events-none disabled:text-fg-disabled ${TONE_CLASSES[tone]} ${SIZE_CLASSES[size]} ${className}`}
+      className={`inline-flex items-center gap-0.5 rounded-xs font-medium transition-colors disabled:pointer-events-none disabled:text-fg-disabled ${TONE_CLASSES[tone]} ${SIZE_CLASSES[size]} ${className}`}
       {...buttonProps}
     >
       {children}
-      {external && <ExternalLink size={size === "sm" ? 12 : 14} aria-hidden="true" />}
+      {external && <Icon name={IconName.ARROW_UP_RIGHT} size={size === "sm" ? 12 : 14} />}
     </button>
   );
 }

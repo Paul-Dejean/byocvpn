@@ -1,5 +1,6 @@
 import { ReactNode } from "react";
-import { Check, Minus } from "lucide-react";
+import { Icon } from "./Icon";
+import { IconName } from "../../types/icons";
 
 interface CheckboxProps {
   checked: boolean;
@@ -37,16 +38,16 @@ export function Checkbox({
         />
         <span
           aria-hidden="true"
-          className={`flex size-4 items-center justify-center rounded-sm border transition-colors peer-focus-visible:shadow-focus peer-disabled:border-bd-disabled peer-disabled:bg-bg-disabled peer-disabled:text-fg-disabled ${
+          className={`flex size-4 items-center justify-center rounded-sm border transition-colors peer-focus-visible:shadow-focus peer-disabled:bg-bg-disabled ${
             isFilled
-              ? "border-transparent bg-bg-brand-bolder text-icon-lighter"
-              : "border-bd-medium bg-bg-bolder text-transparent hover:border-bd-bolder"
+              ? "border-transparent bg-bg-brand-bolder text-icon-lighter peer-disabled:text-icon-disabled hover:bg-bg-brand-strong"
+              : "border-bd-medium bg-bg-bolder text-transparent peer-focus-visible:border-bd-moderate peer-focus-visible:bg-bg-strong peer-disabled:border-bd-disabled hover:border-bd-bolder"
           }`}
         >
           {indeterminate ? (
-            <Minus size={12} strokeWidth={3} />
+            <Icon name={IconName.MINUS} size={12} />
           ) : (
-            <Check size={12} strokeWidth={3} />
+            <Icon name={IconName.CHECK} size={12} />
           )}
         </span>
       </span>

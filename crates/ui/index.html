@@ -20,10 +20,59 @@
         }
       })();
     </script>
+    <style>
+      .splash {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        background: var(--color-bg-strong, #0f0f0f);
+      }
+      .splash-logo {
+        display: flex;
+        width: 66px;
+        height: 66px;
+        box-sizing: border-box;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--color-bd-moderate, rgb(254 254 254 / 10%));
+        border-radius: 12px;
+        background: var(--color-bg-bolder, #141414);
+        color: var(--color-fg-lighter, #fefefe);
+      }
+      .splash-spinner {
+        width: 24px;
+        height: 24px;
+        box-sizing: border-box;
+        border: 3px solid var(--color-bd-moderate, rgb(254 254 254 / 10%));
+        border-top-color: var(--color-fg-brand-moderate, #7b7dd3);
+        border-radius: 50%;
+        animation: splash-spin 1s linear infinite;
+      }
+      @keyframes splash-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
   </head>
 
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="splash" role="status" aria-label="Loading">
+        <span class="splash-logo">
+          <svg viewBox="0 0 24 24" width="40" height="40" fill="currentColor" aria-hidden="true">
+            <path
+              d="M21.5 8C22.8807 8 24 9.11929 24 10.5V20.5996C24 22.4774 22.4774 24 20.5996 24H10.5C9.11929 24 8 22.8807 8 21.5C8 20.1193 9.11929 19 10.5 19H15.5996C17.4774 19 19 17.4774 19 15.5996V10.5C19 9.11929 20.1193 8 21.5 8ZM13.5 0C14.8807 0 16 1.11929 16 2.5C16 3.88071 14.8807 5 13.5 5H8.40039C6.52262 5 5 6.52262 5 8.40039V13.5C5 14.8807 3.88071 16 2.5 16C1.11929 16 0 14.8807 0 13.5V3.40039C0 1.52262 1.52262 0 3.40039 0H13.5ZM12 9C13.6569 9 15 10.3431 15 12C15 13.6569 13.6569 15 12 15C10.3431 15 9 13.6569 9 12C9 10.3431 10.3431 9 12 9Z"
+            />
+          </svg>
+        </span>
+        <span class="splash-spinner"></span>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -1,11 +1,16 @@
-import { Copy, EllipsisVertical, Trash2 } from "lucide-react";
-import { toast } from "react-hot-toast";
+import { useQuery } from "@tanstack/react-query";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { PROVIDER_METADATA } from "../../constants/providers";
+import { buildInstanceConsoleUrl } from "../../lib/instanceConsoleUrl";
+import { providerIdentityQueryOptions } from "../../queries/providerIdentity";
 import { Instance } from "../../types";
+import { IconName } from "../../types/icons";
+import { Icon } from "../primitives/Icon";
 import { IconButton } from "../primitives/IconButton";
 import { Menu, MenuItem } from "../primitives/Menu";
 import { Popover } from "../primitives/Popover";
 
-const MENU_WIDTH = 232;
+const MENU_WIDTH = 236;
 
 interface ServerRowMenuProps {
   instance: Instance;
@@ -14,10 +19,8 @@ interface ServerRowMenuProps {
 }
 
 export function ServerRowMenu({ instance, isTerminating, onTerminate }: ServerRowMenuProps) {
-  async function onCopyIpAddress() {
-    await navigator.clipboard.writeText(instance.publicIpV4);
-    toast.success("IPv4 address copied");
-  }
+  const { data: identity } = useQuery(providerIdentityQueryOptions(instance.provider));
+  const consoleUrl = buildInstanceConsoleUrl(instance, identity?.accountId ?? null);
 
   return (
     <Popover
@@ -25,24 +28,26 @@ export function ServerRowMenu({ instance, isTerminating, onTerminate }: ServerRo
       width={MENU_WIDTH}
       trigger={
         <IconButton size="md" aria-label="Server actions" disabled={isTerminating}>
-          <EllipsisVertical size={16} />
+          <Icon name={IconName.ELLIPSIS_VERTICAL} size={16} />
         </IconButton>
       }
     >
       {(close) => (
         <Menu>
           <MenuItem
-            icon={<Copy size={16} />}
-            disabled={instance.publicIpV4.length === 0}
+            icon={<Icon name={IconName.EXTERNAL_LINK} size={16} />}
+            disabled={consoleUrl === null}
             onClick={() => {
               close();
-              void onCopyIpAddress();
+              if (consoleUrl !== null) {
+                void openUrl(consoleUrl);
+              }
             }}
           >
-            Copy IPv4 address
+            Open in {PROVIDER_METADATA[instance.provider].shortLabel} console
           </MenuItem>
           <MenuItem
-            icon={<Trash2 size={16} />}
+            icon={<Icon name={IconName.TRASH} size={16} />}
             tone="danger"
             onClick={() => {
               close();

@@ -1,4 +1,5 @@
-import { ShieldCheck } from "lucide-react";
+import { Icon } from "../primitives/Icon";
+import { IconName } from "../../types/icons";
 import { ConnectedInstance, TunnelMetrics } from "../../bindings";
 import { PROVIDER_METADATA } from "../../constants/providers";
 import { useSessionSeconds } from "../../hooks/useSessionSeconds";
@@ -33,15 +34,15 @@ export function ProtectedPanel({
   const location = describeServerLocation(connectedInstance.provider, connectedInstance.region);
 
   return (
-    <div className="flex h-full flex-col gap-4">
+    <div className="flex h-full flex-col gap-3">
       <StatusHero
         tone="protected"
-        icon={<ShieldCheck size={40} strokeWidth={1.5} className="text-fg-success-moderate" />}
+        icon={<Icon name={IconName.SHIELD_CHECK} size={48} className="text-icon-success-medium" />}
         title="You're protected"
       >
-        <p className="flex items-center gap-1.5 text-body-sm text-fg-moderate">
+        <p className="flex items-center gap-1.5 text-body-sm text-fg-medium">
           Connected to:
-          <FlagIcon countryCode={location.countryCode} round size={16} />
+          <FlagIcon countryCode={location.countryCode} round size={18} />
           <span className="text-fg-lighter">{location.label}</span>
         </p>
       </StatusHero>

@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Check, Copy, Download } from "lucide-react";
 import { save } from "@tauri-apps/plugin-dialog";
 import { toast } from "react-hot-toast";
 import { commands } from "../../bindings";
@@ -38,31 +37,21 @@ export function PolicyBox({ policy }: PolicyBoxProps) {
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
-        <span className="font-mono text-caption text-fg-medium">{policy.filename}</span>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={handleCopy}
-            icon={
-              copied ? <Check size={12} className="text-fg-success-moderate" /> : <Copy size={12} />
-            }
-          >
+    <div className="flex flex-col rounded-xl border border-bd-lighter bg-bg-bolder">
+      <div className="flex items-center gap-2 border-b border-bd-lighter py-2 pr-2 pl-3">
+        <span className="min-w-0 flex-1 truncate text-caption font-medium text-fg-medium">
+          {policy.filename}
+        </span>
+        <div className="flex shrink-0 items-center gap-1">
+          <Button variant="outline" size="sm" onClick={handleCopy}>
             {copied ? "Copied" : "Copy"}
           </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={handleDownload}
-            icon={<Download size={12} />}
-          >
+          <Button variant="outline" size="sm" onClick={handleDownload}>
             Download
           </Button>
         </div>
       </div>
-      <pre className="max-h-64 overflow-auto rounded-lg bg-bg-strong p-3 font-mono text-caption leading-relaxed text-fg-medium">
+      <pre className="overflow-x-auto p-3 font-sans text-caption text-fg-lighter">
         {policy.content}
       </pre>
     </div>

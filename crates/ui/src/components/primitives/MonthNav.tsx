@@ -1,4 +1,5 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Icon } from "./Icon";
+import { IconName } from "../../types/icons";
 import { IconButton } from "./IconButton";
 
 interface MonthNavProps {
@@ -18,13 +19,13 @@ export function MonthNav({ label, canGoPrevious, canGoNext, onPrevious, onNext }
         disabled={!canGoPrevious}
         aria-label="Previous month"
       >
-        <ChevronLeft size={16} />
+        <Icon name={IconName.ANGLE_LEFT} size={16} />
       </IconButton>
       <span className="min-w-18 px-1 text-center text-body-sm font-medium text-fg-lighter">
         {label}
       </span>
       <IconButton size="sm" onClick={onNext} disabled={!canGoNext} aria-label="Next month">
-        <ChevronRight size={16} />
+        <Icon name={IconName.ANGLE_RIGHT} size={16} />
       </IconButton>
     </div>
   );

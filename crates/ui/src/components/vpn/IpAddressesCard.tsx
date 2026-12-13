@@ -8,9 +8,9 @@ interface IpAddressesCardProps {
 
 export function IpAddressesCard({ ipV4, ipV6 }: IpAddressesCardProps) {
   return (
-    <StatusCard title="IP address">
-      <PanelField label="IPv4" value={ipV4 || "—"} wrap />
-      <PanelField label="IPv6" value={ipV6 || "—"} wrap />
+    <StatusCard title="IP address" spacing="sm">
+      <PanelField label="IPv4" value={ipV4 || "—"} valueStyle="caption" wrap />
+      <PanelField label="IPv6" value={ipV6 || "—"} valueStyle="caption" wrap />
     </StatusCard>
   );
 }

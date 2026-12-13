@@ -1,4 +1,5 @@
-import { MoreHorizontal, Pencil, RefreshCw, Trash2 } from "lucide-react";
+import { Icon } from "../primitives/Icon";
+import { IconName } from "../../types/icons";
 import { useQuery } from "@tanstack/react-query";
 import { CloudProviderName } from "../../types";
 import { PROVIDER_SETUP_GUIDES } from "../../constants/providerSetup";
@@ -7,7 +8,7 @@ import { providerIdentityQueryOptions } from "../../queries/providerIdentity";
 import { ProviderListRow } from "../accounts/ProviderListRow";
 import { Button } from "../primitives/Button";
 import { IconButton } from "../primitives/IconButton";
-import { Menu, MenuDivider, MenuItem } from "../primitives/Menu";
+import { Menu, MenuItem } from "../primitives/Menu";
 import { Popover } from "../primitives/Popover";
 import { Tag } from "../primitives/Tag";
 
@@ -61,13 +62,13 @@ export function CloudAccountRow({
       }
       trailing={
         <Popover
-          width={220}
+          width={236}
           trigger={
             <IconButton
-              size="md"
+              size="sm"
               aria-label={`${PROVIDER_SETUP_GUIDES[provider].displayName} actions`}
             >
-              <MoreHorizontal size={16} />
+              <Icon name={IconName.ELLIPSIS_HORIZONTAL} size={16} />
             </IconButton>
           }
         >
@@ -75,7 +76,7 @@ export function CloudAccountRow({
             <Menu>
               {canVerify && (
                 <MenuItem
-                  icon={<RefreshCw size={14} />}
+                  icon={<Icon name={IconName.REFRESH} size={16} />}
                   onClick={() => {
                     close();
                     onVerify();
@@ -85,7 +86,7 @@ export function CloudAccountRow({
                 </MenuItem>
               )}
               <MenuItem
-                icon={<Pencil size={14} />}
+                icon={<Icon name={IconName.EDIT} size={16} />}
                 onClick={() => {
                   close();
                   onEdit();
@@ -93,10 +94,9 @@ export function CloudAccountRow({
               >
                 Edit credentials
               </MenuItem>
-              <MenuDivider />
               <MenuItem
                 tone="danger"
-                icon={<Trash2 size={14} />}
+                icon={<Icon name={IconName.TRASH} size={16} />}
                 onClick={() => {
                   close();
                   onDelete();

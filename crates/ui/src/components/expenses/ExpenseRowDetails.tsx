@@ -32,7 +32,7 @@ export function ExpenseRowDetails({ entry }: ExpenseRowDetailsProps) {
   }
 
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-2">
       {pricing?.hourlyRate !== null && pricing?.hourlyRate !== undefined && (
         <CostLine
           label={`Server · ${entry.instanceType}`}

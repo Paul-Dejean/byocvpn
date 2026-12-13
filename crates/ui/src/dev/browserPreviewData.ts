@@ -76,6 +76,7 @@ export function buildPreviewLedger(instances: InstanceInfo[]): LedgerEntry[] {
     terminatedAt: null,
     bytesSent: 412_000_000,
     bytesReceived: 2_380_000_000,
+    pricing: PREVIEW_PRICING,
   }));
 
   return [
@@ -89,6 +90,7 @@ export function buildPreviewLedger(instances: InstanceInfo[]): LedgerEntry[] {
       terminatedAt: buildIsoTimestamp(-117 * HOUR_IN_MILLISECONDS),
       bytesSent: 95_000_000,
       bytesReceived: 640_000_000,
+      pricing: PREVIEW_PRICING,
     },
   ];
 }

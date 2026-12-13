@@ -1,4 +1,5 @@
-import { Plus } from "lucide-react";
+import { Icon } from "../components/primitives/Icon";
+import { IconName } from "../types/icons";
 import { useServersPage } from "../hooks/useServersPage";
 import { ServerList } from "../components/servers/ServerList";
 import { EmptyServers } from "../components/servers/EmptyServers";
@@ -72,7 +73,7 @@ export function MobileServersPage() {
             variant="secondary"
             size="lg"
             onClick={openDeployModal}
-            icon={<Plus size={14} />}
+            icon={<Icon name={IconName.PLUS} size={14} />}
             className="w-full"
           >
             Add server

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Check, ChevronDown, Copy, X } from "lucide-react";
+import { Icon } from "../primitives/Icon";
+import { IconName } from "../../types/icons";
 import { AppError, CloudProviderName, Permissions } from "../../types";
 import { PROVIDER_POLICIES, PROVIDER_SETUP_GUIDES } from "../../constants/providerSetup";
 import { ErrorBanner } from "../common/ErrorBanner";
@@ -58,7 +59,7 @@ export function VerifyPermissionsModal({
             : `Check that your ${displayName} key can create and manage servers.`
         }
       />
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
+      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto">
         {isVerifying ? (
           <div className="flex items-center gap-2 text-body-sm text-fg-medium">
             <Spinner size="sm" />
@@ -89,16 +90,11 @@ export function VerifyPermissionsModal({
       </div>
       <ModalFooter
         leading={
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleCopyPolicy}
-            icon={
-              copied ? <Check size={12} className="text-fg-success-moderate" /> : <Copy size={12} />
-            }
-          >
-            {copied ? "Copied" : "Copy IAM policy"}
-          </Button>
+          allGranted ? undefined : (
+            <Button variant="ghost" size="md" onClick={handleCopyPolicy}>
+              {copied ? "Copied" : "Copy IAM policy"}
+            </Button>
+          )
         }
       >
         {allGranted ? (
@@ -131,17 +127,17 @@ function PermissionsCard({ permissions }: { permissions: Permissions }) {
   const granted = permissions.filter((status) => status.granted);
 
   return (
-    <div className="flex flex-col gap-2 rounded-lg bg-bg-light p-3">
+    <div className="flex flex-col gap-1.5 rounded-lg bg-bg-light p-3">
       <div className="flex items-center justify-between">
-        <span className="text-caption text-fg-lighter">Permissions</span>
+        <span className="text-caption font-medium text-fg-medium">Permissions</span>
         <span className="text-caption text-fg-moderate">
           {granted.length} of {permissions.length} granted
         </span>
       </div>
       {missing.map((status) => (
         <div key={status.permission} className="flex items-center gap-2">
-          <X size={14} className="shrink-0 text-fg-danger-medium" />
-          <span className="font-mono text-caption text-fg-danger-medium">{status.permission}</span>
+          <Icon name={IconName.TIMES} size={16} className="shrink-0 text-icon-danger-medium" />
+          <span className="text-caption text-fg-danger-medium">{status.permission}</span>
         </div>
       ))}
       {granted.length > 0 && (
@@ -150,22 +146,30 @@ function PermissionsCard({ permissions }: { permissions: Permissions }) {
             type="button"
             onClick={() => setIsGrantedOpen((previous) => !previous)}
             aria-expanded={isGrantedOpen}
-            className="flex items-center gap-2 border-t border-bd-medium pt-2 text-left"
+            className={`flex items-center gap-2 text-left ${
+              missing.length > 0 ? "border-t border-bd-lighter pt-2" : ""
+            }`}
           >
-            <Check size={14} className="shrink-0 text-fg-success-moderate" />
-            <span className="flex-1 text-caption text-fg-medium">
+            <Icon name={IconName.CHECK} size={16} className="shrink-0 text-icon-success-medium" />
+            <span className="flex-1 text-caption font-medium text-fg-medium">
               {granted.length} permissions granted
             </span>
-            <ChevronDown
-              size={14}
-              className={`text-fg-moderate transition-transform ${isGrantedOpen ? "rotate-180" : ""}`}
-            />
+            {isGrantedOpen ? (
+              <Icon name={IconName.ANGLE_DOWN} size={16} className="shrink-0 text-icon-medium" />
+            ) : (
+              <Icon name={IconName.ANGLE_RIGHT} size={16} className="shrink-0 text-icon-medium" />
+            )}
           </button>
           {isGrantedOpen && (
-            <ul className="flex flex-col gap-1 pl-6">
+            <ul className="flex flex-col gap-1.5 pl-5">
               {granted.map((status) => (
-                <li key={status.permission} className="font-mono text-caption text-fg-moderate">
-                  {status.permission}
+                <li key={status.permission} className="flex items-center gap-2">
+                  <Icon
+                    name={IconName.CHECK}
+                    size={16}
+                    className="shrink-0 text-icon-success-medium"
+                  />
+                  <span className="text-caption text-fg-medium">{status.permission}</span>
                 </li>
               ))}
             </ul>

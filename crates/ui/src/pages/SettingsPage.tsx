@@ -1,3 +1,4 @@
+import { PanelHeader } from "../components/common/Panel";
 import { CloudAccountsSection } from "../components/settings/CloudAccountsSection";
 import { IdleServersRow } from "../components/settings/IdleServersRow";
 import { KillSwitchRow } from "../components/settings/KillSwitchRow";
@@ -15,15 +16,13 @@ interface SettingsPageProps {
 
 export function SettingsPage({ onNavigateToAddAccount }: SettingsPageProps) {
   return (
-    <div className="flex h-full min-h-0 flex-col gap-4 rounded-xl bg-bg-moderate p-4 md:p-6">
-      <header className="flex shrink-0 flex-col gap-0.5">
-        <h1 className="text-body font-medium text-fg-lighter">Settings</h1>
-        <p className="text-caption text-fg-moderate">
-          Manage your cloud accounts and how ByocVPN behaves.
-        </p>
-      </header>
+    <div className="flex h-full min-h-0 flex-col gap-3 rounded-xl bg-bg-moderate p-4 md:p-5">
+      <PanelHeader
+        title="Settings"
+        description="Manage your cloud accounts and how ByocVPN behaves."
+      />
 
-      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto pr-1">
+      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto pt-3">
         <CloudAccountsSection onNavigateToAddAccount={onNavigateToAddAccount} />
 
         <SettingsSection title="VPN">

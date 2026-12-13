@@ -1,4 +1,4 @@
-export type FlagSize = 16 | 20 | 24 | 28 | 32;
+export type FlagSize = 16 | 18 | 20 | 24 | 28 | 32;
 
 interface FlagIconProps {
   countryCode: string;
@@ -19,6 +19,7 @@ const FLAG_URLS_BY_COUNTRY_CODE = new Map(
 
 const RECTANGULAR_SIZE_CLASSES: Record<FlagSize, string> = {
   16: "h-4",
+  18: "h-4.5",
   20: "h-5",
   24: "h-6",
   28: "h-7",
@@ -27,6 +28,7 @@ const RECTANGULAR_SIZE_CLASSES: Record<FlagSize, string> = {
 
 const ROUND_SIZE_CLASSES: Record<FlagSize, string> = {
   16: "size-4",
+  18: "size-4.5",
   20: "size-5",
   24: "size-6",
   28: "size-7",
