@@ -408,3 +408,18 @@ fn ends_the_session_when_the_firewall_cannot_be_opened() {
         Some(FirewallPolicy::Closed { passage: None })
     );
 }
+
+#[test]
+fn lockdown_file_is_private_when_persisted() -> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let firewall = InMemoryFirewall::new();
+    let files = InMemoryFileSystem::new();
+    let protection = SessionProtection::new(&firewall, &files);
+
+    // When
+    protection.set_lockdown(Path::new("/state/lockdown.json"), true, false)?;
+
+    // Then
+    assert!(files.is_private("/state/lockdown.json"));
+    Ok(())
+}

@@ -123,3 +123,16 @@ fn succeeds_when_clearing_a_session_that_was_never_written() -> StdResult<(), Bo
     assert_eq!(files.content_of("/state/session.json"), None);
     Ok(())
 }
+
+#[test]
+fn session_file_is_private_when_written() -> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let files = InMemoryFileSystem::new();
+
+    // When
+    write_session_to(&files, Path::new("/state/session.json"), &build_session())?;
+
+    // Then
+    assert!(files.is_private("/state/session.json"));
+    Ok(())
+}

@@ -253,7 +253,7 @@ fn save_original_dns_servers<F: FileSystem>(
     };
     let saved = serde_json::to_string(original_dns_servers_by_service)
         .map_err(IoError::other)
-        .and_then(|json| files.write(&recovery_path.to_string_lossy(), &json));
+        .and_then(|json| files.write_private(&recovery_path.to_string_lossy(), &json));
     if let Err(error) = saved {
         warn!(%error, path = %recovery_path.display(), "failed to save the original dns servers");
     }

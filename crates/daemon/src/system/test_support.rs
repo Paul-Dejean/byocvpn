@@ -3,7 +3,7 @@ use std::os::unix::process::ExitStatusExt;
 #[cfg(windows)]
 use std::os::windows::process::ExitStatusExt;
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     io::{Error as IoError, ErrorKind, Result as IoResult},
     net::IpAddr,
     process::ExitStatus,
@@ -28,6 +28,7 @@ use crate::{
 #[derive(Debug, Default)]
 pub struct InMemoryFileSystem {
     files: Mutex<BTreeMap<String, String>>,
+    private_paths: Mutex<BTreeSet<String>>,
     is_read_only: bool,
 }
 
@@ -74,6 +75,13 @@ impl InMemoryFileSystem {
     pub fn read_only(mut self) -> Self {
         self.is_read_only = true;
         self
+    }
+
+    pub fn is_private(&self, path: &str) -> bool {
+        self.private_paths
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .contains(path)
     }
 
     pub fn content_of(&self, path: &str) -> Option<String> {
@@ -255,6 +263,15 @@ impl FileSystem for InMemoryFileSystem {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .insert(path.to_string(), content.to_string());
+        Ok(())
+    }
+
+    fn write_private(&self, path: &str, content: &str) -> IoResult<()> {
+        self.write(path, content)?;
+        self.private_paths
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(path.to_string());
         Ok(())
     }
 

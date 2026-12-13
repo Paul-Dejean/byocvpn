@@ -186,7 +186,7 @@ pub fn write_persisted_lockdown_to<F: FileSystem>(
 ) -> Result<()> {
     let json = serde_json::to_string(&persisted_lockdown)?;
     files
-        .write(&path.to_string_lossy(), &json)
+        .write_private(&path.to_string_lossy(), &json)
         .map_err(|source| {
             ConfigurationError::DataFile {
                 operation: "write",

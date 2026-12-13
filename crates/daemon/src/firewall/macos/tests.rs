@@ -327,3 +327,18 @@ fn fails_to_open_and_keeps_pf_conf_when_pfctl_cannot_flush_the_anchor() {
         Some(REGISTERED_PF_CONF.to_string())
     );
 }
+
+#[test]
+fn pf_conf_keeps_its_own_permissions_when_closing() -> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let runner = ScriptedCommandRunner::new();
+    let files = InMemoryFileSystem::new().with_file("/etc/pf.conf", STOCK_PF_CONF);
+    let firewall = PfFirewall::new(&runner, &files);
+
+    // When
+    firewall.apply_closed_rules(Some(&build_passage()))?;
+
+    // Then
+    assert!(!files.is_private("/etc/pf.conf"));
+    Ok(())
+}
