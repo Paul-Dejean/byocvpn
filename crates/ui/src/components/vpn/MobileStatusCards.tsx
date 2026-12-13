@@ -33,7 +33,7 @@ export function ProtectedStatusCard({
   const sessionSeconds = useSessionSeconds(connectedAt);
 
   return (
-    <section className="flex flex-col gap-4 rounded-xl border border-bd-success bg-bg-moderate p-4">
+    <section className="flex flex-col gap-4 rounded-xl border border-bd-success-lighter bg-bg-moderate p-4">
       <div className="flex items-center gap-3">
         <StatusIcon isProtected />
         <div className="flex min-w-0 flex-col gap-1">
@@ -74,7 +74,7 @@ export function UnprotectedStatusCard({ hasServers }: UnprotectedStatusCardProps
   const hasLocation = location !== null && (location.country || location.city);
 
   return (
-    <section className="flex flex-col gap-4 rounded-xl border border-bd-danger-faint bg-bg-moderate p-4">
+    <section className="flex flex-col gap-4 rounded-xl border border-bd-danger-lighter bg-bg-moderate p-4">
       <div className="flex items-center gap-3">
         <StatusIcon isProtected={false} />
         <div className="flex min-w-0 flex-col gap-1">

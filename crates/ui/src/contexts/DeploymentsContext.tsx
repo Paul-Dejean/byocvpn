@@ -1,6 +1,6 @@
 import { createContext, ReactNode, useContext, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "react-hot-toast";
+import { showWarningToast } from "../lib/toast";
 import { SpawnInstanceEvent } from "../bindings";
 import {
   AppError,
@@ -94,7 +94,7 @@ export function DeploymentsProvider({ children }: DeploymentsProviderProps) {
           requestedCapacityMode === CapacityMode.Spot &&
           launchedCapacityMode !== CapacityMode.Spot
         ) {
-          toast("No spot server could be launched, so a regular one was deployed.");
+          showWarningToast("No spot server could be launched, so a regular one was deployed.");
         }
         updateDeployment(deploymentId, (deployment) => ({
           ...deployment,

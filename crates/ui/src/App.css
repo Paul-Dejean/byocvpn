@@ -201,9 +201,6 @@
   --color-bd-warning-moderate: #b94f05;
   --color-bd-warning-medium: #8f3d04;
   --color-bd-warning-lighter: #652b03;
-  --color-bd-success: rgb(49 193 100 / 35%); /* extension */
-  --color-bd-danger-faint: rgb(239 68 68 / 35%); /* extension */
-  --color-bd-warning: rgb(227 96 6 / 35%); /* extension */
 
   /* Modal/scrim overlay — intentionally dark in BOTH themes */
   --color-overlay: #000000;

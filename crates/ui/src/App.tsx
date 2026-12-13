@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Toaster } from "react-hot-toast";
 
 import "./App.css";
 import {
@@ -12,6 +11,7 @@ import {
 } from "./pages";
 import { AppFrame } from "./components/common/AppFrame";
 import { ErrorBoundary } from "./components/common/ErrorBoundary";
+import { AppToaster } from "./components/common/AppToaster";
 import { LoadingPanel } from "./components/common/LoadingPanel";
 import { MainLayout } from "./components/common/MainLayout";
 import { ConnectAccountPanel } from "./components/servers/ConnectAccountPanel";
@@ -94,34 +94,7 @@ function App() {
 
   return (
     <AppFrame>
-      <Toaster
-        position="bottom-center"
-        toastOptions={{
-          duration: 4000,
-          style: {
-            background: "var(--color-bg-medium)",
-            color: "var(--color-fg-lighter)",
-            border: "1px solid var(--color-bd-medium)",
-            fontFamily: "var(--font-sans)",
-            fontSize: "14px",
-            lineHeight: "20px",
-            borderRadius: "8px",
-            padding: "12px",
-          },
-          success: {
-            iconTheme: {
-              primary: "var(--color-icon-success-medium)",
-              secondary: "var(--color-bg-medium)",
-            },
-          },
-          error: {
-            iconTheme: {
-              primary: "var(--color-icon-danger-medium)",
-              secondary: "var(--color-bg-medium)",
-            },
-          },
-        }}
-      />
+      <AppToaster />
 
       <ErrorBoundary>
         <DeploymentsProvider>

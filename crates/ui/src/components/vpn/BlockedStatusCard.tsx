@@ -20,7 +20,7 @@ export function BlockedStatusCard({
   onDisconnect,
 }: BlockedStatusCardProps) {
   return (
-    <section className="flex flex-col gap-4 rounded-xl border border-bd-warning bg-bg-moderate p-4">
+    <section className="flex flex-col gap-4 rounded-xl border border-bd-warning-lighter bg-bg-moderate p-4">
       <div className="flex items-center gap-3">
         <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-bg-warning-faint">
           <Icon name={IconName.SHIELD_EXCLAMATION} size={24} className="text-fg-warning-medium" />
