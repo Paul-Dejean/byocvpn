@@ -5,7 +5,7 @@ import { ProvisionAccountEvent, commands } from "../bindings";
 import { AppError, CloudProviderName, JobStepState, JobStepStatus } from "../types";
 import { summarizeError } from "../lib/describeError";
 
-const ProvisionEventKind = {
+export const ProvisionEventKind = {
   Started: "STARTED",
   Progress: "PROGRESS",
   Complete: "COMPLETE",
@@ -25,7 +25,6 @@ interface UseAccountsOptions {
 
 export function useAccounts({ onComplete, onFailed }: UseAccountsOptions = {}) {
   const [activeProvisionJob, setActiveProvisionJob] = useState<ProvisionJobState | null>(null);
-  const [isProvisioning, setIsProvisioning] = useState(false);
   const [isProvisionComplete, setIsProvisionComplete] = useState(false);
   const [provisionError, setProvisionError] = useState<AppError | null>(null);
 
@@ -65,13 +64,11 @@ export function useAccounts({ onComplete, onFailed }: UseAccountsOptions = {}) {
         return;
 
       case ProvisionEventKind.Complete:
-        setIsProvisioning(false);
         setIsProvisionComplete(true);
         onComplete?.(event.provider);
         return;
 
       case ProvisionEventKind.Failed:
-        setIsProvisioning(false);
         setProvisionError(event.error);
         onFailed?.(event.error);
         return;
@@ -84,18 +81,15 @@ export function useAccounts({ onComplete, onFailed }: UseAccountsOptions = {}) {
     );
 
     resetProvisionState();
-    setIsProvisioning(true);
 
     const result = await commands.provisionAccount(provider, onEvent);
     if (result.status === "error") {
-      setIsProvisioning(false);
       toast.error(summarizeError(result.error));
     }
   }
 
   return {
     activeProvisionJob,
-    isProvisioning,
     isProvisionComplete,
     provisionError,
     provisionAccount,
