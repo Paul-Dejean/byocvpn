@@ -17,12 +17,20 @@ const TONE_CLASSES: Record<TagTone, string> = {
   warning: "bg-bg-warning-faint text-fg-warning-medium",
 };
 
+const DOT_CLASSES: Record<TagTone, string> = {
+  neutral: "bg-current",
+  brand: "bg-current",
+  success: "bg-fg-success-medium",
+  danger: "bg-current",
+  warning: "bg-current",
+};
+
 export function Tag({ tone = "neutral", dot = false, icon, children }: TagProps) {
   return (
     <span
       className={`inline-flex h-5 shrink-0 items-center gap-1 rounded-full px-2 text-caption whitespace-nowrap ${TONE_CLASSES[tone]}`}
     >
-      {dot && <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />}
+      {dot && <span className={`size-1.5 rounded-full ${DOT_CLASSES[tone]}`} aria-hidden="true" />}
       {icon}
       {children}
     </span>

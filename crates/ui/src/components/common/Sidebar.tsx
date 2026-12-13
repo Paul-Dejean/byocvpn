@@ -17,7 +17,7 @@ export function Sidebar({ currentPage, onNavigate }: SidebarProps) {
 
   return (
     <nav
-      className="flex shrink-0 flex-col justify-between rounded-lg px-3 pt-6 pb-4"
+      className="-ml-1 flex shrink-0 flex-col justify-between rounded-lg px-3 pt-6 pb-4"
       style={{ width: SIDEBAR_WIDTH }}
     >
       <div className="flex flex-col gap-4">

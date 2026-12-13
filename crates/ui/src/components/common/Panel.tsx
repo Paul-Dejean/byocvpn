@@ -10,7 +10,7 @@ interface PanelProps {
 }
 
 const PADDING_CLASSES: Record<PanelPadding, string> = {
-  md: "p-4",
+  md: "p-5",
   lg: "p-6",
 };
 
@@ -29,14 +29,15 @@ interface PanelHeaderProps {
   title: string;
   description: string;
   action?: ReactNode;
+  className?: string;
 }
 
-export function PanelHeader({ title, description, action }: PanelHeaderProps) {
+export function PanelHeader({ title, description, action, className = "" }: PanelHeaderProps) {
   return (
-    <header className="flex shrink-0 items-start justify-between gap-4">
+    <header className={`flex min-h-10 shrink-0 items-center justify-between gap-3 ${className}`}>
       <div className="flex min-w-0 flex-col gap-1">
-        <h1 className="text-body font-medium text-fg-lighter">{title}</h1>
-        <p className="text-caption text-fg-moderate">{description}</p>
+        <h1 className="text-body-sm font-medium text-fg-lighter">{title}</h1>
+        <p className="text-caption text-fg-medium">{description}</p>
       </div>
       {action}
     </header>

@@ -32,13 +32,13 @@ export function UnprotectedPanel({
   const isStarting = runningInstance === null && isDeploying;
 
   return (
-    <div className="flex h-full flex-col gap-4">
+    <div className="flex h-full flex-col gap-3">
       <StatusHero
         tone="unprotected"
-        icon={<ShieldOff size={40} strokeWidth={1.5} className="text-fg-danger-medium" />}
+        icon={<ShieldOff size={48} strokeWidth={1.5} className="text-icon-danger-moderate" />}
         title="Unprotected"
       >
-        <p className="max-w-65 text-body-sm text-fg-moderate">
+        <p className="max-w-64 text-body-sm text-fg-medium">
           {describeState(hasServers, isStarting)}
         </p>
       </StatusHero>
@@ -65,13 +65,13 @@ export function UnprotectedPanel({
       )}
 
       <StatusCard>
-        <div className="flex flex-col gap-0.5">
-          <span className="text-caption text-fg-moderate">Current location</span>
+        <div className="flex flex-col gap-1">
+          <span className="text-caption font-medium text-fg-medium">Current location</span>
           {isLoading ? (
             <Spinner size="sm" />
           ) : hasLocation && location ? (
-            <span className="flex items-center gap-2 text-body-sm text-fg-lighter">
-              <FlagIcon countryCode={location.countryCode} size={16} />
+            <span className="flex items-center gap-2 text-body-sm font-medium text-fg-lighter">
+              <FlagIcon countryCode={location.countryCode} round size={16} />
               {location.country}
               {location.city ? `, ${location.city}` : ""}
             </span>
@@ -82,6 +82,7 @@ export function UnprotectedPanel({
         <PanelField
           label="Current IP"
           value={location?.publicIpV6 || location?.publicIpV4 || "—"}
+          valueStyle="numeric"
           wrap
         />
       </StatusCard>

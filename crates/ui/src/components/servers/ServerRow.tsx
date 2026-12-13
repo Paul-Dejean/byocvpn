@@ -8,7 +8,6 @@ import { describeServerLocation } from "../../lib/serverLocation";
 import { formatCompactUptime } from "../../lib/time";
 import { FlagIcon } from "../FlagIcon";
 import { Button } from "../primitives/Button";
-import { IconButton } from "../primitives/IconButton";
 import { Tag } from "../primitives/Tag";
 import { DisconnectReminder } from "./DisconnectReminder";
 import { ServerRowDetails } from "./ServerRowDetails";
@@ -46,26 +45,26 @@ export function ServerRow({
   const canConnect = instance.state === InstanceState.Running && !isConnected;
 
   return (
-    <div className="flex flex-col rounded-lg bg-bg-light">
-      <div className="flex h-17 items-center gap-2.5 px-4">
-        <IconButton
-          size="sm"
+    <div className="group/row flex flex-col gap-3 rounded-lg bg-bg-light px-3 py-4 transition-colors hover:bg-bg-lighter">
+      <div className="flex h-9 items-center gap-3">
+        <button
+          type="button"
           onClick={() => setIsExpanded((previous) => !previous)}
           aria-expanded={isExpanded}
           aria-label={isExpanded ? "Hide details" : "Show details"}
-          className="-ml-1"
+          className="flex size-4 shrink-0 items-center justify-center rounded-xs text-icon-moderate transition-colors group-hover/row:text-icon-lighter"
         >
           <ChevronRight
             size={16}
             className={`transition-transform ${isExpanded ? "rotate-90" : ""}`}
           />
-        </IconButton>
-        <FlagIcon countryCode={location.countryCode} round size={28} />
-        <div className="flex min-w-0 flex-1 flex-col">
+        </button>
+        <FlagIcon countryCode={location.countryCode} round size={24} />
+        <div className="mr-1 flex min-w-0 flex-1 flex-col">
           <span className="truncate text-body-sm font-medium text-fg-lighter">
             {location.label}
           </span>
-          <span className="flex items-center gap-1.5 text-caption text-fg-moderate">
+          <span className="flex items-center gap-1.5 text-caption text-fg-medium">
             {PROVIDER_METADATA[instance.provider].shortLabel}
             {capacityMode === CapacityMode.Spot && (
               <Tag tone="brand" icon={<Zap size={10} aria-hidden="true" />}>
@@ -74,41 +73,45 @@ export function ServerRow({
             )}
           </span>
         </div>
-        <Metric label="Uptime" value={formatCompactUptime(uptimeSeconds / 3600)} />
-        <Metric
-          label="Cost"
-          value={estimatedCost === null ? "—" : `$${estimatedCost.toFixed(4)}`}
-        />
-        {isConnected ? (
-          <Tag tone="success" dot>
-            Connected
-          </Tag>
-        ) : hasError ? (
-          <Tag tone="danger">Error</Tag>
-        ) : (
-          <Button
-            variant="outline"
-            size="md"
-            loading={isConnecting && canConnect}
-            disabled={!canConnect}
-            onClick={() => onConnect(instance)}
-          >
-            Connect
-          </Button>
-        )}
-        <ServerRowMenu
-          instance={instance}
-          isTerminating={isTerminating}
-          onTerminate={() => onTerminate(instance)}
-        />
+        <div className="mr-1 flex shrink-0 gap-4">
+          <Metric label="Uptime" value={formatCompactUptime(uptimeSeconds / 3600)} />
+          <Metric
+            label="Cost"
+            value={estimatedCost === null ? "—" : `$${estimatedCost.toFixed(4)}`}
+          />
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {isConnected ? (
+            <Tag tone="success" dot>
+              Connected
+            </Tag>
+          ) : hasError ? (
+            <Tag tone="danger">Error</Tag>
+          ) : (
+            <Button
+              variant="outline"
+              size="md"
+              loading={isConnecting && canConnect}
+              disabled={!canConnect}
+              onClick={() => onConnect(instance)}
+            >
+              Connect
+            </Button>
+          )}
+          <ServerRowMenu
+            instance={instance}
+            isTerminating={isTerminating}
+            onTerminate={() => onTerminate(instance)}
+          />
+        </div>
       </div>
 
       {hasError && instance.errorReason && (
-        <p className="px-4 pb-3 text-caption text-fg-danger-medium">{instance.errorReason}</p>
+        <p className="text-caption text-fg-danger-medium">{instance.errorReason}</p>
       )}
 
       {!isTerminating && (
-        <div className="px-4 pb-3 empty:hidden">
+        <div className="empty:hidden">
           <DisconnectReminder instanceId={instance.id} />
         </div>
       )}
@@ -125,9 +128,9 @@ interface MetricProps {
 
 function Metric({ label, value }: MetricProps) {
   return (
-    <div className="flex w-14 shrink-0 flex-col">
-      <span className="text-caption text-fg-moderate">{label}</span>
-      <span className="text-body-sm font-medium text-fg-lighter text-numeric">{value}</span>
+    <div className="flex shrink-0 flex-col">
+      <span className="text-caption text-fg-medium">{label}</span>
+      <span className="text-body-sm text-fg-lighter text-numeric">{value}</span>
     </div>
   );
 }

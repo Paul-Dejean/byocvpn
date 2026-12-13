@@ -8,10 +8,10 @@ interface SectionLabelProps {
 
 export function SectionLabel({ children, count, action }: SectionLabelProps) {
   return (
-    <div className="flex h-6 items-center justify-between gap-3">
+    <div className="flex h-12 items-center justify-between gap-3 pl-1">
       <h2 className="text-caption font-medium tracking-wide text-fg-medium uppercase">
         {children}
-        {count !== undefined && <span className="text-fg-moderate"> [{count}]</span>}
+        {count !== undefined && <span> [{count}]</span>}
       </h2>
       {action}
     </div>
