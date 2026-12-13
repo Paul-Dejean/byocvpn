@@ -12,6 +12,7 @@ use byocvpn_core::{
     storage::private_files::create_private_directory,
 };
 use serde_json::Value;
+#[cfg(unix)]
 use tokio::fs::create_dir_all;
 #[cfg(unix)]
 use tracing::debug;
