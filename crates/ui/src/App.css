@@ -57,7 +57,7 @@
   --color-gray-925: #292929;
   --color-gray-950: #1f1f1f;
 
-  /* ── Surfaces (bg/neutral/*) ── */
+  /* ── Surfaces (bg/neutral/*, bg/inverse/*) ── */
   --color-bg-strong: #0f0f0f;
   --color-bg-bolder: #141414;
   --color-bg-moderate: #171717;
@@ -66,89 +66,181 @@
   --color-bg-lighter: #292929;
   --color-bg-faint: #343434;
   --color-bg-disabled: rgb(254 254 254 / 5%);
+  --color-bg-inverse-strong: #fefefe;
 
   /* ── Surfaces (bg/brand/*) ── */
-  --color-bg-brand-bolder: #3738a4;
-  --color-bg-brand-strong: #23246a;
   --color-bg-brand-strongest: #1a1a4d;
+  --color-bg-brand-strong: #23246a;
+  --color-bg-brand-bolder: #3738a4;
   --color-bg-brand-moderate: #5e60c9;
+  --color-bg-brand-medium: #989add;
   --color-bg-brand-light: rgb(94 96 201 / 34%);
+  --color-bg-brand-lighter: rgb(94 96 201 / 21%);
+  --color-bg-brand-faint: rgb(94 96 201 / 8%);
 
-  /* ── Surfaces (bg/danger/*, bg/success/*, bg/warning/*) ── */
-  --color-bg-danger-bolder: #af0f0f;
-  --color-bg-danger-strong: #600808;
+  /* ── Surfaces (bg/danger/*) ── */
   --color-bg-danger-strongest: #380505;
+  --color-bg-danger-strong: #600808;
+  --color-bg-danger-bolder: #af0f0f;
+  --color-bg-danger-moderate: #ed2727;
+  --color-bg-danger-medium: #f37676;
   --color-bg-danger-light: rgb(251 44 54 / 55%);
   --color-bg-danger-lighter: rgb(251 44 54 / 21%);
   --color-bg-danger-faint: rgb(251 44 54 / 8%);
-  --color-bg-success-strong: #12341d;
-  --color-bg-success-faint: rgb(0 201 80 / 8%);
-  --color-bg-warning-strongest: #3c1902;
-  --color-bg-warning-faint: rgb(227 96 6 / 12%); /* extension */
 
-  /* ── Foreground (fg/*) ── */
+  /* ── Surfaces (bg/success/*) ── */
+  --color-bg-success-strongest: #141c17;
+  --color-bg-success-strong: #12341d;
+  --color-bg-success-bolder: #00722b;
+  --color-bg-success-moderate: #39ae4a;
+  --color-bg-success-medium: #70d08c;
+  --color-bg-success-light: rgb(0 201 80 / 55%);
+  --color-bg-success-lighter: rgb(0 201 80 / 21%);
+  --color-bg-success-faint: rgb(0 201 80 / 8%);
+
+  /* ── Surfaces (bg/warning/*) ── */
+  --color-bg-warning-strongest: #3c1902;
+  --color-bg-warning-strong: #652b03;
+  --color-bg-warning-bolder: #b94f05;
+  --color-bg-warning-moderate: #f97316;
+  --color-bg-warning-medium: #fba86e;
+  --color-bg-warning-light: rgb(255 105 0 / 55%);
+  --color-bg-warning-lighter: rgb(255 105 0 / 21%);
+  --color-bg-warning-faint: rgb(255 105 0 / 8%);
+
+  /* ── Foreground (fg/neutral/*, fg/inverse/*) ── */
   --color-fg-lighter: #fefefe;
   --color-fg-medium: rgb(254 254 254 / 70%);
   --color-fg-moderate: rgb(254 254 254 / 40%);
   --color-fg-faint: rgb(254 254 254 / 25%); /* extension */
   --color-fg-disabled: rgb(254 254 254 / 15%);
-  --color-fg-on-brand: #fefefe;
+  --color-fg-on-brand: #fefefe; /* extension: stays light under the light theme */
+  --color-fg-inverse-lighter: #1f1f1f;
+  --color-fg-inverse-medium: #494949;
+  --color-fg-inverse-moderate: #737373;
+
+  /* ── Foreground (fg/brand/*, fg/danger/*, fg/success/*, fg/warning/*) ── */
   --color-fg-brand-strong: #f0f0fa;
   --color-fg-brand-bolder: #b6b6e7;
   --color-fg-brand-moderate: #7b7dd3;
-  --color-fg-success-bolder: #a3e1b3;
-  --color-fg-success-moderate: #31c164;
+  --color-fg-brand-medium: #4f51c4;
+  --color-fg-brand-lighter: #2d2e87;
+  --color-fg-danger-strong: #fdecec;
   --color-fg-danger-bolder: #f79d9d;
   --color-fg-danger-moderate: #f37676;
   --color-fg-danger-medium: #ef4444;
+  --color-fg-danger-lighter: #870c0c;
+  --color-fg-success-strong: #f4fbf6;
+  --color-fg-success-bolder: #a3e1b3;
+  --color-fg-success-moderate: #31c164;
+  --color-fg-success-medium: #009132;
+  --color-fg-success-lighter: #055325;
+  --color-fg-warning-strong: #fef3eb;
   --color-fg-warning-bolder: #fcc198;
+  --color-fg-warning-moderate: #fa8f44;
   --color-fg-warning-medium: #e36006;
+  --color-fg-warning-lighter: #8f3d04;
 
-  /* ── Icons (icon/*) ── */
+  /* ── Icons (icon/neutral/*, icon/inverse/*) ── */
   --color-icon-lighter: #fefefe;
   --color-icon-medium: #b5b5b5;
   --color-icon-moderate: #737373;
-  --color-icon-brand-strong: #f0f0fa;
-  --color-icon-brand-medium: #4f51c4;
-  --color-icon-success-bolder: #a3e1b3;
-  --color-icon-success-medium: #009132;
-  --color-icon-danger-bolder: #f79d9d;
-  --color-icon-danger-medium: #ef4444;
-  --color-icon-warning-bolder: #fcc198;
-  --color-icon-warning-medium: #e36006;
+  --color-icon-disabled: #343434;
+  --color-icon-inverse-lighter: #1f1f1f;
+  --color-icon-inverse-medium: #494949;
+  --color-icon-inverse-moderate: #737373;
 
-  /* ── Borders (bd/*) ── */
+  /* ── Icons (icon/brand/*, icon/danger/*, icon/success/*, icon/warning/*) ── */
+  --color-icon-brand-strong: #f0f0fa;
+  --color-icon-brand-bolder: #b6b6e7;
+  --color-icon-brand-moderate: #7b7dd3;
+  --color-icon-brand-medium: #4f51c4;
+  --color-icon-brand-lighter: #2d2e87;
+  --color-icon-danger-strong: #fdecec;
+  --color-icon-danger-bolder: #f79d9d;
+  --color-icon-danger-moderate: #ef4444;
+  --color-icon-danger-medium: #ef4444;
+  --color-icon-danger-lighter: #870c0c;
+  --color-icon-success-strong: #f4fbf6;
+  --color-icon-success-bolder: #a3e1b3;
+  --color-icon-success-moderate: #31c164;
+  --color-icon-success-medium: #009132;
+  --color-icon-success-lighter: #055325;
+  --color-icon-warning-strong: #fef3eb;
+  --color-icon-warning-bolder: #fcc198;
+  --color-icon-warning-moderate: #fa8f44;
+  --color-icon-warning-medium: #e36006;
+  --color-icon-warning-lighter: #8f3d04;
+
+  /* ── Borders (bd/neutral/*) ── */
   --color-bd-lighter: rgb(254 254 254 / 2.5%);
   --color-bd-medium: rgb(254 254 254 / 5%);
   --color-bd-moderate: rgb(254 254 254 / 10%);
   --color-bd-bolder: rgb(254 254 254 / 20%);
+  --color-bd-strong: rgb(254 254 254 / 30%);
   --color-bd-disabled: rgb(254 254 254 / 5%);
+
+  /* ── Borders (bd/brand/*, bd/danger/*, bd/success/*, bd/warning/*) ── */
   --color-bd-brand-strong: #5e60c9;
-  --color-bd-brand-faint: rgb(91 92 214 / 40%); /* extension */
-  --color-bd-success: rgb(49 193 100 / 35%); /* extension */
+  --color-bd-brand-bolder: #4f51c4;
+  --color-bd-brand-moderate: #3738a4;
+  --color-bd-brand-medium: #2d2e87;
+  --color-bd-brand-lighter: #23246a;
   --color-bd-danger-strong: #ed2727;
+  --color-bd-danger-bolder: #d61212;
+  --color-bd-danger-moderate: #af0f0f;
+  --color-bd-danger-medium: #870c0c;
+  --color-bd-danger-lighter: #600808;
+  --color-bd-success-strong: #39ae4a;
+  --color-bd-success-bolder: #009132;
+  --color-bd-success-moderate: #00722b;
+  --color-bd-success-medium: #055325;
+  --color-bd-success-lighter: #12341d;
+  --color-bd-warning-strong: #f97316;
+  --color-bd-warning-bolder: #e36006;
+  --color-bd-warning-moderate: #b94f05;
+  --color-bd-warning-medium: #8f3d04;
+  --color-bd-warning-lighter: #652b03;
+  --color-bd-success: rgb(49 193 100 / 35%); /* extension */
   --color-bd-danger-faint: rgb(239 68 68 / 35%); /* extension */
   --color-bd-warning: rgb(227 96 6 / 35%); /* extension */
 
   /* Modal/scrim overlay — intentionally dark in BOTH themes */
   --color-overlay: #000000;
 
-  /* Spacing follows Figma layout/padding (2xs 2, xs 4, sm 6, md 8, lg 12, xl 16, 2xl 24),
-     which the default 4px Tailwind scale already expresses (p-2 = md). */
+  /* Spacing: Figma has two scales, both expressed by the default 4px Tailwind scale.
+     layout/padding: 2xs 2, xs 4, sm 6, md 8, lg 12, xl 16, 2xl 20, 3xl 24, 4xl 32, 5xl 40
+       (p-0.5, p-1, p-1.5, p-2, p-3, p-4, p-5, p-6, p-8, p-10).
+     layout/gap: xs 2, sm 4, md 6, lg 8, xl 12, 2xl 16, 3xl 24, 4xl 32, 5xl 40
+       (gap-0.5, gap-1, gap-1.5, gap-2, gap-3, gap-4, gap-6, gap-8, gap-10). */
 
   /* ── Radius (layout/radius/*) ── */
+  --radius-xs: 2px;
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;
   --radius-xl: 12px;
   --radius-2xl: 16px;
+  --radius-3xl: 24px;
 
-  /* ── Effect styles (shadow/popover, focus/brand, focus/danger) ── */
+  /* ── Opacity (opacity/disabled) ── */
+  --opacity-disabled: 40%;
+
+  /* ── Effect styles (shadow/*, focus/*) ── */
+  --shadow-xs: 0 0 1px rgb(0 0 0 / 2%), 0 2px 2px rgb(0 0 0 / 2%), 0 4px 3px rgb(0 0 0 / 1%);
+  --shadow-md: 0 2px 4px rgb(0 0 0 / 56%), 0 4px 6px -2px rgb(0 0 0 / 48%);
+  --shadow-lg:
+    0 3px 8px rgb(0 0 0 / 4%), 0 14px 14px rgb(0 0 0 / 3%), 0 31px 19px rgb(0 0 0 / 2%),
+    0 55px 22px rgb(0 0 0 / 1%);
+  --shadow-xl: 0 10px 10px -6px rgb(0 0 0 / 56%), 0 20px 24px -6px rgb(0 0 0 / 32%);
   --shadow-popover: 0 5px 10px rgb(0 0 0 / 14%);
   --shadow-focus: 0 0 0 2px var(--color-bg-brand-light);
   --shadow-focus-danger: 0 0 0 2px var(--color-bg-danger-light);
+  --shadow-focus-warning: 0 0 0 2px var(--color-bg-warning-lighter);
+  --shadow-focus-success: 0 0 0 2px var(--color-bg-success-lighter);
 
-  /* ── Text styles (content/* and heading/*) ── */
+  /* ── Text styles (content/* and heading/*)
+     heading/* and display are DM Sans Medium with -1px letter spacing: pair them with font-heading. ── */
   --text-caption: 12px;
   --text-caption--line-height: 16px;
   --text-body-sm: 14px;
@@ -161,14 +253,23 @@
   --text-highlight--line-height: 28px;
   --text-heading-sm: 20px;
   --text-heading-sm--line-height: 28px;
+  --text-heading-sm--letter-spacing: -1px;
+  --text-heading-sm--font-weight: 500;
   --text-heading-md: 24px;
   --text-heading-md--line-height: 32px;
+  --text-heading-md--letter-spacing: -1px;
+  --text-heading-md--font-weight: 500;
   --text-heading-lg: 30px;
   --text-heading-lg--line-height: 40px;
+  --text-heading-lg--letter-spacing: -1px;
+  --text-heading-lg--font-weight: 500;
   --text-display: 36px;
   --text-display--line-height: 46px;
+  --text-display--letter-spacing: -1px;
+  --text-display--font-weight: 500;
 
-  /* ── Typography (font/family/secondary is Inter; primary, DM Sans, is marketing only) ── */
+  /* ── Typography (font/family/content is Inter, font/family/heading is DM Sans) ── */
+  --font-heading: "DM Sans", "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
 }
@@ -229,7 +330,6 @@
   --color-bd-bolder: rgb(0 0 0 / 24%);
   --color-bd-disabled: rgb(0 0 0 / 6%);
   --color-bd-brand-strong: #3738a4;
-  --color-bd-brand-faint: rgb(55 56 164 / 30%);
 
   --shadow-popover: 0 5px 10px rgb(0 0 0 / 10%);
 }

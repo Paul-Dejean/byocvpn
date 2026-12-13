@@ -13,7 +13,7 @@ const SIZE_CLASSES: Record<SpinnerSize, string> = {
 };
 
 const TONE_CLASSES: Record<SpinnerTone, string> = {
-  brand: "border-bd-moderate border-t-icon-brand-medium",
+  brand: "border-bd-moderate border-t-fg-brand-moderate",
   current: "border-current/25 border-t-current",
   "on-brand": "border-fg-on-brand/30 border-t-fg-on-brand",
 };

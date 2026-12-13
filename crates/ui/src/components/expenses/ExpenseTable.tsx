@@ -52,14 +52,12 @@ export function ExpenseTable({ entries, total }: ExpenseTableProps) {
           ))}
         </tbody>
         <tfoot>
-          <tr className="h-[46px] border-t border-bd-medium bg-bg-moderate text-body-sm">
+          <tr className="h-[46px] border-t border-bd-moderate bg-bg-moderate text-body-sm">
             <td />
-            <td colSpan={EXPENSE_COLUMN_COUNT - 2} className="text-fg-lighter">
+            <td colSpan={EXPENSE_COLUMN_COUNT - 2} className="font-medium text-fg-lighter">
               Total
             </td>
-            <td className="pr-4 text-right font-medium text-fg-lighter text-numeric">
-              {formatCost(total)}
-            </td>
+            <td className="pr-4 text-right text-fg-lighter text-numeric">{formatCost(total)}</td>
           </tr>
         </tfoot>
       </table>

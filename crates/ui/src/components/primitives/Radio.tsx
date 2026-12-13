@@ -36,13 +36,17 @@ export function Radio({
         />
         <span
           aria-hidden="true"
-          className={`flex size-4 items-center justify-center rounded-full border transition-colors peer-focus-visible:shadow-focus peer-disabled:border-bd-disabled peer-disabled:bg-bg-disabled ${
+          className={`flex size-4 items-center justify-center rounded-full border transition-colors peer-focus-visible:shadow-focus peer-disabled:bg-bg-disabled ${
             checked
-              ? "border-transparent bg-bg-brand-bolder"
-              : "border-bd-moderate bg-bg-bolder hover:border-bd-bolder hover:bg-bg-light"
+              ? "border-transparent bg-bg-brand-bolder hover:bg-bg-brand-strong"
+              : "border-bd-moderate bg-bg-bolder peer-focus-visible:bg-bg-strong peer-disabled:border-bd-disabled hover:border-bd-bolder hover:bg-bg-light"
           }`}
         >
-          {checked && <span className="size-1.5 rounded-full bg-fg-lighter" />}
+          {checked && (
+            <span
+              className={`size-1.5 rounded-full ${disabled ? "bg-fg-disabled" : "bg-fg-lighter"}`}
+            />
+          )}
         </span>
       </span>
       {label && (

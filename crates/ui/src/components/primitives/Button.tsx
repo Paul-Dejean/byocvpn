@@ -28,23 +28,23 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   secondary:
     "bg-bg-faint text-fg-lighter hover:bg-bg-light active:bg-bg-moderate disabled:bg-bg-disabled disabled:text-fg-disabled",
   outline:
-    "border border-bd-bolder bg-transparent text-fg-lighter hover:bg-bg-lighter active:bg-bg-faint disabled:border-bd-disabled disabled:bg-bg-disabled disabled:text-fg-disabled",
+    "border border-bd-bolder bg-transparent text-fg-lighter hover:bg-bg-lighter focus-visible:bg-bg-light active:bg-bg-faint disabled:border-bd-disabled disabled:text-fg-disabled",
   ghost:
-    "bg-transparent text-fg-lighter hover:bg-bg-lighter active:bg-bg-faint disabled:text-fg-disabled",
+    "bg-transparent text-fg-lighter hover:bg-bg-lighter focus-visible:bg-bg-medium active:bg-bg-faint disabled:text-fg-disabled",
   danger:
-    "bg-bg-danger-bolder text-fg-on-brand hover:bg-bg-danger-strong active:bg-bg-danger-strongest disabled:bg-bg-disabled disabled:text-fg-disabled",
+    "bg-bg-danger-bolder text-fg-on-brand hover:bg-bg-danger-strong focus-visible:shadow-focus-danger active:bg-bg-danger-strongest disabled:bg-bg-disabled disabled:text-fg-disabled",
   "danger-outline":
-    "border border-bd-bolder bg-transparent text-fg-danger-medium hover:bg-bg-danger-faint active:bg-bg-danger-lighter disabled:border-bd-disabled disabled:bg-bg-disabled disabled:text-fg-disabled",
+    "border border-bd-bolder bg-transparent text-fg-danger-medium hover:bg-bg-danger-faint focus-visible:bg-bg-light focus-visible:shadow-focus-danger active:bg-bg-danger-lighter disabled:border-bd-disabled disabled:text-fg-disabled",
   "danger-ghost":
-    "bg-transparent text-fg-danger-medium hover:bg-bg-danger-lighter active:bg-bg-danger-faint disabled:text-fg-disabled",
+    "bg-transparent text-fg-danger-medium hover:bg-bg-danger-lighter focus-visible:bg-bg-danger-faint active:bg-bg-danger-faint disabled:text-fg-disabled",
 };
 
 const ACTIVE_CLASSES = "border-bd-brand-strong bg-bg-brand-light hover:bg-bg-brand-light";
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: "h-6 gap-1 rounded-md px-1.5 text-caption font-medium",
-  md: "h-7 gap-1 rounded-md px-2 text-body-sm font-medium",
-  lg: "h-8 gap-2 rounded-lg px-3 text-body-sm font-medium",
+  sm: "h-6 gap-0.5 rounded-md px-1.5 text-caption font-medium",
+  md: "h-7 gap-0.5 rounded-md px-2 text-body-sm font-medium",
+  lg: "h-8 gap-1 rounded-lg px-3 text-body-sm font-medium",
 };
 
 const ICON_ONLY_SIZE_CLASSES: Record<ButtonSize, string> = {
@@ -83,11 +83,15 @@ export function Button({
       type="button"
       disabled={disabled || loading}
       aria-pressed={active || undefined}
-      className={`inline-flex shrink-0 items-center justify-center whitespace-nowrap transition-colors disabled:pointer-events-none ${VARIANT_CLASSES[variant]} ${active ? ACTIVE_CLASSES : ""} ${sizeClasses} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center whitespace-nowrap transition-colors disabled:pointer-events-none disabled:[&_svg]:text-icon-disabled ${VARIANT_CLASSES[variant]} ${active ? ACTIVE_CLASSES : ""} ${sizeClasses} ${className}`}
       {...buttonProps}
     >
       {loading ? <Spinner size="sm" tone={SPINNER_TONE[variant]} /> : icon}
-      {iconOnly ? <span className="sr-only">{children}</span> : children}
+      {iconOnly ? (
+        <span className="sr-only">{children}</span>
+      ) : (
+        <span className="pr-1 pl-0.5">{children}</span>
+      )}
       {!loading && trailingIcon}
     </button>
   );

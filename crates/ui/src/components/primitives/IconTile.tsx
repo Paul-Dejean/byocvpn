@@ -16,7 +16,7 @@ const SIZE_CLASSES: Record<IconTileSize, string> = {
 export function IconTile({ size = "md", className = "", children }: IconTileProps) {
   return (
     <span
-      className={`flex shrink-0 items-center justify-center border border-bd-moderate bg-bg-light text-icon-medium ${SIZE_CLASSES[size]} ${className}`}
+      className={`flex shrink-0 items-center justify-center border border-bd-moderate bg-bg-light text-fg-medium ${SIZE_CLASSES[size]} ${className}`}
     >
       {children}
     </span>

@@ -37,7 +37,11 @@ export function FormField({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-3">
-        <label className="text-body-sm font-medium text-fg-medium">{label}</label>
+        <label
+          className={`text-body-sm font-medium ${disabled ? "text-fg-disabled" : "text-fg-medium"}`}
+        >
+          {label}
+        </label>
         {trailing}
       </div>
       {multiline ? (
@@ -64,7 +68,11 @@ export function FormField({
       {error ? (
         <p className="text-caption text-fg-danger-medium">{error}</p>
       ) : (
-        showsHint && <p className="text-caption text-fg-medium">{hint}</p>
+        showsHint && (
+          <p className={`text-caption ${disabled ? "text-fg-disabled" : "text-fg-medium"}`}>
+            {hint}
+          </p>
+        )
       )}
     </div>
   );

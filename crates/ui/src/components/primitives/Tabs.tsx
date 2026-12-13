@@ -23,7 +23,7 @@ export function Tabs<Value extends string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className="inline-flex items-center gap-1 rounded-lg border border-bd-moderate bg-bg-strong p-0.5"
+      className="inline-flex items-center gap-0.5 rounded-lg border border-bd-moderate bg-bg-strong p-0.5"
     >
       {options.map((option) => (
         <TabItem
@@ -54,10 +54,10 @@ function TabItem({ selected, disabled, onClick, children }: TabItemProps) {
       aria-selected={selected}
       disabled={disabled}
       onClick={onClick}
-      className={`flex h-6 items-center gap-1.5 rounded-md px-2 text-body-sm font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:text-fg-disabled ${
+      className={`flex h-6 items-center gap-1 rounded-md px-2 text-body-sm font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:text-fg-disabled ${
         selected
-          ? "bg-bg-lighter text-fg-lighter hover:bg-bg-faint"
-          : "text-fg-medium hover:bg-bg-light hover:text-fg-lighter"
+          ? "bg-bg-faint text-fg-lighter disabled:bg-bg-disabled"
+          : "text-fg-medium hover:bg-bg-light"
       }`}
     >
       {children}

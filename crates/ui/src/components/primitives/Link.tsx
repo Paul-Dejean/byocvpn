@@ -33,7 +33,7 @@ export function Link({
   return (
     <button
       type="button"
-      className={`inline-flex items-center gap-1 rounded-sm font-medium transition-colors disabled:pointer-events-none disabled:text-fg-disabled ${TONE_CLASSES[tone]} ${SIZE_CLASSES[size]} ${className}`}
+      className={`inline-flex items-center gap-0.5 rounded-xs font-medium transition-colors disabled:pointer-events-none disabled:text-fg-disabled ${TONE_CLASSES[tone]} ${SIZE_CLASSES[size]} ${className}`}
       {...buttonProps}
     >
       {children}

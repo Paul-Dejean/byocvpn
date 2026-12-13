@@ -32,5 +32,5 @@ function StepItemIcon({ status }: { status: StepItemStatus }) {
   if (status === "in-progress") {
     return <Sparkles size={16} className="animate-pulse text-icon-brand-medium" />;
   }
-  return <Circle size={16} className="text-icon-moderate" />;
+  return <Circle size={16} className="text-icon-brand-medium" />;
 }

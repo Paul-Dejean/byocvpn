@@ -1,6 +1,5 @@
 import { ReactNode } from "react";
 import { AlertTriangle, CircleAlert, CircleCheck, Info, Sparkles, X } from "lucide-react";
-import { IconButton } from "./IconButton";
 
 export type BannerVariant = "brand" | "neutral" | "success" | "warning" | "danger";
 
@@ -53,9 +52,14 @@ export function Banner({
       </div>
       {action}
       {onDismiss && (
-        <IconButton size="sm" onClick={onDismiss} aria-label="Dismiss" className="-my-0.5 -mr-1">
-          <X size={16} />
-        </IconButton>
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Dismiss"
+          className="flex size-5 shrink-0 items-center justify-center rounded-xs text-icon-moderate transition-colors hover:text-icon-lighter"
+        >
+          <X size={20} />
+        </button>
       )}
     </div>
   );
@@ -63,16 +67,16 @@ export function Banner({
 
 function DefaultIcon({ variant }: { variant: BannerVariant }) {
   if (variant === "brand") {
-    return <Sparkles size={16} />;
+    return <Sparkles size={20} />;
   }
   if (variant === "success") {
-    return <CircleCheck size={16} />;
+    return <CircleCheck size={20} />;
   }
   if (variant === "warning") {
-    return <AlertTriangle size={16} />;
+    return <AlertTriangle size={20} />;
   }
   if (variant === "danger") {
-    return <CircleAlert size={16} />;
+    return <CircleAlert size={20} />;
   }
-  return <Info size={16} />;
+  return <Info size={20} />;
 }

@@ -14,14 +14,20 @@ interface MenuItemProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   children: ReactNode;
 }
 
+const ICON_TONE_CLASSES: Record<MenuItemTone, string> = {
+  neutral: "text-icon-medium",
+  danger: "text-icon-danger-moderate",
+};
+
 const TONE_CLASSES: Record<MenuItemTone, string> = {
-  neutral: "text-fg-lighter hover:bg-bg-light",
-  danger: "text-fg-danger-moderate hover:bg-bg-danger-faint",
+  neutral: "text-fg-lighter hover:bg-bg-light focus-visible:bg-bg-light",
+  danger:
+    "text-fg-danger-moderate hover:bg-bg-danger-faint focus-visible:bg-bg-danger-faint focus-visible:shadow-focus-danger",
 };
 
 export function Menu({ children }: MenuProps) {
   return (
-    <div role="menu" className="flex flex-col gap-1">
+    <div role="menu" className="flex flex-col gap-0.5">
       {children}
     </div>
   );
@@ -44,7 +50,9 @@ export function MenuItem({
       {...buttonProps}
     >
       {icon && (
-        <span className="flex size-4 shrink-0 items-center justify-center text-icon-medium">
+        <span
+          className={`flex size-4 shrink-0 items-center justify-center ${buttonProps.disabled ? "text-icon-disabled" : ICON_TONE_CLASSES[tone]}`}
+        >
           {icon}
         </span>
       )}

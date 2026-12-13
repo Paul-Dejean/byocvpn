@@ -25,7 +25,7 @@ export function ExpenseRow({ entry }: ExpenseRowProps) {
     <>
       <tr
         onClick={() => setIsExpanded((previous) => !previous)}
-        className="h-[46px] cursor-pointer border-t border-bd-medium bg-bg-moderate text-body-sm whitespace-nowrap transition-colors hover:bg-bg-light"
+        className="h-[46px] cursor-pointer border-t border-bd-moderate bg-bg-moderate text-body-sm whitespace-nowrap transition-colors hover:bg-bg-light"
       >
         <td className="pl-2">
           <IconButton
@@ -44,8 +44,8 @@ export function ExpenseRow({ entry }: ExpenseRowProps) {
           </IconButton>
         </td>
         <td className="pr-3">
-          <span className="flex min-w-0 items-center gap-2 font-medium text-fg-lighter">
-            <FlagIcon countryCode={regionInfo.countryCode} round size={20} />
+          <span className="flex min-w-0 items-center gap-1.5 font-medium text-fg-lighter">
+            <FlagIcon countryCode={regionInfo.countryCode} round size={16} />
             <span className="truncate">{regionInfo.city || entry.region}</span>
           </span>
         </td>
@@ -53,18 +53,18 @@ export function ExpenseRow({ entry }: ExpenseRowProps) {
           {isRunning ? "Running" : "Stopped"}
         </td>
         <td className="pr-3">
-          <span className="flex items-center gap-1.5 text-fg-medium">
+          <span className="flex items-center gap-1 text-fg-medium">
             <ProviderIcon provider={entry.provider} className="size-4" />
             {PROVIDER_METADATA[entry.provider].shortLabel}
           </span>
         </td>
-        <td className="pr-3 text-fg-lighter text-numeric">{formatCompactDate(entry.launchedAt)}</td>
-        <td className="pr-3 text-fg-lighter text-numeric">
+        <td className="pr-3 text-fg-medium text-numeric">{formatCompactDate(entry.launchedAt)}</td>
+        <td className="pr-3 text-fg-medium text-numeric">
           {formatCompactUptime(entry.uptimeHours)}
         </td>
-        <td className="pr-4 text-right font-medium text-fg-lighter text-numeric">
+        <td className="pr-4 text-right text-fg-lighter text-numeric">
           {entry.isPricingUnknown ? (
-            <span className="font-normal text-fg-moderate">—</span>
+            <span className="text-fg-moderate">—</span>
           ) : (
             formatCost(entry.estimatedCost)
           )}

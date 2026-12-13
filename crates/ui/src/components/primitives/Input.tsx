@@ -29,13 +29,16 @@ export function Input({
   className = "",
   ...inputProps
 }: InputProps) {
-  const paddingClasses = `${leadingIcon ? "pl-7" : ""} ${onClear ? "pr-8" : ""}`;
+  const paddingClasses = `${leadingIcon ? "pl-7.5" : ""} ${onClear ? "pr-8" : ""}`;
   const fontClasses = mono ? "font-mono text-caption" : "";
+  const iconClasses = value.length > 0 ? "text-icon-medium" : "text-icon-moderate";
 
   return (
-    <div className={`relative flex items-center ${className}`}>
+    <div className={`group/input relative flex items-center ${className}`}>
       {leadingIcon && (
-        <span className="pointer-events-none absolute left-2 flex items-center text-icon-medium">
+        <span
+          className={`pointer-events-none absolute left-2 flex items-center transition-colors group-focus-within/input:text-icon-medium group-hover/input:text-icon-medium group-has-disabled/input:text-icon-disabled ${iconClasses}`}
+        >
           {leadingIcon}
         </span>
       )}

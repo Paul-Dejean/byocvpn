@@ -56,7 +56,7 @@ export function Modal({
         aria-modal="true"
         onClick={(event) => event.stopPropagation()}
         style={{ width }}
-        className={`flex max-h-[calc(100%-48px)] max-w-[calc(100%-48px)] flex-col gap-4 overflow-hidden rounded-2xl bg-bg-moderate p-6 ${className}`}
+        className={`flex max-h-[calc(100%-48px)] max-w-[calc(100%-48px)] flex-col gap-6 overflow-hidden rounded-2xl bg-bg-moderate p-5 ${className}`}
       >
         {children}
       </div>
@@ -73,9 +73,9 @@ interface ModalHeaderProps {
 export function ModalHeader({ title, subtitle, action }: ModalHeaderProps) {
   return (
     <header className="flex shrink-0 items-start justify-between gap-4">
-      <div className="flex min-w-0 flex-col gap-1">
-        <h2 className="text-body font-semibold text-fg-lighter">{title}</h2>
-        {subtitle && <p className="text-body-sm text-fg-moderate">{subtitle}</p>}
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <h2 className="text-body-sm font-medium text-fg-lighter">{title}</h2>
+        {subtitle && <p className="text-body-sm text-fg-medium">{subtitle}</p>}
       </div>
       {action}
     </header>

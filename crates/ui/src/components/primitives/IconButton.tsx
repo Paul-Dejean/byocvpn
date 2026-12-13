@@ -12,17 +12,17 @@ interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const VARIANT_CLASSES: Record<IconButtonVariant, string> = {
-  ghost: "bg-transparent hover:bg-bg-lighter active:bg-bg-faint",
+  ghost: "bg-transparent hover:bg-bg-lighter focus-visible:bg-bg-medium active:bg-bg-faint",
   outline:
-    "border border-bd-bolder bg-transparent hover:bg-bg-lighter active:bg-bg-faint disabled:border-bd-disabled disabled:bg-bg-disabled",
+    "border border-bd-bolder bg-transparent hover:bg-bg-lighter focus-visible:bg-bg-light active:bg-bg-faint disabled:border-bd-disabled",
   secondary: "bg-bg-faint hover:bg-bg-light active:bg-bg-moderate disabled:bg-bg-disabled",
 };
 
 const ACCENT_CLASSES: Record<IconButtonAccent, string> = {
-  neutral: "text-icon-medium hover:text-icon-lighter",
-  brand: "text-icon-medium hover:text-fg-brand-moderate",
-  danger: "text-icon-medium hover:text-fg-danger-medium",
-  warning: "text-fg-warning-medium hover:text-fg-warning-medium",
+  neutral: "text-icon-lighter",
+  brand: "text-icon-lighter hover:text-icon-brand-moderate",
+  danger: "text-icon-danger-medium",
+  warning: "text-icon-warning-medium",
 };
 
 const SIZE_CLASSES: Record<IconButtonSize, string> = {
@@ -42,7 +42,7 @@ export function IconButton({
   return (
     <button
       type="button"
-      className={`inline-flex shrink-0 items-center justify-center transition-colors disabled:pointer-events-none disabled:text-fg-disabled ${VARIANT_CLASSES[variant]} ${ACCENT_CLASSES[accent]} ${SIZE_CLASSES[size]} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center transition-colors disabled:pointer-events-none disabled:text-icon-disabled ${VARIANT_CLASSES[variant]} ${ACCENT_CLASSES[accent]} ${SIZE_CLASSES[size]} ${className}`}
       {...buttonProps}
     >
       {children}
