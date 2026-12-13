@@ -6,7 +6,8 @@
         "width": 1080,
         "height": 748,
         "maxWidth": 1080,
-        "maxHeight": 748
+        "maxHeight": 748,
+        "dragDropEnabled": false
       }
     ]
   },
