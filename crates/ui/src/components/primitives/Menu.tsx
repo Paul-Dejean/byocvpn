@@ -22,7 +22,7 @@ const ICON_TONE_CLASSES: Record<MenuItemTone, string> = {
 const TONE_CLASSES: Record<MenuItemTone, string> = {
   neutral: "text-fg-lighter hover:bg-bg-light focus-visible:bg-bg-light",
   danger:
-    "text-fg-danger-moderate hover:bg-bg-danger-faint focus-visible:bg-bg-danger-faint focus-visible:shadow-focus-danger",
+    "text-fg-danger-medium hover:bg-bg-danger-faint focus-visible:bg-bg-danger-faint focus-visible:shadow-focus-danger",
 };
 
 export function Menu({ children }: MenuProps) {

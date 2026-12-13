@@ -4,6 +4,7 @@ import { PROVIDER_ORDER } from "../../constants/providers";
 import { PROVIDER_SETUP_GUIDES } from "../../constants/providerSetup";
 import { CloudProviderName } from "../../types";
 import { ProviderListRow } from "../accounts/ProviderListRow";
+import { OnboardingBackground } from "../common/OnboardingBackground";
 import { Panel } from "../common/Panel";
 import { Button } from "../primitives/Button";
 import { IconTile } from "../primitives/IconTile";
@@ -14,8 +15,9 @@ interface ConnectAccountPanelProps {
 
 export function ConnectAccountPanel({ onConnectProvider }: ConnectAccountPanelProps) {
   return (
-    <Panel className="h-full items-center justify-center">
-      <div className="flex w-110 flex-col items-center gap-6">
+    <Panel className="relative h-full items-center justify-center overflow-hidden">
+      <OnboardingBackground />
+      <div className="relative flex w-110 flex-col items-center gap-6">
         <div className="flex w-70 flex-col items-center gap-4 text-center">
           <IconTile>
             <Icon name={IconName.CLOUD} size={24} />

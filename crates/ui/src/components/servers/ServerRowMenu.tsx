@@ -6,7 +6,7 @@ import { IconButton } from "../primitives/IconButton";
 import { Menu, MenuItem } from "../primitives/Menu";
 import { Popover } from "../primitives/Popover";
 
-const MENU_WIDTH = 232;
+const MENU_WIDTH = 236;
 
 interface ServerRowMenuProps {
   instance: Instance;

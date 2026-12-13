@@ -22,7 +22,7 @@ export function Sidebar({ currentPage, onNavigate }: SidebarProps) {
       style={{ width: SIDEBAR_WIDTH }}
     >
       <div className="flex flex-col gap-4">
-        <Logo className="size-8 text-fg-lighter" />
+        <Logo size="sm" />
 
         <div className="flex flex-col gap-3">
           <NavItem

@@ -2,11 +2,13 @@ import { ReactNode, useEffect, useRef, useState } from "react";
 
 export type PopoverAlign = "start" | "end";
 export type PopoverBorder = "lighter" | "moderate";
+export type PopoverRadius = "lg" | "xl";
 
 interface PopoverProps {
   trigger: ReactNode;
   align?: PopoverAlign;
   border?: PopoverBorder;
+  radius?: PopoverRadius;
   width?: number | undefined;
   className?: string;
   children: (close: () => void) => ReactNode;
@@ -15,6 +17,11 @@ interface PopoverProps {
 const ALIGN_CLASSES: Record<PopoverAlign, string> = {
   start: "left-0",
   end: "right-0",
+};
+
+const RADIUS_CLASSES: Record<PopoverRadius, string> = {
+  lg: "rounded-lg",
+  xl: "rounded-xl",
 };
 
 const BORDER_CLASSES: Record<PopoverBorder, string> = {
@@ -26,6 +33,7 @@ export function Popover({
   trigger,
   align = "end",
   border = "lighter",
+  radius = "lg",
   width,
   className = "",
   children,
@@ -71,7 +79,7 @@ export function Popover({
       </div>
       {isOpen && (
         <div
-          className={`absolute top-full z-30 mt-1 rounded-lg border bg-bg-medium p-1 shadow-popover ${BORDER_CLASSES[border]} ${ALIGN_CLASSES[align]}`}
+          className={`absolute top-full z-30 mt-1 border bg-bg-medium p-1 shadow-popover ${RADIUS_CLASSES[radius]} ${BORDER_CLASSES[border]} ${ALIGN_CLASSES[align]}`}
           style={width === undefined ? undefined : { width }}
         >
           {children(close)}

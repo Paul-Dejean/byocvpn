@@ -74,7 +74,7 @@ export function ExpenseRow({ entry }: ExpenseRowProps) {
       </tr>
       {isExpanded && (
         <tr>
-          <td colSpan={EXPENSE_COLUMN_COUNT} className="bg-bg-moderate pt-2 pr-4 pb-4 pl-11">
+          <td colSpan={EXPENSE_COLUMN_COUNT} className="bg-bg-moderate pt-2 pr-4 pb-4 pl-10">
             <ExpenseRowDetails entry={entry} />
           </td>
         </tr>

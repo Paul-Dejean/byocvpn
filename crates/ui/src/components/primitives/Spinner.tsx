@@ -4,6 +4,7 @@ export type SpinnerTone = "brand" | "current" | "on-brand";
 interface SpinnerProps {
   size?: SpinnerSize;
   tone?: SpinnerTone;
+  diameter?: number;
 }
 
 const SIZE_CLASSES: Record<SpinnerSize, string> = {
@@ -18,11 +19,12 @@ const TONE_CLASSES: Record<SpinnerTone, string> = {
   "on-brand": "border-fg-on-brand/30 border-t-fg-on-brand",
 };
 
-export function Spinner({ size = "sm", tone = "brand" }: SpinnerProps) {
+export function Spinner({ size = "sm", tone = "brand", diameter }: SpinnerProps) {
   return (
     <div
       role="status"
       aria-label="Loading"
+      style={diameter === undefined ? undefined : { width: diameter, height: diameter }}
       className={`shrink-0 animate-spin rounded-full ${SIZE_CLASSES[size]} ${TONE_CLASSES[tone]}`}
     />
   );

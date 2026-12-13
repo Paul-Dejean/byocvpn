@@ -9,7 +9,6 @@ import {
 } from "../../hooks/useExpenseFilters";
 import { Button } from "../primitives/Button";
 import { Checkbox } from "../primitives/Checkbox";
-import { Link } from "../primitives/Link";
 import { Popover } from "../primitives/Popover";
 
 interface ExpenseFiltersProps {
@@ -43,15 +42,14 @@ export function ExpenseFilters({ selection, options, isActive, onApply }: Expens
   return (
     <Popover
       align="end"
-      width={256}
+      width={260}
+      radius="xl"
       trigger={
         <Button
           variant="outline"
           size="sm"
-          icon={<Icon name={IconName.FILTER} size={14} />}
-          className={
-            isActive ? "border-bd-brand-strong bg-bg-brand-light text-fg-brand-moderate" : ""
-          }
+          icon={<Icon name={IconName.FILTER} size={16} />}
+          className={isActive ? "border-bd-brand-strong bg-bg-brand-light" : ""}
         >
           Filters
         </Button>
@@ -71,9 +69,9 @@ function FilterPanel({ selection, options, onApply, onClose }: FilterPanelProps)
     <div className="flex flex-col gap-3 p-2">
       <div className="flex items-center justify-between">
         <span className="text-body-sm font-medium text-fg-lighter">Filters</span>
-        <Link size="sm" tone="neutral" onClick={() => setDraft(EMPTY_FILTER_SELECTION)}>
+        <Button variant="ghost" size="sm" onClick={() => setDraft(EMPTY_FILTER_SELECTION)}>
           Reset
-        </Link>
+        </Button>
       </div>
       <FilterGroup
         label="Status"
@@ -132,11 +130,11 @@ function FilterPanel({ selection, options, onApply, onClose }: FilterPanelProps)
 
 function FilterGroup({ label, values, selectedValues, labels, onToggle }: FilterGroupProps) {
   return (
-    <div className="flex flex-col gap-1">
-      <span className="text-caption text-fg-moderate">{label}</span>
-      <div className="flex flex-col">
+    <div className="flex flex-col gap-2">
+      <span className="text-caption font-medium text-fg-moderate">{label}</span>
+      <div className="flex flex-col gap-2">
         {values.map((value) => (
-          <div key={value} className="flex h-7 items-center">
+          <div key={value} className="flex h-5 items-center">
             <Checkbox
               label={labels?.[value] ?? value}
               checked={selectedValues.includes(value)}

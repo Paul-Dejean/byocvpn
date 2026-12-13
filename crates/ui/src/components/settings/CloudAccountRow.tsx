@@ -8,7 +8,7 @@ import { providerIdentityQueryOptions } from "../../queries/providerIdentity";
 import { ProviderListRow } from "../accounts/ProviderListRow";
 import { Button } from "../primitives/Button";
 import { IconButton } from "../primitives/IconButton";
-import { Menu, MenuDivider, MenuItem } from "../primitives/Menu";
+import { Menu, MenuItem } from "../primitives/Menu";
 import { Popover } from "../primitives/Popover";
 import { Tag } from "../primitives/Tag";
 
@@ -62,7 +62,7 @@ export function CloudAccountRow({
       }
       trailing={
         <Popover
-          width={220}
+          width={236}
           trigger={
             <IconButton
               size="sm"
@@ -76,7 +76,7 @@ export function CloudAccountRow({
             <Menu>
               {canVerify && (
                 <MenuItem
-                  icon={<Icon name={IconName.REFRESH} size={14} />}
+                  icon={<Icon name={IconName.REFRESH} size={16} />}
                   onClick={() => {
                     close();
                     onVerify();
@@ -86,7 +86,7 @@ export function CloudAccountRow({
                 </MenuItem>
               )}
               <MenuItem
-                icon={<Icon name={IconName.EDIT} size={14} />}
+                icon={<Icon name={IconName.EDIT} size={16} />}
                 onClick={() => {
                   close();
                   onEdit();
@@ -94,10 +94,9 @@ export function CloudAccountRow({
               >
                 Edit credentials
               </MenuItem>
-              <MenuDivider />
               <MenuItem
                 tone="danger"
-                icon={<Icon name={IconName.TRASH} size={14} />}
+                icon={<Icon name={IconName.TRASH} size={16} />}
                 onClick={() => {
                   close();
                   onDelete();
