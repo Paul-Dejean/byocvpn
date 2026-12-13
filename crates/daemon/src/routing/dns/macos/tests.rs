@@ -647,3 +647,22 @@ fn restores_the_other_services_when_one_cannot_be_restored() {
         ]
     );
 }
+
+#[test]
+fn recovery_file_is_private_when_overriding() -> StdResult<(), Box<dyn StdError>> {
+    // Given
+    let runner = Arc::new(build_runner_with_two_services());
+    let files = Arc::new(InMemoryFileSystem::new());
+    let configurator = NetworksetupDns::new(
+        Arc::clone(&runner),
+        Arc::clone(&files),
+        Some(PathBuf::from("/state/dns-recovery.json")),
+    );
+
+    // When
+    let _dns_override = configurator.override_system_dns("utun7", &["10.8.0.1", "fd00::1"])?;
+
+    // Then
+    assert!(files.is_private("/state/dns-recovery.json"));
+    Ok(())
+}

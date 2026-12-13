@@ -1,5 +1,3 @@
-#[cfg(unix)]
-use std::os::unix::fs::PermissionsExt;
 use std::{error::Error as StdError, net::SocketAddr, path::Path, str::FromStr};
 
 use base64::{Engine, engine::general_purpose};
@@ -7,17 +5,13 @@ use handlebars::Handlebars;
 use ini::{Ini, Properties};
 use ipnet::IpNet;
 use serde::Serialize;
-use tokio::{fs, io::AsyncWriteExt};
 use tracing::debug;
 
 use crate::{
     cloud_provider::{CloudProviderName, InstanceInfo},
     error::{ConfigurationError, Result},
-    storage::storage_layout::StorageLayout,
+    storage::{private_files::write_private_file, storage_layout::StorageLayout},
 };
-
-#[cfg(unix)]
-const OWNER_ONLY_FILE_MODE: u32 = 0o600;
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct WireguardConfig {
@@ -110,23 +104,13 @@ pub async fn write_client_config(
         .prepare_wireguard_config_file(provider_name, region, &instance.id)
         .await?;
 
-    let mut file = fs::File::create(wireguard_file_path.clone())
-        .await
-        .map_err(|source| ConfigurationError::DataFile {
-            operation: "create",
-            path: wireguard_file_path.clone(),
-            source,
-        })?;
-    file.write_all(client_config.as_bytes())
-        .await
-        .map_err(|source| ConfigurationError::DataFile {
+    write_private_file(&wireguard_file_path, client_config.as_bytes()).map_err(|source| {
+        ConfigurationError::DataFile {
             operation: "write",
             path: wireguard_file_path.clone(),
             source,
-        })?;
-
-    #[cfg(unix)]
-    restrict_file_permissions(&wireguard_file_path).await?;
+        }
+    })?;
 
     if let Some(path_str) = wireguard_file_path.to_str() {
         debug!(path = %path_str, "client config written");
@@ -155,27 +139,6 @@ pub fn generate_client_config(
         .map_err(ConfigurationError::TemplateRender)?;
     debug!("wireGuard client config generated for server IP: {server_ip_v4}");
     Ok(config)
-}
-
-#[cfg(unix)]
-async fn restrict_file_permissions(path: &Path) -> Result<()> {
-    let metadata = fs::metadata(path)
-        .await
-        .map_err(|source| ConfigurationError::DataFile {
-            operation: "read metadata of",
-            path: path.to_path_buf(),
-            source,
-        })?;
-    let mut permissions = metadata.permissions();
-    permissions.set_mode(OWNER_ONLY_FILE_MODE);
-    fs::set_permissions(path, permissions)
-        .await
-        .map_err(|source| ConfigurationError::DataFile {
-            operation: "set permissions on",
-            path: path.to_path_buf(),
-            source,
-        })?;
-    Ok(())
 }
 
 fn require_section<'a>(config: &'a Ini, name: &str) -> Result<&'a Properties> {

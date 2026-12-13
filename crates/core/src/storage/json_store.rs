@@ -8,7 +8,10 @@ use std::{
 use serde::{Serialize, de::DeserializeOwned};
 use tracing::warn;
 
-use crate::error::{ConfigurationError, Result};
+use crate::{
+    error::{ConfigurationError, Result},
+    storage::private_files::{create_private_directory_blocking, write_private_file},
+};
 
 #[derive(Debug)]
 pub struct JsonFileStore<Data> {
@@ -18,10 +21,12 @@ pub struct JsonFileStore<Data> {
 
 impl<Data: Serialize + DeserializeOwned + Default> JsonFileStore<Data> {
     pub fn open_in(directory: &Path, file_name: &str) -> Result<Self> {
-        fs::create_dir_all(directory).map_err(|source| ConfigurationError::DataFile {
-            operation: "create",
-            path: directory.to_path_buf(),
-            source,
+        create_private_directory_blocking(directory).map_err(|source| {
+            ConfigurationError::DataFile {
+                operation: "create",
+                path: directory.to_path_buf(),
+                source,
+            }
         })?;
         let path = directory.join(file_name);
         let data = load_data(&path);
@@ -65,6 +70,9 @@ fn load_data<Data: DeserializeOwned + Default>(path: &Path) -> Data {
 fn write_data<Data: Serialize>(path: &Path, data: &Data) -> io::Result<()> {
     let bytes = serde_json::to_vec_pretty(data).map_err(io::Error::other)?;
     let temporary_path = path.with_extension("json.tmp");
-    fs::write(&temporary_path, bytes)?;
+    write_private_file(&temporary_path, &bytes)?;
     fs::rename(&temporary_path, path)
 }
+
+#[cfg(test)]
+mod tests;

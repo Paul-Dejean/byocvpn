@@ -9,6 +9,7 @@ use byocvpn_core::{
     },
     error::{Error, Result},
     logging::{LoggingFormat, initialize_logging},
+    storage::private_files::create_private_directory,
 };
 use serde_json::Value;
 use tokio::fs::create_dir_all;
@@ -132,7 +133,7 @@ async fn ensure_data_directory_exists() {
         }
     };
     let data_directory = storage.data_directory();
-    if let Err(error) = create_dir_all(data_directory).await {
+    if let Err(error) = create_private_directory(data_directory).await {
         warn!(%error, path = %data_directory.display(), "failed to create the data directory");
     }
 }

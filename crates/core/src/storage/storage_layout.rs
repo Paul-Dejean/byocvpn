@@ -1,12 +1,12 @@
 use std::path::{Path, PathBuf};
 
-use tokio::fs::{create_dir_all, try_exists};
 use tracing::debug;
 
 use crate::{
     cloud_provider::CloudProviderName,
     error::{ConfigurationError, Result},
     managed_resources::ResourceNamespace,
+    storage::private_files::create_private_directory,
 };
 
 const CONFIGS_DIRECTORY_NAME: &str = "configs";
@@ -77,24 +77,13 @@ fn get_wireguard_config_file_name(
 }
 
 async fn ensure_directory_exists(directory: PathBuf) -> Result<PathBuf> {
-    if !try_exists(&directory)
+    create_private_directory(&directory)
         .await
         .map_err(|source| ConfigurationError::DataFile {
-            operation: "check",
+            operation: "create",
             path: directory.clone(),
             source,
-        })?
-    {
-        debug!("creating configs directory: {}", directory.display());
-        create_dir_all(&directory)
-            .await
-            .map_err(|source| ConfigurationError::DataFile {
-                operation: "create",
-                path: directory.clone(),
-                source,
-            })?;
-    }
-
+        })?;
     Ok(directory)
 }
 

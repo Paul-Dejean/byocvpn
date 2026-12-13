@@ -3,10 +3,12 @@ use std::path::{Path, PathBuf};
 use ini::{Error as IniError, Ini};
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
-use tokio::fs::{create_dir_all, try_exists};
 use tracing::debug;
 
-use crate::error::{CredentialsError, Result};
+use crate::{
+    error::{CredentialsError, Result},
+    storage::private_files::{create_private_directory, write_private_file},
+};
 
 const ACCOUNT_ID_FIELD: &str = "account_id";
 const VERIFIED_AT_FIELD: &str = "verified_at";
@@ -76,9 +78,11 @@ impl CredentialStore {
 
     pub fn save(&self) -> Result<()> {
         debug!("saving credentials to: {}", self.path.display());
+        let mut contents = Vec::new();
         self.ini
-            .write_to_file(&self.path)
+            .write_to(&mut contents)
             .map_err(CredentialsError::FileSave)?;
+        write_private_file(&self.path, &contents).map_err(CredentialsError::FileSave)?;
         debug!("credentials saved successfully");
         Ok(())
     }
@@ -108,23 +112,16 @@ impl CredentialStore {
 }
 
 async fn ensure_credentials_path(data_directory: &Path) -> Result<PathBuf> {
-    let dir = data_directory.to_path_buf();
-    if !try_exists(&dir)
+    let directory = data_directory.to_path_buf();
+    create_private_directory(&directory)
         .await
         .map_err(|source| CredentialsError::Directory {
-            operation: "check",
-            path: dir.clone(),
+            operation: "create",
+            path: directory.clone(),
             source,
-        })?
-    {
-        debug!("creating credentials directory: {}", dir.display());
-        create_dir_all(&dir)
-            .await
-            .map_err(|source| CredentialsError::Directory {
-                operation: "create",
-                path: dir.clone(),
-                source,
-            })?;
-    }
-    Ok(dir.join("credentials"))
+        })?;
+    Ok(directory.join("credentials"))
 }
+
+#[cfg(test)]
+mod tests;

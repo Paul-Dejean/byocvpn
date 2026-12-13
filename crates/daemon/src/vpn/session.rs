@@ -47,7 +47,7 @@ pub fn write_session_to<F: FileSystem>(
 ) -> Result<()> {
     let json = serde_json::to_string(session)?;
     files
-        .write(&path.to_string_lossy(), &json)
+        .write_private(&path.to_string_lossy(), &json)
         .map_err(|source| ConfigurationError::DataFile {
             operation: "write",
             path: path.to_path_buf(),
